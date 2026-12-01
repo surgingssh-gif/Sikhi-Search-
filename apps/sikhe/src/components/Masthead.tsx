@@ -74,7 +74,7 @@ const daysUntil = (date: string, today: string) => {
 };
 
 /** The next day the Panth marks, from the Sikh calendar. */
-function UpNext({ align = "right" }: { align?: "right" | "center" }) {
+function UpNext({ align = "right" }: { align?: "right" | "center" | "left" }) {
   const { colors } = useTheme();
   const today = localDate();
   const { data } = useCalendar(today, 120);
@@ -84,7 +84,7 @@ function UpNext({ align = "right" }: { align?: "right" | "center" }) {
   const a = { textAlign: align } as const;
   return (
     <Link href="/calendar" asChild>
-      <Pressable accessibilityRole="link" accessibilityLabel={`Up next: ${next.en}`} style={{ gap: 3, alignItems: align === "right" ? "flex-end" : "center" }}>
+      <Pressable accessibilityRole="link" accessibilityLabel={`Up next: ${next.en}`} style={{ gap: 3, alignItems: align === "right" ? "flex-end" : align === "left" ? "flex-start" : "center" }}>
         <Text variant="label" color="accentInk" style={[{ fontSize: 10 }, a]}>
           {`Up next  ·  ${daysUntil(next.date, today)}`}
         </Text>
@@ -218,7 +218,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
       {/* The nameplate between its ears: today's Hukamnama and what's next in the calendar. */}
       <View style={[styles.plate, !ears && { justifyContent: "center" }, narrow && { paddingTop: SPACE.lg }]}>
         {ears && (
-          <View style={styles.ear}>
+          <View style={[styles.ear, styles.earBox, { borderColor: colors.line, backgroundColor: colors.surface }]}>
             <HukamnamaEar />
           </View>
         )}
@@ -240,8 +240,8 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
           )}
         </View>
         {ears && (
-          <View style={[styles.ear, { alignItems: "flex-end" }]}>
-            <UpNext />
+          <View style={[styles.ear, styles.earBox, { borderColor: colors.line, backgroundColor: colors.surface }]}>
+            <UpNext align="left" />
           </View>
         )}
       </View>
@@ -295,6 +295,7 @@ const styles = StyleSheet.create({
   clocks: { flexDirection: "row", alignItems: "center" },
   plate: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: SPACE.lg },
   ear: { flex: 1, maxWidth: 300 },
+  earBox: { borderWidth: 1, borderRadius: 6, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, alignSelf: "stretch", justifyContent: "center" },
   latest: { flexDirection: "row", alignItems: "center", gap: SPACE.md, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   latestTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 3 },
   clock: { flexDirection: "row", alignItems: "baseline", gap: 5, paddingHorizontal: 10 },

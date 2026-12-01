@@ -54,7 +54,7 @@ export function Screen({
       refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}
     >
       {masthead && (
-        <View style={[styles.column, { maxWidth: PAGE_WIDTH, marginBottom: SPACE.xl }]}>
+        <View style={[styles.column, { maxWidth: Math.max(width ?? 0, PAGE_WIDTH), marginBottom: SPACE.lg }]}>
           <Masthead paper={paper} />
         </View>
       )}

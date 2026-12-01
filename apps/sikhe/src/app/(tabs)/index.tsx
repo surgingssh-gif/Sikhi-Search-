@@ -133,12 +133,17 @@ export default function TodayScreen() {
   }
   if (edition.data) {
     return (
-      <Screen masthead width={760} refreshing={refreshing} onRefresh={refresh}>
-        <Magazine edition={edition.data} />
-        {/* The rest of the day, in the same single column. */}
-        <HukamnamaCard />
-        <SikhCalendar today={today} />
-        <OnThisDay today={today} />
+      <Screen masthead width={1240} refreshing={refreshing} onRefresh={refresh}>
+        <Magazine edition={edition.data} under={<HukamnamaCard />} />
+        {/* The rest of the day, side by side on wide screens. */}
+        <View style={wide ? styles.backPages : { gap: SPACE.xl }}>
+          <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
+            <SikhCalendar today={today} />
+          </View>
+          <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
+            <OnThisDay today={today} />
+          </View>
+        </View>
         <BackIssues current={edition.data.date} />
         <View style={{ alignItems: "center" }}>
           <Button label="All of today's news" kind="quiet" icon="newspaper-outline" onPress={() => router.navigate("/news")} />

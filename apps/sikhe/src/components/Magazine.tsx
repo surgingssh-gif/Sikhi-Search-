@@ -253,27 +253,6 @@ function FrontStory({ edition, article, art, head, cols = 1, budget, text = 14.5
   );
 }
 
-/** The line under the nameplate, between rules: the issue, the date, and that it's written by AI. */
-function Folio({ edition }: { edition: Edition }) {
-  const { colors } = useTheme();
-  const narrow = useWindowDimensions().width < NARROW;
-  const { data } = useCalendar(edition.date, 1);
-  const style = { fontFamily: FONT.sansBold, fontSize: 9.5, letterSpacing: 1, textTransform: "uppercase" } as const;
-  return (
-    <View style={[styles.folio, { borderColor: colors.rule }]}>
-      <Text variant="meta" color="ink" style={[style, { flex: 1 }]} numberOfLines={1}>
-        {`No. ${edition.issue}`}
-      </Text>
-      <Text variant="meta" color="ink" style={[style, { flex: narrow ? 2 : 3, textAlign: "center" }]} numberOfLines={1}>
-        {narrow ? new Date(`${edition.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : dateLine(edition.date)}
-      </Text>
-      <Text variant="meta" color="ink" style={[style, { flex: 1, textAlign: "right" }]} numberOfLines={1}>
-        {narrow ? "By AI" : (data?.today?.label ?? "Written by AI")}
-      </Text>
-    </View>
-  );
-}
-
 /** A section's heading on the front page: a heavy rule, the name, and a line saying what's in it. */
 function SectionHead({ title, note }: { title: string; note?: string }) {
   const { colors } = useTheme();
@@ -348,7 +327,6 @@ export function Magazine({ edition }: { edition: Edition }) {
 
   return (
     <View style={{ gap: narrow ? SPACE.xl : SPACE.xxl }}>
-      <Folio edition={edition} />
       {narrow ? (
         <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadPhone} budget={700} text={16} headline={leadHead} />
       ) : wide ? (

@@ -39,7 +39,7 @@ function WorldClocks({ wrap = false }: { wrap?: boolean }) {
   return (
     <View style={[styles.clocks, wrap && { flexWrap: "wrap", justifyContent: "center", rowGap: 4 }]} accessibilityLabel="The time in Amritsar, Lahore, London and New York">
       {CLOCKS.map((c, n) => (
-        <View key={c.city} style={[styles.clock, n > 0 && !(wrap && n === 2) && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line }]}>
+        <View key={c.city} style={[styles.clock, n === 0 && !wrap && { paddingLeft: 0 }, n > 0 && !(wrap && n === 2) && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line }]}>
           <Text variant="meta" color="inkFaint" style={styles.clockCity}>
             {c.city}
           </Text>
@@ -86,49 +86,39 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
   const { data } = useCalendar(today, 45);
   const ns = data?.today;
   const now = new Date();
+  const date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
   return (
     <View>
-      <View style={styles.topbar}>
-        {!narrow && (
-          <Text variant="meta" color="inkSoft" style={{ fontFamily: FONT.sansMedium, flex: 1 }} numberOfLines={1}>
-            {now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
-            {ns ? <Text variant="meta" color="inkFaint">{`  ·  ${ns.label}`}</Text> : null}
-          </Text>
-        )}
+      {/* The top bar: the time in four cities, and the buttons. */}
+      <View style={[styles.topbar, { borderBottomColor: colors.line }]}>
         {!narrow && <WorldClocks />}
         <View style={[styles.topbarRight, narrow && { flex: 1, justifyContent: "flex-end" }]}>
           <Pill label={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
           <Pill icon="settings-outline" href="/settings" />
         </View>
       </View>
-      {narrow && (
-        <View style={{ alignItems: "center", marginTop: SPACE.sm, paddingHorizontal: SPACE.xl }}>
-          <WorldClocks wrap />
-        </View>
-      )}
 
-      {paper ? (
-        <PaperNameplate label={ns?.label} />
-      ) : (
-        <View style={{ marginTop: narrow ? SPACE.md : 2, marginBottom: SPACE.sm }}>
-          <Link href="/" asChild>
-            <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
-              <Wordmark size={narrow ? 30 : 36} />
-            </Pressable>
-          </Link>
-        </View>
-      )}
-
-      {narrow && (
-        <Text variant="meta" color="inkSoft" style={{ textAlign: "center", marginBottom: SPACE.sm }} numberOfLines={1}>
-          {now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
-          {ns ? `  ·  ${ns.label}` : ""}
+      {/* The nameplate, its line, and the date. */}
+      <View style={{ alignItems: "center", gap: 6, paddingTop: narrow ? SPACE.lg : SPACE.xl, paddingBottom: SPACE.lg }}>
+        <Link href="/" asChild>
+          <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
+            <Wordmark size={narrow ? 34 : paper ? 46 : 40} />
+          </Pressable>
+        </Link>
+        <Text variant="meta" color="inkSoft" style={{ textAlign: "center", marginTop: 2 }}>
+          {date}
+          {ns ? <Text variant="meta" color="inkFaint">{`  ·  ${ns.label}`}</Text> : null}
         </Text>
-      )}
-      {/* The double rule under the nameplate. */}
-      <View style={{ height: 4, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.rule }} />
+        {narrow && (
+          <View style={{ marginTop: SPACE.xs }}>
+            <WorldClocks wrap />
+          </View>
+        )}
+      </View>
 
+      {/* One double rule, then the sections. */}
+      <View style={{ height: 4, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.rule }} />
       <ScrollView
         horizontal
         scrollEnabled={narrow}
@@ -141,7 +131,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
           return (
             <Link key={s.label} href={s.href} asChild>
               <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} style={StyleSheet.flatten([styles.section, { borderBottomColor: active ? colors.ink : "transparent" }])}>
-                <Text variant="meta" color={active ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 11.5, letterSpacing: 0.4 }}>
+                <Text variant="meta" color={active ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 12, letterSpacing: 0.3 }}>
                   {s.label}
                 </Text>
               </Pressable>
@@ -149,50 +139,6 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
           );
         })}
       </ScrollView>
-
-    </View>
-  );
-}
-
-/** A boxed note beside the nameplate, as a newspaper sets its "ears". */
-function Ear({ children, align }: { children: React.ReactNode; align: "left" | "right" }) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.ear, { borderColor: colors.ink, alignItems: align === "left" ? "flex-start" : "flex-end" }]}>
-      {children}
-    </View>
-  );
-}
-
-/** The daily paper's nameplate: the logo, large, between its ears. */
-function PaperNameplate({ label }: { label?: string }) {
-  const { colors } = useTheme();
-  const { width } = useWindowDimensions();
-  const narrow = width < NARROW;
-  const ears = width >= 900;
-  const size = narrow ? 36 : ears ? 48 : 42;
-  return (
-    <View style={[styles.paperPlate, !ears && { justifyContent: "center" }, narrow && { marginTop: SPACE.md }]}>
-      {ears && (
-        <Ear align="left">
-          <Text style={{ fontFamily: FONT.displayItalic, fontSize: 13, lineHeight: 17, color: colors.ink }}>{"“All the news of the\nSikh kaum, every day.”"}</Text>
-        </Ear>
-      )}
-      <Link href="/" asChild>
-        <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today" style={{ flexShrink: 1 }}>
-          <Wordmark size={size} />
-        </Pressable>
-      </Link>
-      {ears && (
-        <Ear align="right">
-          <Text variant="meta" color="ink" style={{ fontFamily: FONT.sansBold, textAlign: "right" }}>
-            {label ?? "Today"}
-          </Text>
-          <Text variant="meta" color="inkSoft" style={{ textAlign: "right" }}>
-            Written by AI from{"\n"}the day&apos;s reporting
-          </Text>
-        </Ear>
-      )}
     </View>
   );
 }
@@ -214,7 +160,7 @@ export function Footer() {
 }
 
 const styles = StyleSheet.create({
-  topbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.md },
+  topbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.md, paddingBottom: SPACE.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   topbarRight: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
   clocks: { flexDirection: "row", alignItems: "center" },
   clock: { flexDirection: "row", alignItems: "baseline", gap: 5, paddingHorizontal: 10 },
@@ -225,6 +171,4 @@ const styles = StyleSheet.create({
   sections: { flexDirection: "row", gap: 22, paddingVertical: 4 },
   section: { paddingVertical: 6, borderBottomWidth: 2 },
   footer: { marginTop: SPACE.xxl },
-  paperPlate: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.lg, marginBottom: SPACE.sm },
-  ear: { width: 170, borderWidth: 1, paddingVertical: 7, paddingHorizontal: 9, gap: 2 },
 });

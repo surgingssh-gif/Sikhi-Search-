@@ -2,7 +2,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { Link, usePathname, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
-import { localDate, useCalendar } from "@/lib/api";
+import { localDate, useCalendar, useHukamnama, useNews } from "@/lib/api";
+import { englishOf, openingLines } from "@/lib/shabad";
+import { isTopNews, newest, openStory, timeAgo } from "@/lib/stories";
+import { outletName } from "./StoryCard";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE } from "@/theme/tokens";
 import { Text } from "./Text";
@@ -19,6 +22,105 @@ export const SECTIONS: { href: Href; label: string; match: (path: string) => boo
   { href: "/calendar", label: "Calendar", match: (p) => p.startsWith("/calendar") },
   { href: "/map", label: "Story Map", match: (p) => p.startsWith("/map") },
 ];
+
+/** Today's sunrise in Amritsar (31.63°N, 74.87°E, UTC+5:30), from the standard solar equations; good to a minute or two. */
+export function amritsarSunrise(day = new Date()): string {
+  const rad = Math.PI / 180;
+  const start = Date.UTC(day.getUTCFullYear(), 0, 1);
+  const n = Math.floor((Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) - start) / 86_400_000) + 1;
+  const g = ((2 * Math.PI) / 365) * (n - 1);
+  const eqtime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const lat = 31.634 * rad;
+  const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat) * Math.cos(decl)) - Math.tan(lat) * Math.tan(decl)) / rad;
+  const minutes = Math.round(720 - 4 * (74.872 + ha) - eqtime + 330);
+  const h = Math.floor(minutes / 60);
+  return `${h > 12 ? h - 12 : h}:${String(minutes % 60).padStart(2, "0")} AM`;
+}
+
+/** Today's Hukamnama: its opening line and meaning, beside the nameplate. */
+function HukamnamaEar() {
+  const { colors } = useTheme();
+  const { data } = useHukamnama();
+  const shabad = data?.shabads[0];
+  const first = shabad ? openingLines(shabad.verses, 1)[0] : undefined;
+  return (
+    <Link href="/hukamnama" asChild>
+      <Pressable accessibilityRole="link" accessibilityLabel="Read today's Hukamnama" style={{ gap: 3 }}>
+        <Text variant="label" color="accentInk" style={{ fontSize: 10 }}>
+          Today&apos;s Hukamnama
+        </Text>
+        {first ? (
+          <>
+            <Text variant="gurmukhi" style={{ fontSize: 16, lineHeight: 26 }} numberOfLines={1}>
+              {first.gurmukhi}
+            </Text>
+            <Text style={{ fontFamily: FONT.displayItalic, fontSize: 12.5, lineHeight: 17, color: colors.inkSoft }} numberOfLines={2}>
+              {`${englishOf(first)}  ·  Ang ${shabad!.ang}`}
+            </Text>
+          </>
+        ) : (
+          <Text style={{ fontFamily: FONT.displayItalic, fontSize: 12.5, color: colors.inkSoft }}>From Sri Darbar Sahib, Amritsar</Text>
+        )}
+      </Pressable>
+    </Link>
+  );
+}
+
+/** "In 11 days", "Tomorrow", "Today". */
+const daysUntil = (date: string, today: string) => {
+  const d = Math.round((new Date(`${date}T12:00:00`).getTime() - new Date(`${today}T12:00:00`).getTime()) / 86_400_000);
+  return d <= 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days`;
+};
+
+/** The next day the Panth marks, from the Sikh calendar. */
+function UpNext({ align = "right" }: { align?: "right" | "center" }) {
+  const { colors } = useTheme();
+  const today = localDate();
+  const { data } = useCalendar(today, 120);
+  const next = data?.events.find((e) => e.date >= today && e.major) ?? data?.events.find((e) => e.date >= today && e.category !== "sangrand");
+  if (!next) return null;
+  const when = new Date(`${next.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const a = { textAlign: align } as const;
+  return (
+    <Link href="/calendar" asChild>
+      <Pressable accessibilityRole="link" accessibilityLabel={`Up next: ${next.en}`} style={{ gap: 3, alignItems: align === "right" ? "flex-end" : "center" }}>
+        <Text variant="label" color="accentInk" style={[{ fontSize: 10 }, a]}>
+          {`Up next  ·  ${daysUntil(next.date, today)}`}
+        </Text>
+        <Text style={[{ fontFamily: FONT.serifBold, fontSize: 14.5, lineHeight: 19, color: colors.ink }, a]} numberOfLines={2}>
+          {next.en}
+        </Text>
+        <Text style={[{ fontFamily: FONT.displayItalic, fontSize: 12.5, lineHeight: 17, color: colors.inkSoft }, a]}>{`${when}  ·  ${next.ns}`}</Text>
+      </Pressable>
+    </Link>
+  );
+}
+
+/** The newest story, in one line under the sections. */
+function Latest() {
+  const { colors } = useTheme();
+  const narrow = useWindowDimensions().width < NARROW;
+  const { data } = useNews();
+  const items = (data?.items ?? []).filter((i) => i.language === "en" && isTopNews(i));
+  const item = newest(items.filter((i) => i.interest >= 2))[0] ?? newest(items)[0];
+  if (!item) return null;
+  return (
+    <Pressable accessibilityRole="link" onPress={() => openStory(item)} style={StyleSheet.flatten([styles.latest, { borderBottomColor: colors.line }])}>
+      {(state) => (
+        <>
+          <View style={[styles.latestTag, { backgroundColor: colors.danger }]}>
+            <Text style={{ fontFamily: FONT.sansBold, fontSize: 10, letterSpacing: 0.8, color: "#fff" }}>LATEST</Text>
+          </View>
+          <Text style={{ flex: 1, fontFamily: FONT.serifBold, fontSize: 14, lineHeight: 19, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={narrow ? 2 : 1}>
+            {item.title}
+          </Text>
+          <Text variant="meta" color="inkFaint">{narrow ? timeAgo(item.publishedAt) : `${outletName(item.source)}  ·  ${timeAgo(item.publishedAt)}`}</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
 
 /** The cities whose time the top bar shows: Punjab on both sides of the border, and the two largest Sikh communities abroad. */
 const CLOCKS = [
@@ -74,8 +176,9 @@ function Pill({ label, icon, onPress, href }: { label?: string; icon?: keyof typ
 }
 
 /**
- * The newspaper header on every section, kept to three lines: the date with
- * the time in four cities and the theme switch, the nameplate, and the sections.
+ * The newspaper header on every section: a top bar with the time in four
+ * cities and the theme switch; the nameplate between today's Hukamnama and
+ * what's next in the Sikh calendar; the sections; and the latest headline.
  */
 export function Masthead({ paper = false }: { paper?: boolean }) {
   const { colors, dark, setAppearance } = useTheme();
@@ -87,32 +190,58 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
   const ns = data?.today;
   const now = new Date();
   const date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  const ears = width >= 900;
 
   return (
     <View>
       {/* The top bar: the time in four cities, and the buttons. */}
       <View style={[styles.topbar, { borderBottomColor: colors.line }]}>
-        {!narrow && <WorldClocks />}
+        {!narrow && (
+          <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1 }}>
+            <WorldClocks />
+            <View style={[styles.clock, { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line }]}>
+              <Text variant="meta" color="inkFaint" style={styles.clockCity}>
+                Sunrise, Amritsar
+              </Text>
+              <Text variant="meta" color="ink" style={{ fontFamily: FONT.sansBold }}>
+                {amritsarSunrise(now)}
+              </Text>
+            </View>
+          </View>
+        )}
         <View style={[styles.topbarRight, narrow && { flex: 1, justifyContent: "flex-end" }]}>
           <Pill label={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
           <Pill icon="settings-outline" href="/settings" />
         </View>
       </View>
 
-      {/* The nameplate, its line, and the date. */}
-      <View style={{ alignItems: "center", gap: 6, paddingTop: narrow ? SPACE.lg : SPACE.xl, paddingBottom: SPACE.lg }}>
-        <Link href="/" asChild>
-          <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
-            <Wordmark size={narrow ? 34 : paper ? 46 : 40} />
-          </Pressable>
-        </Link>
-        <Text variant="meta" color="inkSoft" style={{ textAlign: "center", marginTop: 2 }}>
-          {date}
-          {ns ? <Text variant="meta" color="inkFaint">{`  ·  ${ns.label}`}</Text> : null}
-        </Text>
-        {narrow && (
-          <View style={{ marginTop: SPACE.xs }}>
-            <WorldClocks wrap />
+      {/* The nameplate between its ears: today's Hukamnama and what's next in the calendar. */}
+      <View style={[styles.plate, !ears && { justifyContent: "center" }, narrow && { paddingTop: SPACE.lg }]}>
+        {ears && (
+          <View style={styles.ear}>
+            <HukamnamaEar />
+          </View>
+        )}
+        <View style={[{ alignItems: "center", gap: 6 }, narrow && { flex: 1 }]}>
+          <Link href="/" asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
+              <Wordmark size={narrow ? 34 : paper ? 46 : 40} />
+            </Pressable>
+          </Link>
+          <Text variant="meta" color="inkSoft" style={{ textAlign: "center", marginTop: 2 }}>
+            {date}
+            {ns ? <Text variant="meta" color="inkFaint">{`  ·  ${ns.label}`}</Text> : null}
+          </Text>
+          {narrow && (
+            <View style={{ marginTop: SPACE.xs, gap: SPACE.sm, alignItems: "center", alignSelf: "stretch" }}>
+              <WorldClocks wrap />
+              <UpNext align="center" />
+            </View>
+          )}
+        </View>
+        {ears && (
+          <View style={[styles.ear, { alignItems: "flex-end" }]}>
+            <UpNext />
           </View>
         )}
       </View>
@@ -139,6 +268,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
           );
         })}
       </ScrollView>
+      <Latest />
     </View>
   );
 }
@@ -163,6 +293,10 @@ const styles = StyleSheet.create({
   topbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.md, paddingBottom: SPACE.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   topbarRight: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
   clocks: { flexDirection: "row", alignItems: "center" },
+  plate: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: SPACE.lg },
+  ear: { flex: 1, maxWidth: 300 },
+  latest: { flexDirection: "row", alignItems: "center", gap: SPACE.md, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  latestTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 3 },
   clock: { flexDirection: "row", alignItems: "baseline", gap: 5, paddingHorizontal: 10 },
   clockCity: { fontFamily: FONT.sansBold, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase" },
   pill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, height: 29 },

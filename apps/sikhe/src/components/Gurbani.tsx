@@ -5,14 +5,14 @@ import { isHeading } from "@/lib/gurbani";
 import { useLibrary, type GurmukhiSize } from "@/lib/library";
 import { englishOf } from "@/lib/shabad";
 import { useTheme } from "@/theme/theme";
-import { FONT, RADIUS, SPACE } from "@/theme/tokens";
+import { FONT, RADIUS, SPACE, TYPE } from "@/theme/tokens";
 import { Text } from "./Text";
 import { Chip } from "./ui";
 
 const GURMUKHI_SIZE: Record<GurmukhiSize, { fontSize: number; lineHeight: number }> = {
-  md: { fontSize: 20, lineHeight: 34 },
-  lg: { fontSize: 24, lineHeight: 40 },
-  xl: { fontSize: 30, lineHeight: 50 },
+  md: { fontSize: TYPE.title, lineHeight: 34 },
+  lg: { fontSize: TYPE.subhead, lineHeight: 40 },
+  xl: { fontSize: TYPE.head, lineHeight: 50 },
 };
 
 /**

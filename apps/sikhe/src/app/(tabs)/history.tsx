@@ -10,7 +10,7 @@ import { Card, Chip, Divider, ErrorState, Loading, Section } from "@/components/
 import { friendlyError, localDate, useHistoryAround } from "@/lib/api";
 import { anniversaryLabel, useHistoryCollections, useHistorySearch } from "@/lib/history";
 import { useTheme } from "@/theme/theme";
-import { SPACE } from "@/theme/tokens";
+import { SPACE, TYPE } from "@/theme/tokens";
 
 const SUGGESTIONS = ["Saragarhi", "Ghadar", "Stockton gurdwara", "Hari Singh Nalwa", "Anandpur Sahib", "Komagata Maru"];
 
@@ -44,7 +44,7 @@ function Results({ query }: { query: string }) {
               </View>
             ))}
           </Card>
-          <Text variant="meta" color="inkFaint" style={{ fontSize: 12.5 }}>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: TYPE.caption }}>
             {data.attribution}
           </Text>
         </Section>
@@ -125,7 +125,7 @@ export default function HistoryScreen() {
               {data.collections.map((c) => (
                 <CollectionCarousel key={c.id} collection={c} />
               ))}
-              <Text variant="meta" color="inkFaint" style={{ fontSize: 12.5 }}>
+              <Text variant="meta" color="inkFaint" style={{ fontSize: TYPE.caption }}>
                 {data.attribution}
               </Text>
             </>

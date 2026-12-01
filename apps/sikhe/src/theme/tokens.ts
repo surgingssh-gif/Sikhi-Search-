@@ -84,6 +84,33 @@ export const FONT = {
   gurmukhiBold: "NotoSerifGurmukhi_600SemiBold",
 } as const;
 
+/**
+ * The type scale: every text size on the site is one of these steps, so the
+ * same kind of text is always the same size.
+ */
+export const TYPE = {
+  /** Section labels, credits, dates. */
+  caption: 12.5,
+  /** Bylines and small print. */
+  meta: 13.5,
+  /** Quiet text: summaries, translations, sources. */
+  small: 15.5,
+  /** Interface and card text. */
+  body: 17,
+  /** Decks under headlines. */
+  deck: 18.5,
+  /** Article reading text. */
+  read: 19.5,
+  /** Card headlines and subheads. */
+  title: 22,
+  /** Section headlines. */
+  subhead: 26,
+  /** Big headlines. */
+  head: 32,
+  /** The lead story and article headlines. */
+  lead: 44,
+} as const;
+
 /** Spacing steps, in points. */
 export const SPACE = { xs: 4, sm: 7, md: 10, lg: 14, xl: 20, xxl: 28, xxxl: 40 } as const;
 
@@ -92,7 +119,7 @@ export const RADIUS = { sm: 4, md: 6, lg: 6, pill: 999 } as const;
 /** The widest a column of reading gets on a big screen. */
 export const READING_WIDTH = 720;
 /** The widest the page gets, masthead included. */
-export const PAGE_WIDTH = 1200;
+export const PAGE_WIDTH = 1080;
 /** From this width pages set a side column beside the main one. */
 export const WIDE = 980;
 /** Below this width the masthead stacks and its sections scroll sideways. */

@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import type { CalendarEvent } from "@/lib/api";
 import { kindOf } from "@/lib/calendar";
 import { useTheme } from "@/theme/theme";
-import { FONT, RADIUS, SPACE } from "@/theme/tokens";
+import { FONT, RADIUS, SPACE, TYPE } from "@/theme/tokens";
 import { Text } from "./Text";
 
 /**
@@ -19,7 +19,7 @@ export function CalendarEventRow({ event, when, showPunjabi = true }: { event: C
         <Text variant="title" style={{ lineHeight: 22 }} color={event.major ? "accentInk" : "ink"}>
           {day}
         </Text>
-        <Text variant="meta" style={{ fontSize: 12.5, lineHeight: 14 }} color={event.major ? "accentInk" : "inkSoft"}>
+        <Text variant="meta" style={{ fontSize: TYPE.caption, lineHeight: 16 }} color={event.major ? "accentInk" : "inkSoft"}>
           {month}
         </Text>
       </View>
@@ -31,7 +31,7 @@ export function CalendarEventRow({ event, when, showPunjabi = true }: { event: C
           {event.en}
         </Text>
         {showPunjabi && event.category !== "sangrand" && (
-          <Text variant="small" style={{ fontFamily: FONT.gurmukhi, fontSize: 15, lineHeight: 26 }}>
+          <Text variant="small" style={{ fontFamily: FONT.gurmukhi, fontSize: TYPE.small, lineHeight: 26 }}>
             {event.pa}
           </Text>
         )}

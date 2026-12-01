@@ -5,7 +5,7 @@ import type { NewsItem } from "@/lib/api";
 import { usePreview } from "@/lib/preview";
 import { timeAgo, type Story } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
-import { FONT, NARROW, RADIUS, SPACE } from "@/theme/tokens";
+import { FONT, NARROW, RADIUS, SPACE, TYPE } from "@/theme/tokens";
 import { Text } from "./Text";
 
 /**
@@ -236,14 +236,14 @@ export function StoryCard({ item }: { item: NewsItem; variant?: "lead" | "row" }
 
 const styles = StyleSheet.create({
   kicker: { lineHeight: 13 },
-  kickerKind: { fontFamily: FONT.sansBold, fontSize: 11.5, lineHeight: 13, letterSpacing: 1 },
-  kickerPlace: { fontFamily: FONT.sans, fontSize: 12, lineHeight: 13 },
+  kickerKind: { fontFamily: FONT.sansBold, fontSize: TYPE.caption, lineHeight: 16, letterSpacing: 1 },
+  kickerPlace: { fontFamily: FONT.sans, fontSize: TYPE.caption, lineHeight: 16 },
   box: { borderWidth: 1, borderRadius: RADIUS.md },
   withThumb: { flexDirection: "row", gap: SPACE.md, alignItems: "flex-start" },
   lead: { padding: SPACE.lg + 2, gap: SPACE.md, justifyContent: "space-between" },
   leadWide: { padding: SPACE.xl },
-  leadTitle: { fontFamily: FONT.display, fontSize: 20, lineHeight: 24.5, letterSpacing: -0.2 },
-  leadTitleWide: { fontSize: 26, lineHeight: 30.5 },
+  leadTitle: { fontFamily: FONT.display, fontSize: TYPE.title, lineHeight: 27, letterSpacing: -0.2 },
+  leadTitleWide: { fontSize: TYPE.subhead, lineHeight: 30.5 },
   small: { padding: SPACE.lg, gap: SPACE.sm + 2, justifyContent: "space-between" },
-  smallTitle: { fontFamily: FONT.headline, fontSize: 16, lineHeight: 20.5, letterSpacing: -0.1 },
+  smallTitle: { fontFamily: FONT.headline, fontSize: TYPE.body, lineHeight: 20.5, letterSpacing: -0.1 },
 });

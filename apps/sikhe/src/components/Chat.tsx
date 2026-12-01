@@ -5,7 +5,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } f
 import type { Passage, Segment, Stage } from "@/lib/ask";
 import { useLibrary } from "@/lib/library";
 import { useTheme } from "@/theme/theme";
-import { FONT, RADIUS, SPACE } from "@/theme/tokens";
+import { FONT, RADIUS, SPACE, TYPE } from "@/theme/tokens";
 import { Text } from "./Text";
 
 const openVerse = (shabadId: number, verseId: number) => router.push({ pathname: "/shabad/[id]", params: { id: String(shabadId), verse: String(verseId) } });
@@ -122,7 +122,7 @@ export function PassageCard({ passage, n }: { passage: Passage; n: number }) {
       <View style={{ gap: SPACE.sm }}>
         {passage.lines.map((l) => (
           <View key={l.verseId} style={{ gap: 2 }}>
-            <Text variant="gurmukhi" style={{ fontSize: 20, lineHeight: 34 }}>
+            <Text variant="gurmukhi" style={{ fontSize: TYPE.title, lineHeight: 34 }}>
               {l.gurmukhi}
             </Text>
             {prefs.transliteration && l.transliteration && (
@@ -267,13 +267,13 @@ export function Composer({
 }
 
 const styles = StyleSheet.create({
-  cite: { fontFamily: FONT.sansBold, fontSize: 12, borderRadius: 6, overflow: "hidden" },
+  cite: { fontFamily: FONT.sansBold, fontSize: TYPE.caption, borderRadius: 6, overflow: "hidden" },
   passage: { gap: SPACE.md, padding: SPACE.lg, borderRadius: RADIUS.lg, borderWidth: StyleSheet.hairlineWidth },
   badge: { minWidth: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   todo: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
   question: { alignSelf: "flex-end", maxWidth: "88%", paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md, borderRadius: RADIUS.lg, borderBottomRightRadius: 6 },
   followUp: { flexDirection: "row", alignItems: "center", gap: SPACE.sm, paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm + 2, borderRadius: RADIUS.md, borderWidth: StyleSheet.hairlineWidth },
   composer: { flexDirection: "row", alignItems: "flex-end", gap: SPACE.sm, padding: SPACE.sm, paddingLeft: SPACE.lg, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth },
-  input: { flex: 1, fontFamily: FONT.sans, fontSize: 16, lineHeight: 22, minHeight: 40, maxHeight: 140, paddingTop: 9, paddingBottom: 9 },
+  input: { flex: 1, fontFamily: FONT.sans, fontSize: TYPE.body, lineHeight: 22, minHeight: 40, maxHeight: 140, paddingTop: 9, paddingBottom: 9 },
   send: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
 });

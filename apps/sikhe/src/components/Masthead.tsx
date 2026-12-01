@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { localDate, useCalendar } from "@/lib/api";
 import { useTheme } from "@/theme/theme";
-import { FONT, NARROW, SPACE } from "@/theme/tokens";
+import { FONT, NARROW, SPACE, TYPE } from "@/theme/tokens";
 import { Text } from "./Text";
 import { Wordmark } from "./Wordmark";
 
@@ -132,7 +132,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
           return (
             <Link key={s.label} href={s.href} asChild>
               <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} style={StyleSheet.flatten([styles.section, { borderBottomColor: active ? colors.ink : "transparent" }])}>
-                <Text variant="meta" color={active ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 12.5, letterSpacing: 0.4 }}>
+                <Text variant="meta" color={active ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: TYPE.meta, letterSpacing: 0.2 }}>
                   {s.label}
                 </Text>
               </Pressable>
@@ -166,7 +166,7 @@ function PaperNameplate({ label }: { label?: string }) {
     <View style={[styles.paperPlate, !ears && { justifyContent: "center" }, narrow && { marginTop: SPACE.md }]}>
       {ears && (
         <Ear align="left">
-          <Text style={{ fontFamily: FONT.displayItalic, fontSize: 13, lineHeight: 17, color: colors.ink }}>{"“All the news of the\nSikh kaum, every day.”"}</Text>
+          <Text style={{ fontFamily: FONT.displayItalic, fontSize: TYPE.caption, lineHeight: 17, color: colors.ink }}>{"“All the news of the\nSikh kaum, every day.”"}</Text>
         </Ear>
       )}
       <Link href="/" asChild>
@@ -208,9 +208,9 @@ const styles = StyleSheet.create({
   topbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.md },
   topbarRight: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
   finder: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, height: 29 },
-  finderInput: { flex: 1, fontFamily: FONT.sansMedium, fontSize: 12, paddingVertical: 0, minWidth: 0 },
+  finderInput: { flex: 1, fontFamily: FONT.sansMedium, fontSize: TYPE.caption, paddingVertical: 0, minWidth: 0 },
   pill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, height: 29 },
-  pillText: { fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.7, textTransform: "uppercase" },
+  pillText: { fontFamily: FONT.sansBold, fontSize: TYPE.caption, letterSpacing: 0.7, textTransform: "uppercase" },
   sectionsBar: { borderBottomWidth: 1, flexGrow: 0 },
   sections: { flexDirection: "row", gap: 22, paddingVertical: 4 },
   section: { paddingVertical: 6, borderBottomWidth: 2 },

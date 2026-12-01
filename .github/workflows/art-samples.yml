@@ -1,0 +1,31 @@
+# Paints one scene in several candidate art styles, by hand from the Actions
+# tab, to compare before changing the paper's house style. The pictures are
+# kept as a download on the run's page for a week. Costs about 30 cents.
+name: Art samples
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Paint the samples
+        run: npx tsx scripts/art-samples.ts art-samples
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPEN_AI_KEY || secrets.OPENAI_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: art-samples
+          path: art-samples
+          retention-days: 7

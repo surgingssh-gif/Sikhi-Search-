@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Link, router, usePathname, type Href } from "expo-router";
-import { useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { Link, usePathname, type Href } from "expo-router";
+import { useEffect, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { localDate, useCalendar } from "@/lib/api";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE } from "@/theme/tokens";
@@ -20,30 +20,34 @@ export const SECTIONS: { href: Href; label: string; match: (path: string) => boo
   { href: "/map", label: "Story Map", match: (p) => p.startsWith("/map") },
 ];
 
-/** Finds Gurbani from anywhere: the search opens on the Gurbani page. */
-function Finder({ grow }: { grow: boolean }) {
+/** The cities whose time the top bar shows: Punjab on both sides of the border, and the two largest Sikh communities abroad. */
+const CLOCKS = [
+  { city: "Amritsar", zone: "Asia/Kolkata" },
+  { city: "Lahore", zone: "Asia/Karachi" },
+  { city: "London", zone: "Europe/London" },
+  { city: "New York", zone: "America/New_York" },
+];
+
+/** The time now in each city, kept current. */
+function WorldClocks({ wrap = false }: { wrap?: boolean }) {
   const { colors } = useTheme();
-  const [q, setQ] = useState("");
-  const submit = () => {
-    const query = q.trim();
-    if (!query) return;
-    router.navigate({ pathname: "/gurbani", params: { q: query } });
-    setQ("");
-  };
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 20_000);
+    return () => clearInterval(timer);
+  }, []);
   return (
-    <View style={[styles.finder, { borderColor: colors.line, backgroundColor: colors.bg }, grow ? { flex: 1 } : { width: 210 }]}>
-      <Ionicons name="search" size={13} color={colors.inkFaint} />
-      <TextInput
-        value={q}
-        onChangeText={setQ}
-        onSubmitEditing={submit}
-        returnKeyType="search"
-        placeholder="Find a shabad"
-        placeholderTextColor={colors.inkFaint}
-        accessibilityLabel="Find a shabad"
-        autoCorrect={false}
-        style={[styles.finderInput, { color: colors.ink }, Platform.OS === "web" && ({ outlineStyle: "none" } as object)]}
-      />
+    <View style={[styles.clocks, wrap && { flexWrap: "wrap", justifyContent: "center", rowGap: 4 }]} accessibilityLabel="The time in Amritsar, Lahore, London and New York">
+      {CLOCKS.map((c, n) => (
+        <View key={c.city} style={[styles.clock, n > 0 && !(wrap && n === 2) && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line }]}>
+          <Text variant="meta" color="inkFaint" style={styles.clockCity}>
+            {c.city}
+          </Text>
+          <Text variant="meta" color="ink" style={{ fontFamily: FONT.sansBold }}>
+            {now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: c.zone })}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -71,7 +75,7 @@ function Pill({ label, icon, onPress, href }: { label?: string; icon?: keyof typ
 
 /**
  * The newspaper header on every section, kept to three lines: the date with
- * search and the theme switch, the nameplate, and the sections.
+ * the time in four cities and the theme switch, the nameplate, and the sections.
  */
 export function Masthead({ paper = false }: { paper?: boolean }) {
   const { colors, dark, setAppearance } = useTheme();
@@ -92,12 +96,17 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
             {ns ? <Text variant="meta" color="inkFaint">{`  ·  ${ns.label}`}</Text> : null}
           </Text>
         )}
-        <View style={[styles.topbarRight, narrow && { flex: 1 }]}>
-          <Finder grow={narrow} />
+        {!narrow && <WorldClocks />}
+        <View style={[styles.topbarRight, narrow && { flex: 1, justifyContent: "flex-end" }]}>
           <Pill label={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
           <Pill icon="settings-outline" href="/settings" />
         </View>
       </View>
+      {narrow && (
+        <View style={{ alignItems: "center", marginTop: SPACE.sm, paddingHorizontal: SPACE.xl }}>
+          <WorldClocks wrap />
+        </View>
+      )}
 
       {paper ? (
         <PaperNameplate label={ns?.label} />
@@ -207,8 +216,9 @@ export function Footer() {
 const styles = StyleSheet.create({
   topbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.md },
   topbarRight: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
-  finder: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, height: 29 },
-  finderInput: { flex: 1, fontFamily: FONT.sansMedium, fontSize: 12, paddingVertical: 0, minWidth: 0 },
+  clocks: { flexDirection: "row", alignItems: "center" },
+  clock: { flexDirection: "row", alignItems: "baseline", gap: 5, paddingHorizontal: 10 },
+  clockCity: { fontFamily: FONT.sansBold, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase" },
   pill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, height: 29 },
   pillText: { fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.7, textTransform: "uppercase" },
   sectionsBar: { borderBottomWidth: 1, flexGrow: 0 },

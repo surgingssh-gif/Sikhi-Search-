@@ -220,7 +220,7 @@ function FrontStory({ edition, article, art, head, cols = 1, budget, text = 14.5
     <View style={{ gap: SPACE.sm }}>
       {picture && (
         <View style={{ marginBottom: 4 }}>
-          <Picture picture={pictureOf(article)} compact bare />
+          <Picture picture={pictureOf(article)} compact bare aspect={2} />
         </View>
       )}
       <Link href={articleHref(edition.date, article.slug)} asChild>
@@ -330,15 +330,15 @@ export function Magazine({ edition }: { edition: Edition }) {
       {narrow ? (
         <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadPhone} budget={700} text={16} headline={leadHead} />
       ) : wide ? (
-        <Columns gap={22} weights={[3, 2]}>
+        <Columns gap={22} weights={[1.1, 1]}>
           {[
-            <Picture key="p" picture={pictureOf(lead)} />,
+            <Picture key="p" picture={pictureOf(lead)} aspect={16 / 10} />,
             <FrontStory key="s" edition={edition} article={lead} art={art} head={HEADS.lead} budget={650} text={15} headline={leadHead} picture={false} />,
           ]}
         </Columns>
       ) : (
         <View style={{ gap: SPACE.lg }}>
-          <Picture picture={pictureOf(lead)} />
+          <Picture picture={pictureOf(lead)} aspect={2} />
           <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadTablet} budget={1400} cols={2} text={15} headline={leadHead} picture={false} />
         </View>
       )}

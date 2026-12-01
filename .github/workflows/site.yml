@@ -89,7 +89,7 @@ jobs:
           # The key may be saved under either name.
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.API_KEY }}
           # Optional: with it, each issue gets woodcut illustrations as well as maps.
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPEN_AI_KEY || secrets.OPENAI_API_KEY }}
           FORCE_EDITION: ${{ inputs.new_issue && '1' || '' }}
         run: |
           rm -rf apps/sikhe/dist/data

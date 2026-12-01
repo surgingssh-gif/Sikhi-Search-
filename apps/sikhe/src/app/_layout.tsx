@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { LibreFranklin_400Regular, LibreFranklin_500Medium, LibreFranklin_700Bold } from "@expo-google-fonts/libre-franklin";
 import { NotoSerifGurmukhi_400Regular, NotoSerifGurmukhi_600SemiBold } from "@expo-google-fonts/noto-serif-gurmukhi";
 import { SourceSerif4_400Regular, SourceSerif4_400Regular_Italic, SourceSerif4_600SemiBold, SourceSerif4_700Bold } from "@expo-google-fonts/source-serif-4";
@@ -38,6 +39,16 @@ function useReminders() {
     });
     return () => sub.remove();
   }, []);
+}
+
+/**
+ * On laptop-sized screens and up, the web site is drawn at 85%, so more of
+ * each page fits on screen. Phones keep their full size.
+ */
+if (Platform.OS === "web" && typeof document !== "undefined") {
+  const style = document.createElement("style");
+  style.textContent = "@media (min-width: 900px) { html { zoom: 0.85; } }";
+  document.head.appendChild(style);
 }
 
 export default function RootLayout() {

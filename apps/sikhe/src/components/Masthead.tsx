@@ -161,7 +161,7 @@ function PaperNameplate({ label }: { label?: string }) {
   const { width } = useWindowDimensions();
   const narrow = width < NARROW;
   const ears = width >= 900;
-  const size = narrow ? 40 : ears ? 58 : 50;
+  const size = narrow ? 36 : ears ? 48 : 42;
   return (
     <View style={[styles.paperPlate, !ears && { justifyContent: "center" }, narrow && { marginTop: SPACE.md }]}>
       {ears && (

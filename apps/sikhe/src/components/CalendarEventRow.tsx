@@ -19,7 +19,7 @@ export function CalendarEventRow({ event, when, showPunjabi = true }: { event: C
         <Text variant="title" style={{ lineHeight: 22 }} color={event.major ? "accentInk" : "ink"}>
           {day}
         </Text>
-        <Text variant="meta" style={{ fontSize: 11, lineHeight: 14 }} color={event.major ? "accentInk" : "inkSoft"}>
+        <Text variant="meta" style={{ fontSize: 12.5, lineHeight: 14 }} color={event.major ? "accentInk" : "inkSoft"}>
           {month}
         </Text>
       </View>

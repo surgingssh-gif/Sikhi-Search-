@@ -64,18 +64,18 @@ export const DARK: Colors = {
 
 /** Font family names, as loaded in the root layout. */
 export const FONT = {
-  /** Headlines: Source Serif 4, bold. */
-  display: "SourceSerif4_700Bold",
-  displayItalic: "SourceSerif4_400Regular_Italic",
+  /** Headlines: Newsreader, semibold, a newspaper face made for screens. */
+  display: "Newsreader_600SemiBold",
+  displayItalic: "Newsreader_400Regular_Italic",
   /** Reading text. */
-  serif: "SourceSerif4_400Regular",
-  /** News headlines: a step lighter than the bold display face, for easy scanning. */
-  headline: "SourceSerif4_600SemiBold",
-  serifBold: "SourceSerif4_700Bold",
-  /** Labels, bylines and controls: Libre Franklin. */
-  sans: "LibreFranklin_400Regular",
-  sansMedium: "LibreFranklin_500Medium",
-  sansBold: "LibreFranklin_700Bold",
+  serif: "Newsreader_400Regular",
+  /** News headlines. */
+  headline: "Newsreader_600SemiBold",
+  serifBold: "Newsreader_600SemiBold",
+  /** Labels, bylines and controls: Inter. */
+  sans: "Inter_400Regular",
+  sansMedium: "Inter_500Medium",
+  sansBold: "Inter_600SemiBold",
   /** The nameplate only: Playfair Display, extra bold. */
   nameplate: "PlayfairDisplay_800ExtraBold",
   /** The nameplate itself: Playfair Display, black italic. */

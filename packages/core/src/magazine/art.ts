@@ -9,7 +9,7 @@
  *   a story gets a map only when it names a town we can place.
  * - Illustrations: Claude, as art director, reads the story and describes a
  *   symbolic scene in one of the paper's two house styles, chosen by the
- *   story's mood (sunlit for uplifting news, dusk for hard news); an image
+ *   story's mood (a gouache travel-poster style, by day for uplifting news and at dusk for hard news); an image
  *   model paints it; Claude then looks at the picture and checks it against the
  *   paper's rules (no real faces, no text, no sacred symbols, no violence,
  *   nothing that looks like a photograph of a real event). A picture that
@@ -261,17 +261,15 @@ const NEVER = "No text, letters, numbers, signs, logos, flags or watermarks anyw
  * lift the heart, the same style at dusk for serious and hard news.
  */
 export const HOUSE_STYLES = {
-  // Bright 1980s Japanese city-pop illustration in spirit; described by its qualities, never by an artist's name.
+  // A mid-century travel poster painted in gouache, at midday or golden hour.
   sunlit:
-    "A serene, sunlit illustration in a flat, hard-edged style: clean smooth outlines, large flat fields of saturated colour with no texture, " +
-    "deep cobalt and cerulean skies, crisp geometric shadows cast by a high bright sun, white architecture, turquoise water, palms or trees as simple shapes, " +
-    "a still, quiet, slightly retro late-1980s mood with no people in focus. Palette of cobalt blue, turquoise, warm white, coral pink and saffron. " +
+    "A mid-century travel poster painted in gouache: bold simplified shapes, matte painted texture with visible brushwork, a limited warm palette of terracotta, ochre, deep teal, sage and cream, " +
+    "a strong silhouette against a dramatic sky of painted clouds in warm daylight or golden hour, long soft shadows, timeless, dignified and calm, with no people in focus. " +
     NEVER,
-  // The same flat style at the end of the day, for serious and hard news: grave and calm, never dark or frightening.
+  // The same poster at dusk or night, for serious and hard news: grave and calm, never dark or frightening.
   dusk:
-    "A quiet illustration in a flat, hard-edged style: clean smooth outlines, large flat fields of colour with no texture, " +
-    "a deep blue evening or dusk sky with a low warm sun or the first lit windows, long crisp geometric shadows, simple architecture, roads, water or trees as clean shapes, " +
-    "a still, sober, slightly retro late-1980s mood with no people in focus. Palette of deep cobalt and indigo, dusky teal, warm white, muted coral and a little saffron light. " +
+    "A mid-century travel poster painted in gouache: bold simplified shapes, matte painted texture with visible brushwork, a limited palette of deep teal, indigo, slate blue and muted terracotta with a little warm lamplight, " +
+    "a strong silhouette against an evening or night sky, a low sun or the first lit windows, quiet and sober, timeless and dignified, with no people in focus. " +
     NEVER,
 } as const;
 export type HouseStyle = keyof typeof HOUSE_STYLES;
@@ -285,9 +283,9 @@ const ArtSchema = z.object({
   caption: z.string().describe("A short caption for under the picture, at most 14 words, describing it as an illustration of the story's theme, not as a record of the event"),
 });
 
-const ART_SYSTEM = `You are the art director of Sikhe, a daily newspaper of the Sikh kaum. Every picture in the paper is in one house style: a serene, flat, hard-edged illustration with large fields of saturated colour, crisp geometric shadows and a still, late-1980s city-pop mood. Best with architecture, water, roads, gardens, open sky. You choose its light by the story's mood and describe one illustration.
-- sunlit: bright midday under a deep cobalt sky. For stories that lift the heart.
-- dusk: the same style at evening, deep blue sky, a low sun or lit windows, long shadows. For serious and hard news, where the mood should be grave and dignified. Show it through quiet symbols in that light: a courthouse at dusk, an empty bus stop under a street lamp, a closed door with a lit window, a long empty road.
+const ART_SYSTEM = `You are the art director of Sikhe, a daily newspaper of the Sikh kaum. Every picture in the paper is in one house style: a mid-century travel poster painted in gouache, with bold simplified shapes, a matte painted texture, warm terracotta, ochre and deep teal, and a dramatic painted sky. Best with architecture, landscapes, roads, fields, gardens, open sky. You choose its light by the story's mood and describe one illustration.
+- sunlit: warm daylight or golden hour. For stories that lift the heart.
+- dusk: the same poster at evening or night, deep teal and indigo, a low sun or lit windows. For serious and hard news, where the mood should be grave and dignified. Show it through quiet symbols in that light: a courthouse at dusk, an empty bus stop under a street lamp, a closed door with a lit window, a long empty road.
 The illustration is symbolic, not a record of what happened. Paint places, objects, light and mood: a gurdwara's domes at dawn, an empty courtroom bench, a bus stop at night, running shoes on a cinder track, a lit window, a long road.
 Rules:
 - No real or recognisable people, and never a named person. People may appear only as small distant figures or silhouettes, never close-up faces.
@@ -306,7 +304,7 @@ const ReviewSchema = z.object({
 
 const REVIEW_SYSTEM = `You check illustrations for Sikhe, a daily newspaper of the Sikh kaum, before they are printed. Look at the picture and fail it if any of these is true:
 - It contains any text, letters, numbers, signs, logos or watermarks (including fake or garbled lettering).
-- It looks like a photograph or a 3D render rather than a flat illustration, or it is not in the light the brief asked for (bright midday for sunlit, evening for dusk).
+- It looks like a photograph or a 3D render rather than a painted poster illustration, or it is not in the light the brief asked for (daylight for sunlit, evening for dusk).
 - It shows a close-up or recognisable face, or appears to portray a specific real person.
 - It shows a religious symbol or scripture: a Khanda, Ik Onkar, Gurmukhi script, a depiction of a Guru, or Sri Guru Granth Sahib Ji.
 - It shows weapons, blood, injuries or violence, or anything graphic.

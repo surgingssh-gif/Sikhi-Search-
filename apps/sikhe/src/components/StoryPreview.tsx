@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   card: { width: "100%", maxWidth: 620, maxHeight: "88%", borderWidth: 1, borderRadius: RADIUS.lg + 4, overflow: "hidden" },
   inner: { padding: SPACE.xl + 4, gap: SPACE.md },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.md },
-  kicker: { flex: 1, fontFamily: FONT.sansBold, fontSize: 9.5, lineHeight: 13, letterSpacing: 1 },
+  kicker: { flex: 1, fontFamily: FONT.sansBold, fontSize: 11.5, lineHeight: 13, letterSpacing: 1 },
   close: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   title: { fontFamily: FONT.display, fontSize: 25, lineHeight: 30, letterSpacing: -0.2 },
   photo: { width: "100%", aspectRatio: 16 / 9, maxHeight: 260, borderRadius: RADIUS.sm, marginTop: SPACE.xs },

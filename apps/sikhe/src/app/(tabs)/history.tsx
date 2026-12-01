@@ -44,7 +44,7 @@ function Results({ query }: { query: string }) {
               </View>
             ))}
           </Card>
-          <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: 12.5 }}>
             {data.attribution}
           </Text>
         </Section>
@@ -125,7 +125,7 @@ export default function HistoryScreen() {
               {data.collections.map((c) => (
                 <CollectionCarousel key={c.id} collection={c} />
               ))}
-              <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
+              <Text variant="meta" color="inkFaint" style={{ fontSize: 12.5 }}>
                 {data.attribution}
               </Text>
             </>

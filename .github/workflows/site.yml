@@ -24,7 +24,7 @@ on:
         type: boolean
         default: false
       repaint:
-        description: "Paint these stories' illustrations again (the start of each story's web address, comma-separated)"
+        description: "Paint these stories' illustrations again (the start of each story's web address, comma-separated, or all)"
         type: string
         default: ""
 

@@ -210,7 +210,7 @@ export default function ChatScreen() {
             </View>
           ))}
           {chat?.turns.some((t) => t.result?.attribution) && (
-            <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
+            <Text variant="meta" color="inkFaint" style={{ fontSize: 12.5 }}>
               {chat.turns.find((t) => t.result?.attribution)!.result!.attribution} Answers are written by AI and can be wrong; check what matters with your sangat.
             </Text>
           )}

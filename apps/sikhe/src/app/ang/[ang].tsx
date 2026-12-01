@@ -41,7 +41,7 @@ export default function AngScreen() {
             </View>
           ))}
           <PrevNext prevLabel={`Ang ${ang - 1}`} nextLabel={`Ang ${ang + 1}`} onPrev={ang > 1 ? () => go(ang - 1) : undefined} onNext={ang < LAST_ANG ? () => go(ang + 1) : undefined} />
-          <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: 12.5 }}>
             {data.attribution}
           </Text>
         </>

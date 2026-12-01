@@ -53,7 +53,7 @@ export function BriefingCard({ items }: { items: NewsItem[] }) {
           )}
         </View>
       )}
-      <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
+      <Text variant="meta" color="inkFaint" style={{ fontSize: 12.5 }}>
         Summarised by AI from today&apos;s stories. Tap a line to read the original.
       </Text>
     </View>
@@ -71,7 +71,7 @@ export function EditionNote() {
   const day = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   return (
     <View style={{ gap: 3, paddingLeft: SPACE.md, borderLeftWidth: 2, borderLeftColor: colors.accent }}>
-      <Text style={{ fontFamily: FONT.sansBold, fontSize: 9.5, lineHeight: 13, letterSpacing: 1.2, color: colors.accentInk }}>
+      <Text style={{ fontFamily: FONT.sansBold, fontSize: 11.5, lineHeight: 13, letterSpacing: 1.2, color: colors.accentInk }}>
         {`TODAY'S EDITION  ·  ${day.toUpperCase()}`}
       </Text>
       <Text style={{ fontFamily: FONT.displayItalic, fontSize: 15, lineHeight: 21, color: colors.inkSoft }}>{data.lede}</Text>

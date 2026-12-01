@@ -70,7 +70,7 @@ export default function ShabadScreen() {
             onPrev={shabad.navigation.previous ? () => router.setParams({ id: String(shabad.navigation.previous), verse: "" }) : undefined}
             onNext={shabad.navigation.next ? () => router.setParams({ id: String(shabad.navigation.next), verse: "" }) : undefined}
           />
-          <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: 12.5 }}>
             {data.attribution}
           </Text>
         </>

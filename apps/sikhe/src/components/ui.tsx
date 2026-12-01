@@ -94,7 +94,7 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
       accessibilityState={onPress ? { selected: !!active } : undefined}
       style={[styles.chip, { backgroundColor: active ? colors.ink : "transparent", borderColor: active ? colors.ink : colors.line }]}
     >
-      <Text variant="meta" style={{ color: active ? colors.bg : colors.inkSoft, fontFamily: FONT.sansBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.4 }}>
+      <Text variant="meta" style={{ color: active ? colors.bg : colors.inkSoft, fontFamily: FONT.sansBold, fontSize: 12.5, lineHeight: 14, letterSpacing: 0.4 }}>
         {label}
       </Text>
     </Pressable>

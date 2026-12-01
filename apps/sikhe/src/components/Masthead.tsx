@@ -132,7 +132,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
           return (
             <Link key={s.label} href={s.href} asChild>
               <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} style={StyleSheet.flatten([styles.section, { borderBottomColor: active ? colors.ink : "transparent" }])}>
-                <Text variant="meta" color={active ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 11.5, letterSpacing: 0.4 }}>
+                <Text variant="meta" color={active ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 12.5, letterSpacing: 0.4 }}>
                   {s.label}
                 </Text>
               </Pressable>
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   finder: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, height: 29 },
   finderInput: { flex: 1, fontFamily: FONT.sansMedium, fontSize: 12, paddingVertical: 0, minWidth: 0 },
   pill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, height: 29 },
-  pillText: { fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.7, textTransform: "uppercase" },
+  pillText: { fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.7, textTransform: "uppercase" },
   sectionsBar: { borderBottomWidth: 1, flexGrow: 0 },
   sections: { flexDirection: "row", gap: 22, paddingVertical: 4 },
   section: { paddingVertical: 6, borderBottomWidth: 2 },

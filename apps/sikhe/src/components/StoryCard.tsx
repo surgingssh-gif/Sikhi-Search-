@@ -236,8 +236,8 @@ export function StoryCard({ item }: { item: NewsItem; variant?: "lead" | "row" }
 
 const styles = StyleSheet.create({
   kicker: { lineHeight: 13 },
-  kickerKind: { fontFamily: FONT.sansBold, fontSize: 9.5, lineHeight: 13, letterSpacing: 1 },
-  kickerPlace: { fontFamily: FONT.sans, fontSize: 10.5, lineHeight: 13 },
+  kickerKind: { fontFamily: FONT.sansBold, fontSize: 11.5, lineHeight: 13, letterSpacing: 1 },
+  kickerPlace: { fontFamily: FONT.sans, fontSize: 12, lineHeight: 13 },
   box: { borderWidth: 1, borderRadius: RADIUS.md },
   withThumb: { flexDirection: "row", gap: SPACE.md, alignItems: "flex-start" },
   lead: { padding: SPACE.lg + 2, gap: SPACE.md, justifyContent: "space-between" },

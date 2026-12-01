@@ -53,7 +53,7 @@ export default function HukamnamaScreen() {
               </View>
             </View>
           ))}
-          <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: 12.5 }}>
             {data.attribution}
           </Text>
         </>

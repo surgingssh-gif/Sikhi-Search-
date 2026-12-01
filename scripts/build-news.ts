@@ -140,9 +140,9 @@ if (llm && due) {
 
 // The latest issue's maps and illustrations: anything not yet tried, so a failed picture is retried next hour.
 const latest = await readJson<Edition>(path.join(editionsDir, "latest.json"));
-// REPAINT=slug,slug paints those stories' illustrations again (from the Actions tab's "Run workflow").
+// REPAINT=slug,slug (or "all") paints those stories' illustrations again (from the Actions tab's "Run workflow").
 const repaint = (process.env.REPAINT ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-for (const a of latest?.articles ?? []) if (repaint.some((r) => a.slug.startsWith(r))) delete a.art;
+for (const a of latest?.articles ?? []) if (repaint.some((r) => r === "all" || a.slug.startsWith(r))) delete a.art;
 // REDRAW_MAPS=1 draws the issue's maps again, after a change to how they're made.
 if (process.env.REDRAW_MAPS === "1") for (const a of latest?.articles ?? []) delete a.map;
 if (llm && latest?.articles.some((a) => a.map === undefined || (a.art === undefined && process.env.OPENAI_API_KEY))) {

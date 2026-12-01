@@ -10,7 +10,7 @@ export default function IssueScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
   const { data, error, isPending, refetch } = useEdition(date);
   return (
-    <Screen masthead paper back>
+    <Screen masthead width={760} back>
       {isPending ? (
         <Loading label="Opening the issue…" />
       ) : error ? (

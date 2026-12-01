@@ -90,14 +90,14 @@ function useColumnType(size: number, justify = true): TextStyle {
  * An illustration or a map, with its caption and credit under a hairline,
  * as a newspaper prints them. Leaves itself out if the file won't load.
  */
-function Picture({ picture, compact = false, bare = false }: { picture: { art: EditionArt; kind: "illustration" | "map" } | null; compact?: boolean; bare?: boolean }) {
+function Picture({ picture, compact = false, bare = false, aspect }: { picture: { art: EditionArt; kind: "illustration" | "map" } | null; compact?: boolean; bare?: boolean; aspect?: number }) {
   const { colors } = useTheme();
   const [failed, setFailed] = useState(false);
   if (!picture || failed) return null;
   const { art, kind } = picture;
   return (
     <View style={{ gap: 5 }}>
-      <View style={{ width: "100%", aspectRatio: kind === "map" ? 1200 / 750 : 3 / 2, backgroundColor: colors.sunken, overflow: "hidden" }}>
+      <View style={{ width: "100%", aspectRatio: aspect ?? (kind === "map" ? 1200 / 750 : 3 / 2), backgroundColor: colors.sunken, overflow: "hidden" }}>
         <Image source={editionFileUrl(art.file)} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={250} accessibilityLabel={art.alt} onError={() => setFailed(true)} />
       </View>
       {!bare && <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: SPACE.md }}>
@@ -116,7 +116,7 @@ function Picture({ picture, compact = false, bare = false }: { picture: { art: E
 
 /** The section and, where there is one, the place: "JUSTICE · MOHALI". */
 function Kicker({ article, art, center }: { article: EditionArticle; art: Art; center?: boolean }) {
-  const place = datelineOf(article, art);
+  const place = article.map?.caption?.toUpperCase() ?? datelineOf(article, art);
   return (
     <Text variant="label" color={article.tone === "good" ? "accentInk" : "danger"} style={[{ fontSize: 9.5 }, center && { textAlign: "center" }]}>
       {article.kicker}
@@ -182,6 +182,25 @@ function Jump({ edition, article }: { edition: Edition; article: EditionArticle 
   );
 }
 
+/** "At a glance": the story's key points, each one checked against its sources. */
+function AtAGlance({ points, title = "At a glance" }: { points: string[]; title?: string }) {
+  const { colors } = useTheme();
+  if (!points.length) return null;
+  return (
+    <View style={[styles.glance, { backgroundColor: colors.sunken, borderTopColor: colors.rule }]}>
+      <Text variant="label" color="ink" style={{ fontSize: 10, letterSpacing: 1.2 }}>
+        {title}
+      </Text>
+      {points.map((p, n) => (
+        <View key={n} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+          <View style={{ width: 6, height: 6, backgroundColor: colors.accent, marginTop: 8, transform: [{ rotate: "45deg" }] }} />
+          <Text style={{ fontFamily: FONT.serif, fontSize: 15.5, lineHeight: 22, color: colors.ink, flex: 1 }}>{p}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 type Head = { size: number; deck: number };
 const HEADS = { card: { size: 21, deck: 14.5 }, lead: { size: 40, deck: 18 }, leadTablet: { size: 34, deck: 17 }, phone: { size: 24, deck: 15.5 }, leadPhone: { size: 30, deck: 16.5 } } satisfies Record<string, Head>;
 
@@ -190,16 +209,18 @@ const HEADS = { card: { size: 21, deck: 14.5 }, lead: { size: 40, deck: 18 }, le
  * one system: picture, section, headline, deck, byline, the opening, and the
  * link to the rest. Everything is set flush left.
  */
-function FrontStory({ edition, article, art, head, cols = 1, budget, text = 14.5, headline, picture = true }: { edition: Edition; article: EditionArticle; art: Art; head: Head; cols?: number; budget: number; text?: number; headline?: string; picture?: boolean }) {
+function FrontStory({ edition, article, art, head, cols = 1, budget, text = 14.5, headline, picture = true, points = false }: { edition: Edition; article: EditionArticle; art: Art; head: Head; cols?: number; budget: number; text?: number; headline?: string; picture?: boolean; points?: boolean }) {
   const { colors } = useTheme();
-  const paras = opening(article.paragraphs, budget);
+  // The lead shows its key points instead of its opening, where it has them.
+  const glance = points ? (article.keyPoints ?? []) : [];
+  const paras = glance.length ? [] : opening(article.paragraphs, budget);
   const dateline = datelineOf(article, art);
   const split = columns(paras, cols);
   return (
     <View style={{ gap: SPACE.sm }}>
       {picture && (
         <View style={{ marginBottom: 4 }}>
-          <Picture picture={pictureOf(article)} compact />
+          <Picture picture={pictureOf(article)} compact bare />
         </View>
       )}
       <Link href={articleHref(edition.date, article.slug)} asChild>
@@ -219,13 +240,14 @@ function FrontStory({ edition, article, art, head, cols = 1, budget, text = 14.5
         </Pressable>
       </Link>
       <Byline article={article} center={false} />
-      <View style={{ marginTop: 2 }}>
+      {glance.length > 0 && <AtAGlance points={glance} title="The story so far" />}
+      {paras.length > 0 && <View style={{ marginTop: 2 }}>
         {split.length > 1 ? (
           <Columns>{split.map((c, n) => <Body key={n} paragraphs={c} dateline={n === 0 ? dateline : null} size={text} justify={false} />)}</Columns>
         ) : (
           <Body paragraphs={paras} dateline={dateline} size={text} justify={false} />
         )}
-      </View>
+      </View>}
       <Jump edition={edition} article={article} />
     </View>
   );
@@ -322,37 +344,58 @@ export function Magazine({ edition }: { edition: Edition }) {
   const leadHead = lead.banner ?? lead.headline;
   // Rows that come out even: four stories run four across, not three and one.
   const perRow = narrow ? 1 : wide ? (rest.length % 4 === 0 && rest.length % 3 !== 0 ? 4 : 3) : 2;
-  const card = (x: EditionArticle) => <FrontStory edition={edition} article={x} art={art} head={narrow ? HEADS.phone : HEADS.card} budget={narrow ? 420 : 520} text={narrow ? 16 : 14.5} />;
+  const card = (x: EditionArticle) => <StoryCard edition={edition} article={x} art={art} size={narrow ? 22 : 20} />;
 
   return (
     <View style={{ gap: narrow ? SPACE.xl : SPACE.xxl }}>
       <Folio edition={edition} />
       {narrow ? (
-        <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadPhone} budget={700} text={16} headline={leadHead} />
+        <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadPhone} budget={700} text={16} headline={leadHead} points />
       ) : wide ? (
         <Columns gap={22} weights={[3, 2]}>
           {[
             <Picture key="p" picture={pictureOf(lead)} />,
-            <FrontStory key="s" edition={edition} article={lead} art={art} head={HEADS.lead} budget={650} text={15} headline={leadHead} picture={false} />,
+            <FrontStory key="s" edition={edition} article={lead} art={art} head={HEADS.lead} budget={650} text={15} headline={leadHead} picture={false} points />,
           ]}
         </Columns>
       ) : (
         <View style={{ gap: SPACE.lg }}>
           <Picture picture={pictureOf(lead)} />
-          <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadTablet} budget={1400} cols={2} text={15} headline={leadHead} picture={false} />
+          <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadTablet} budget={1400} cols={2} text={15} headline={leadHead} picture={false} points />
         </View>
       )}
       {rest.length > 0 && (
         <View style={{ gap: SPACE.lg }}>
-          <SectionHead title="Today's Stories" note={narrow ? undefined : "Each one written in full on its own page"} />
+          <SectionHead title="Today's Stories" note={narrow ? undefined : `${rest.length} more stories, each in full on its own page`} />
           <Grid items={rest} perRow={perRow} keyOf={(x) => x.slug} render={card} />
         </View>
       )}
       {edition.briefs.length > 0 && <BriefsStrip briefs={edition.briefs} perRow={narrow ? 1 : wide ? 4 : 2} />}
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
-        Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Illustrations are made by AI and maps by Sikhe.
+        Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Illustrations are made by AI for Sikhe, and maps by Sikhe from Natural Earth.
       </Text>
     </View>
+  );
+}
+
+/** A story's card on the Today page: picture, section, headline, deck and reading time, all one link. */
+function StoryCard({ edition, article, art, size }: { edition: Edition; article: EditionArticle; art: Art; size: number }) {
+  const { colors } = useTheme();
+  return (
+    <Link href={articleHref(edition.date, article.slug)} asChild>
+      <Pressable accessibilityRole="link" style={{ gap: 7 }}>
+        {(state) => (
+          <>
+            <Picture picture={pictureOf(article)} compact bare />
+            <View style={{ height: 4 }} />
+            <Kicker article={article} art={art} />
+            <Text style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: -0.3, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>{article.headline}</Text>
+            <Text style={{ fontFamily: FONT.displayItalic, fontSize: 14.5, lineHeight: 20.5, color: colors.inkSoft }}>{article.dek}</Text>
+            <Text variant="meta" color="accentInk" style={{ fontFamily: FONT.sansBold, fontSize: 11, marginTop: 2 }}>{`${article.readMinutes} min read  ›`}</Text>
+          </>
+        )}
+      </Pressable>
+    </Link>
   );
 }
 
@@ -375,7 +418,59 @@ function MiniCard({ edition, article, art }: { edition: Edition; article: Editio
   );
 }
 
-/** One of the paper's stories on its own page, set like the front page: flush left, in one reading column. */
+/** On the web, scrolls smoothly to a section of the story. */
+const jumpTo = (id: string) => {
+  if (Platform.OS === "web") (globalThis as { document?: { getElementById(id: string): { scrollIntoView(o: object): void } | null } }).document?.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+/** A heading in the side panel. */
+function RailHead({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ borderTopWidth: 3, borderTopColor: colors.rule, paddingTop: 6 }}>
+      <Text variant="label" color="ink" style={{ fontSize: 10, letterSpacing: 1.2 }}>
+        {children}
+      </Text>
+    </View>
+  );
+}
+
+/** The previous and next stories in the paper, as two large links. */
+function StoryNav({ edition, article }: { edition: Edition; article: EditionArticle }) {
+  const { colors } = useTheme();
+  const narrow = useWindowDimensions().width < NARROW;
+  const at = edition.articles.indexOf(article);
+  const prev = edition.articles[at - 1];
+  const next = edition.articles[at + 1] ?? edition.articles[0];
+  const cell = (a: EditionArticle | undefined, label: string, right: boolean) =>
+    a ? (
+      <Link href={articleHref(edition.date, a.slug)} asChild>
+        <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.navCell, { borderColor: colors.line, backgroundColor: colors.surface }, right && { alignItems: "flex-end" }])}>
+          <Text variant="label" color="accentInk" style={{ fontSize: 10 }}>
+            {label}
+          </Text>
+          <Text style={{ fontFamily: FONT.serifBold, fontSize: 17, lineHeight: 22, color: colors.ink, textAlign: right ? "right" : "left" }} numberOfLines={3}>
+            {a.headline}
+          </Text>
+        </Pressable>
+      </Link>
+    ) : (
+      <View style={{ flex: 1 }} />
+    );
+  return (
+    <View style={{ flexDirection: narrow ? "column" : "row", gap: SPACE.md }}>
+      {cell(prev, "‹  Previous story", false)}
+      {cell(next === article ? undefined : next, at + 1 < edition.articles.length ? "Next story  ›" : "Back to the top story  ›", !narrow)}
+    </View>
+  );
+}
+
+/**
+ * One of the paper's stories on its own page. The header and picture run
+ * across the top; under them the story in one reading column and, on wide
+ * screens, a side panel that stays in view: the story at a glance, its
+ * sections to jump to, and its sources. It ends with the next story.
+ */
 export function ArticlePage({ edition, article }: { edition: Edition; article: EditionArticle }) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
@@ -383,97 +478,151 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
   const wide = width >= WIDE;
   const art = useSourceArt();
   const dateline = datelineOf(article, art);
-  const size = narrow ? 31 : 46;
-  const body: TextStyle = { fontFamily: FONT.serif, fontSize: narrow ? 17.5 : 19, lineHeight: narrow ? 29 : 32, color: colors.ink };
-  // The pull quote sits after the third paragraph, in long enough stories; the map after the fourth when the story also has an illustration.
+  const size = narrow ? 31 : wide ? 48 : 42;
+  const body: TextStyle = { fontFamily: FONT.serif, fontSize: narrow ? 18 : 19.5, lineHeight: narrow ? 30 : 33, color: colors.ink };
+  // The pull quote sits after the third paragraph, in long enough stories; the map after the fifth when the story also has an illustration.
   const pullAt = article.pullQuote && article.paragraphs.length >= 6 ? 3 : -1;
-  const mapAt = article.art && article.map ? Math.min(4, article.paragraphs.length - 1) : -1;
+  const mapAt = article.art && article.map ? Math.min(5, article.paragraphs.length - 1) : -1;
   const others = edition.articles.filter((a) => a.slug !== article.slug);
-  const column = { width: "100%", maxWidth: 700, alignSelf: "center" } as const;
-  return (
-    <View style={{ gap: narrow ? SPACE.xl : SPACE.xxl }}>
-      <View style={[column, { gap: SPACE.md }]}>
-        <Link href={`/issue/${edition.date}` as Href} asChild>
-          <Pressable accessibilityRole="link" hitSlop={6} style={{ alignSelf: "flex-start" }}>
-            <Text variant="meta" color="inkSoft" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.8, textTransform: "uppercase" }}>
-              {`‹  Sikhe No. ${edition.issue}  ·  ${dateLine(edition.date)}`}
-            </Text>
-          </Pressable>
-        </Link>
-        <View style={{ height: 3, backgroundColor: colors.rule }} />
-        <View style={{ gap: SPACE.md, marginTop: SPACE.sm }}>
-          <Kicker article={article} art={art} />
-          <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.1), letterSpacing: narrow ? -0.4 : -0.9, color: colors.ink }}>
-            {article.headline}
+  const sections = article.paragraphs.map((p, n) => ({ n, title: p.subhead })).filter((x): x is { n: number; title: string } => !!x.title);
+  const points = article.keyPoints ?? [];
+  const sticky = Platform.OS === "web" ? ({ position: "sticky", top: 16 } as unknown as ViewStyle) : null;
+  const maxWidth = wide ? 1080 : 720;
+
+  const header = (
+    <View style={{ gap: SPACE.md }}>
+      <Link href={`/issue/${edition.date}` as Href} asChild>
+        <Pressable accessibilityRole="link" hitSlop={6} style={{ alignSelf: "flex-start" }}>
+          <Text variant="meta" color="inkSoft" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.8, textTransform: "uppercase" }}>
+            {`‹  Today's paper  ·  No. ${edition.issue}  ·  ${dateLine(edition.date)}`}
           </Text>
-          <Text style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 18 : 21, lineHeight: narrow ? 25.5 : 30, color: colors.inkSoft }}>{article.dek}</Text>
+        </Pressable>
+      </Link>
+      <View style={{ height: 3, backgroundColor: colors.rule }} />
+      <View style={{ gap: SPACE.md, marginTop: SPACE.sm, maxWidth: 880 }}>
+        <Kicker article={article} art={art} />
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.09), letterSpacing: narrow ? -0.4 : -1, color: colors.ink }}>
+          {article.headline}
+        </Text>
+        <Text style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 18.5 : 22, lineHeight: narrow ? 26 : 31, color: colors.inkSoft, maxWidth: 760 }}>{article.dek}</Text>
+      </View>
+      <View style={[styles.byline, { borderColor: colors.line }]}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="meta" color="ink" style={{ fontFamily: FONT.sansBold, fontSize: 11.5, letterSpacing: 0.4 }}>
+            {`By Sikhe  ·  ${article.readMinutes} min read  ·  ${article.sources.length} sources`}
+          </Text>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: 11, lineHeight: 15 }}>{`Written by AI from the reporting of ${outlets(article.sources)}`}</Text>
         </View>
-        <View style={[styles.byline, { borderColor: colors.line }]}>
-          <View style={{ flex: 1, gap: 1 }}>
-            <Text variant="meta" color="ink" style={{ fontFamily: FONT.sansBold, fontSize: 11, letterSpacing: 0.4 }}>
-              {`By Sikhe  ·  ${article.readMinutes} min read`}
-            </Text>
-            <Text variant="meta" color="inkFaint" style={{ fontSize: 10.5, lineHeight: 14 }}>{`Written by AI from ${outlets(article.sources)}`}</Text>
-          </View>
-        </View>
       </View>
+    </View>
+  );
 
-      <View style={{ width: "100%", maxWidth: wide ? 1000 : 700, alignSelf: "center" }}>
-        <Picture picture={pictureOf(article)} />
-      </View>
-
-      <View style={column}>
-        {article.paragraphs.map((p, n) => (
-          <View key={n}>
-            {p.subhead ? (
-              <View style={{ marginTop: SPACE.lg, marginBottom: SPACE.sm, gap: 8 }}>
-                <View style={{ width: 28, height: 3, backgroundColor: colors.accent }} />
-                <Text style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 20 : 22, lineHeight: 28, color: colors.ink }}>{p.subhead}</Text>
-              </View>
-            ) : null}
-            <Text style={[body, { marginBottom: SPACE.lg }]}>
-              {n === 0 && dateline ? <Text style={[body, { fontFamily: FONT.sansBold, fontSize: (body.fontSize ?? 19) - 3, letterSpacing: 0.5 }]}>{`${dateline} — `}</Text> : null}
-              {p.text}
-              {n === article.paragraphs.length - 1 ? <Text style={[body, { color: colors.accent }]}>{"  ■"}</Text> : null}
-            </Text>
-            {n === mapAt && article.map ? (
-              <View style={[styles.aside, { borderColor: colors.line }]}>
-                <Text variant="label" color="inkSoft" style={{ fontSize: 9.5 }}>
-                  Where it happened
-                </Text>
-                <Picture picture={{ art: article.map, kind: "map" }} compact />
-              </View>
-            ) : null}
-            {n + 1 === pullAt && (
-              <View style={[styles.pull, { borderLeftColor: colors.accent }]}>
-                <Text style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 22 : 26, lineHeight: narrow ? 30 : 36, color: colors.ink }}>{article.pullQuote}</Text>
-              </View>
-            )}
-          </View>
-        ))}
-      </View>
-
-      <View style={[column, { gap: SPACE.sm }]}>
-        <SectionHead title="Sources" note={`${article.sources.length} reports`} />
-        {article.sources.map((s, n) => (
-          <Pressable key={s.id} accessibilityRole="link" onPress={() => openStory(s)} style={StyleSheet.flatten([styles.source, { borderBottomColor: colors.line }])}>
-            <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, width: 18 }}>{`${n + 1}`}</Text>
-            <Text variant="small" style={{ flex: 1 }}>
-              <Text variant="small" color="ink" style={{ fontFamily: FONT.sansBold }}>
-                {outletName(s.outlet)}
+  const story = (
+    <View>
+      {article.paragraphs.map((p, n) => (
+        <View key={n}>
+          {p.subhead ? (
+            <View nativeID={`section-${n}`} style={{ marginTop: SPACE.xl, marginBottom: SPACE.md, gap: 8 }}>
+              <View style={{ width: 28, height: 3, backgroundColor: colors.accent }} />
+              <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 21 : 24, lineHeight: narrow ? 27 : 30, color: colors.ink }}>{p.subhead}</Text>
+            </View>
+          ) : null}
+          <Text style={[body, { marginBottom: SPACE.lg + 2 }]}>
+            {n === 0 && dateline ? <Text style={[body, { fontFamily: FONT.sansBold, fontSize: (body.fontSize ?? 19) - 3, letterSpacing: 0.5 }]}>{`${dateline} — `}</Text> : null}
+            {p.text}
+            {n === article.paragraphs.length - 1 ? <Text style={[body, { color: colors.accent }]}>{"  ■"}</Text> : null}
+          </Text>
+          {n === mapAt && article.map ? (
+            <View style={[styles.aside, { borderColor: colors.line }]}>
+              <Text variant="label" color="inkSoft" style={{ fontSize: 9.5 }}>
+                Where it happened
               </Text>
-              {`  ${s.title}`}
+              <Picture picture={{ art: article.map, kind: "map" }} compact />
+            </View>
+          ) : null}
+          {n + 1 === pullAt && (
+            <View style={[styles.pull, { borderLeftColor: colors.accent }]}>
+              <Text style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 22 : 27, lineHeight: narrow ? 30 : 37, color: colors.ink }}>{article.pullQuote}</Text>
+            </View>
+          )}
+        </View>
+      ))}
+    </View>
+  );
+
+  const sources = (compact: boolean) => (
+    <View style={{ gap: 2 }}>
+      {article.sources.map((s, n) => (
+        <Pressable key={s.id} accessibilityRole="link" onPress={() => openStory(s)} style={StyleSheet.flatten([styles.source, { borderBottomColor: colors.line }])}>
+          <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, width: 16 }}>{`${n + 1}`}</Text>
+          <Text variant="small" style={{ flex: 1 }} numberOfLines={compact ? 2 : undefined}>
+            <Text variant="small" color="ink" style={{ fontFamily: FONT.sansBold }}>
+              {outletName(s.outlet)}
             </Text>
-            <Text variant="small" color="accentInk">
-              ›
-            </Text>
-          </Pressable>
-        ))}
+            {compact ? "" : `  ${s.title}`}
+          </Text>
+          <Text variant="small" color="accentInk">
+            ›
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  const rail = (
+    <View style={{ gap: SPACE.xl }}>
+      <AtAGlance points={points} />
+      {sections.length > 0 && (
+        <View style={{ gap: SPACE.sm }}>
+          <RailHead>In this story</RailHead>
+          {sections.map((x) => (
+            <Pressable key={x.n} accessibilityRole="link" onPress={() => jumpTo(`section-${x.n}`)} hitSlop={4}>
+              {(state) => (
+                <Text style={{ fontFamily: FONT.serif, fontSize: 15, lineHeight: 21, color: (state as { hovered?: boolean }).hovered ? colors.accentInk : colors.ink }}>{x.title}</Text>
+              )}
+            </Pressable>
+          ))}
+        </View>
+      )}
+      <View style={{ gap: SPACE.sm }}>
+        <RailHead>Sources</RailHead>
+        {sources(true)}
+      </View>
+    </View>
+  );
+
+  const end = (
+    <View style={{ gap: SPACE.xl }}>
+      <View style={{ gap: SPACE.sm }}>
+        <SectionHead title="Sources" note={`${article.sources.length} reports, linked to the publishers`} />
+        {sources(false)}
         <Text variant="meta" color="inkFaint" style={{ marginTop: SPACE.sm }}>
           Sikhe wrote this story with AI from the reporting above. A checker removes any sentence whose numbers or quotations aren&apos;t in its sources.
         </Text>
       </View>
+      <StoryNav edition={edition} article={article} />
+    </View>
+  );
 
+  return (
+    <View style={{ gap: narrow ? SPACE.xl : SPACE.xxl, width: "100%", maxWidth, alignSelf: "center" }}>
+      {header}
+      <Picture picture={pictureOf(article)} />
+      {wide ? (
+        <View style={{ flexDirection: "row", gap: 48, alignItems: "flex-start" }}>
+          <View style={{ flex: 1, minWidth: 0, maxWidth: 700, gap: SPACE.xxl }}>
+            {story}
+            {end}
+          </View>
+          <View style={[{ width: 290 }, sticky]}>{rail}</View>
+        </View>
+      ) : (
+        <View style={{ gap: SPACE.xl }}>
+          <AtAGlance points={points} />
+          {story}
+          {end}
+        </View>
+      )}
       {others.length > 0 && (
         <View style={{ gap: SPACE.lg }}>
           <SectionHead title="More in Today's Paper" />
@@ -509,6 +658,8 @@ export function BackIssues({ current }: { current: string }) {
 
 const styles = StyleSheet.create({
   folio: { flexDirection: "row", alignItems: "center", gap: SPACE.md, borderTopWidth: 1, borderBottomWidth: 3, paddingVertical: 5, marginTop: -SPACE.md },
+  glance: { gap: SPACE.md, borderTopWidth: 3, padding: SPACE.lg, paddingTop: SPACE.md },
+  navCell: { flex: 1, gap: 6, borderWidth: StyleSheet.hairlineWidth, padding: SPACE.lg },
   byline: { flexDirection: "row", alignItems: "center", gap: SPACE.md, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: SPACE.md, marginTop: SPACE.sm },
   aside: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: SPACE.md, marginBottom: SPACE.xl, gap: 6 },
   source: { flexDirection: "row", alignItems: "baseline", gap: SPACE.sm, paddingVertical: SPACE.sm, borderBottomWidth: StyleSheet.hairlineWidth },

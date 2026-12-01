@@ -123,7 +123,7 @@ if (llm && due) {
       // The full article, for the writer to read: the publisher's page, not Google's link.
       fetchText: async (item) => {
         const url = isGoogleNewsLink(item.url) ? await resolveGoogleNewsUrl(item.url) : item.url;
-        return url ? fetchArticleParagraphs(url, globalThis.fetch.bind(globalThis), 25) : [];
+        return url ? fetchArticleParagraphs(url, globalThis.fetch.bind(globalThis), 40) : [];
       },
       log: (m) => console.log(m),
     });

@@ -9,7 +9,7 @@
  *   a story gets a map only when it names a town we can place.
  * - Illustrations: Claude, as art director, reads the story and describes a
  *   symbolic scene in one of the paper's two house styles, chosen by the
- *   story's mood (sunlit for uplifting news, woodcut for hard news); an image
+ *   story's mood (sunlit for uplifting news, dusk for hard news); an image
  *   model paints it; Claude then looks at the picture and checks it against the
  *   paper's rules (no real faces, no text, no sacred symbols, no violence,
  *   nothing that looks like a photograph of a real event). A picture that
@@ -258,7 +258,7 @@ const NEVER = "No text, letters, numbers, signs, logos, flags or watermarks anyw
 /**
  * The paper's two house styles, so it always looks like one publication. The
  * art director picks one for each story by its mood: sunlit for stories that
- * lift the heart, woodcut for serious and hard news.
+ * lift the heart, the same style at dusk for serious and hard news.
  */
 export const HOUSE_STYLES = {
   // Bright 1980s Japanese city-pop illustration in spirit; described by its qualities, never by an artist's name.
@@ -267,26 +267,27 @@ export const HOUSE_STYLES = {
     "deep cobalt and cerulean skies, crisp geometric shadows cast by a high bright sun, white architecture, turquoise water, palms or trees as simple shapes, " +
     "a still, quiet, slightly retro late-1980s mood with no people in focus. Palette of cobalt blue, turquoise, warm white, coral pink and saffron. " +
     NEVER,
-  woodcut:
-    "A woodcut (linocut) print for a newspaper: bold hand-carved black lines with visible gouge marks and wood grain, " +
-    "flat areas of colour, a limited palette of black ink with deep saffron (#d9822b) and indigo blue (#2b3a67) on warm off-white paper (#f2ebdd). " +
-    "Graphic, calm and dignified, with strong composition and generous negative space, like the illustrations of a serious weekly magazine. " +
+  // The same flat style at the end of the day, for serious and hard news: grave and calm, never dark or frightening.
+  dusk:
+    "A quiet illustration in a flat, hard-edged style: clean smooth outlines, large flat fields of colour with no texture, " +
+    "a deep blue evening or dusk sky with a low warm sun or the first lit windows, long crisp geometric shadows, simple architecture, roads, water or trees as clean shapes, " +
+    "a still, sober, slightly retro late-1980s mood with no people in focus. Palette of deep cobalt and indigo, dusky teal, warm white, muted coral and a little saffron light. " +
     NEVER,
 } as const;
 export type HouseStyle = keyof typeof HOUSE_STYLES;
 
 const ArtSchema = z.object({
   style: z
-    .enum(["sunlit", "woodcut"])
-    .describe("sunlit for stories that lift the heart (achievements, celebrations, seva, heritage); woodcut for serious and hard news (courts, attacks, rights, loss). Choose by the story's mood."),
+    .enum(["sunlit", "dusk"])
+    .describe("sunlit (bright midday) for stories that lift the heart (achievements, celebrations, seva, heritage); dusk (the same style at evening) for serious and hard news (courts, attacks, rights, loss). Choose by the story's mood."),
   scene: z.string().describe("The scene to paint, in 2-4 sentences: the setting, the objects, the light, the composition"),
   alt: z.string().describe("One sentence describing the picture for a screen reader"),
   caption: z.string().describe("A short caption for under the picture, at most 14 words, describing it as an illustration of the story's theme, not as a record of the event"),
 });
 
-const ART_SYSTEM = `You are the art director of Sikhe, a daily newspaper of the Sikh kaum. For each story you choose one of the paper's two house styles and describe one illustration in it.
-- sunlit: a serene, flat, brightly coloured scene under a deep blue sky with crisp shadows, calm and still, like a late-1980s city-pop record sleeve. For stories that lift the heart. Best with architecture, water, roads, gardens, open sky.
-- woodcut: a bold carved print in black, saffron and indigo on off-white paper. For serious and hard news, where the mood should be grave and dignified. Best with quiet symbols: a courthouse at dusk, an empty bus seat, a closed door, folded letters.
+const ART_SYSTEM = `You are the art director of Sikhe, a daily newspaper of the Sikh kaum. Every picture in the paper is in one house style: a serene, flat, hard-edged illustration with large fields of saturated colour, crisp geometric shadows and a still, late-1980s city-pop mood. Best with architecture, water, roads, gardens, open sky. You choose its light by the story's mood and describe one illustration.
+- sunlit: bright midday under a deep cobalt sky. For stories that lift the heart.
+- dusk: the same style at evening, deep blue sky, a low sun or lit windows, long shadows. For serious and hard news, where the mood should be grave and dignified. Show it through quiet symbols in that light: a courthouse at dusk, an empty bus stop under a street lamp, a closed door with a lit window, a long empty road.
 The illustration is symbolic, not a record of what happened. Paint places, objects, light and mood: a gurdwara's domes at dawn, an empty courtroom bench, a bus stop at night, running shoes on a cinder track, a lit window, a long road.
 Rules:
 - No real or recognisable people, and never a named person. People may appear only as small distant figures or silhouettes, never close-up faces.
@@ -305,7 +306,7 @@ const ReviewSchema = z.object({
 
 const REVIEW_SYSTEM = `You check illustrations for Sikhe, a daily newspaper of the Sikh kaum, before they are printed. Look at the picture and fail it if any of these is true:
 - It contains any text, letters, numbers, signs, logos or watermarks (including fake or garbled lettering).
-- It looks like a photograph or a 3D render rather than a flat illustration or a woodcut print, or it is not in the style the brief asked for.
+- It looks like a photograph or a 3D render rather than a flat illustration, or it is not in the light the brief asked for (bright midday for sunlit, evening for dusk).
 - It shows a close-up or recognisable face, or appears to portray a specific real person.
 - It shows a religious symbol or scripture: a Khanda, Ik Onkar, Gurmukhi script, a depiction of a Guru, or Sri Guru Granth Sahib Ji.
 - It shows weapons, blood, injuries or violence, or anything graphic.

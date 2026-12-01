@@ -93,6 +93,11 @@ describe("writeEdition", () => {
             kicker: "Seva",
             headline: "A winter of langar",
             banner: "Langar Feeds 1,200; Volunteers Plan More",
+            keyPoints: [
+              { text: "Volunteers served 1,200 free meals on Sunday.", sources: ["S1"] },
+              // Made up: left out.
+              { text: "They will serve 10,000 more by spring.", sources: ["S1"] },
+            ],
             dek: "Volunteers at one gurdwara are feeding their neighbours every weekend.",
             paragraphs: [
               { text: "Volunteers at the gurdwara served 1,200 free meals on Sunday.", sources: ["S1"], subhead: null },
@@ -107,6 +112,7 @@ describe("writeEdition", () => {
           kicker: "Justice",
           headline: "A hearing at last",
           banner: "Activist's Case Heard; Hearing Continues",
+          keyPoints: [],
           dek: "The case continues next month.",
           paragraphs: [
             { text: "The court heard the activist's case on Tuesday.", sources: ["S1"], subhead: null },
@@ -121,6 +127,7 @@ describe("writeEdition", () => {
     expect(edition.issue).toBe(3);
     // "c" has only a headline, too little for an article.
     expect(edition.articles.map((a) => a.headline)).toEqual(["A winter of langar", "A hearing at last"]);
+    expect(edition.articles[0]!.keyPoints).toEqual(["Volunteers served 1,200 free meals on Sunday."]);
     const cover = edition.articles[0]!;
     expect(cover.paragraphs).toHaveLength(2);
     expect(cover.paragraphs[0]!.sources).toEqual(["a"]);

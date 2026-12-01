@@ -12,7 +12,7 @@ import { ASK_STEPS, chatTitle, DISCUSS_STEPS, isAnswer, SHABAD_STARTERS, useChat
 import { isHeading, useShabad } from "@/lib/gurbani";
 import { englishOf } from "@/lib/shabad";
 import { useTheme } from "@/theme/theme";
-import { RADIUS, READING_WIDTH, SPACE, TYPE } from "@/theme/tokens";
+import { RADIUS, READING_WIDTH, SPACE } from "@/theme/tokens";
 
 const openVerse = (shabadId: number, verseId: number) => router.push({ pathname: "/shabad/[id]", params: { id: String(shabadId), verse: String(verseId) } });
 
@@ -100,7 +100,7 @@ function Answer({ chat, turn, shabad, last }: { chat: Chat; turn: Turn; shabad?:
               <Text variant="meta" color="accentInk">
                 Line {n}
               </Text>
-              <Text variant="gurmukhi" style={{ fontSize: TYPE.read, lineHeight: 32 }}>
+              <Text variant="gurmukhi" style={{ fontSize: 19, lineHeight: 32 }}>
                 {verse.gurmukhi}
               </Text>
               <Text variant="small">{englishOf(verse)}</Text>
@@ -126,7 +126,7 @@ function ShabadHeader({ shabad }: { shabad: Shabad }) {
     >
       <ShabadMeta shabad={shabad} />
       {opening.map((v) => (
-        <Text key={v.verseId} variant="gurmukhi" style={{ fontSize: TYPE.read, lineHeight: 32 }}>
+        <Text key={v.verseId} variant="gurmukhi" style={{ fontSize: 19, lineHeight: 32 }}>
           {v.gurmukhi}
         </Text>
       ))}
@@ -210,7 +210,7 @@ export default function ChatScreen() {
             </View>
           ))}
           {chat?.turns.some((t) => t.result?.attribution) && (
-            <Text variant="meta" color="inkFaint" style={{ fontSize: TYPE.caption }}>
+            <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
               {chat.turns.find((t) => t.result?.attribution)!.result!.attribution} Answers are written by AI and can be wrong; check what matters with your sangat.
             </Text>
           )}

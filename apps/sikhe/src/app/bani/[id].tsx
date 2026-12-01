@@ -6,7 +6,7 @@ import { Text } from "@/components/Text";
 import { ErrorState, Loading } from "@/components/ui";
 import { friendlyError } from "@/lib/api";
 import { baniTitle, useBani, type BaniVerse } from "@/lib/gurbani";
-import { FONT, SPACE, TYPE } from "@/theme/tokens";
+import { FONT, SPACE } from "@/theme/tokens";
 
 /** Lines that share a paragraph number are recited together. */
 function paragraphs(verses: BaniVerse[]): BaniVerse[][] {
@@ -34,7 +34,7 @@ export default function BaniScreen() {
       ) : (
         <>
           <View style={{ gap: SPACE.sm }}>
-            <Text style={{ fontFamily: FONT.gurmukhi, fontSize: TYPE.title, lineHeight: 36 }} color="accentInk">
+            <Text style={{ fontFamily: FONT.gurmukhi, fontSize: 22, lineHeight: 36 }} color="accentInk">
               {bani.gurmukhi}
             </Text>
             <Text variant="meta">{[bani.source?.english, bani.writer?.english].filter(Boolean).join(" · ")}</Text>
@@ -44,7 +44,7 @@ export default function BaniScreen() {
             <View key={para[0]!.verseId} style={{ gap: SPACE.lg }}>
               {para.map((v) =>
                 v.header ? (
-                  <Text key={v.verseId} style={{ fontFamily: FONT.gurmukhiBold, fontSize: TYPE.title, lineHeight: 34, textAlign: "center" }}>
+                  <Text key={v.verseId} style={{ fontFamily: FONT.gurmukhiBold, fontSize: 20, lineHeight: 34, textAlign: "center" }}>
                     {v.gurmukhi}
                   </Text>
                 ) : (
@@ -53,7 +53,7 @@ export default function BaniScreen() {
               )}
             </View>
           ))}
-          <Text variant="meta" color="inkFaint" style={{ fontSize: TYPE.caption }}>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
             {data.attribution}
           </Text>
         </>

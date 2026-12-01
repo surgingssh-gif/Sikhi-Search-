@@ -64,51 +64,24 @@ export const DARK: Colors = {
 
 /** Font family names, as loaded in the root layout. */
 export const FONT = {
-  /** Headlines: Newsreader, semibold, a newspaper face made for screens. */
-  display: "Newsreader_600SemiBold",
-  displayItalic: "Newsreader_400Regular_Italic",
+  /** Headlines: Source Serif 4, bold. */
+  display: "SourceSerif4_700Bold",
+  displayItalic: "SourceSerif4_400Regular_Italic",
   /** Reading text. */
-  serif: "Newsreader_400Regular",
-  /** News headlines. */
-  headline: "Newsreader_600SemiBold",
-  serifBold: "Newsreader_600SemiBold",
-  /** Labels, bylines and controls: Inter. */
-  sans: "Inter_400Regular",
-  sansMedium: "Inter_500Medium",
-  sansBold: "Inter_600SemiBold",
+  serif: "SourceSerif4_400Regular",
+  /** News headlines: a step lighter than the bold display face, for easy scanning. */
+  headline: "SourceSerif4_600SemiBold",
+  serifBold: "SourceSerif4_700Bold",
+  /** Labels, bylines and controls: Libre Franklin. */
+  sans: "LibreFranklin_400Regular",
+  sansMedium: "LibreFranklin_500Medium",
+  sansBold: "LibreFranklin_700Bold",
   /** The nameplate only: Playfair Display, extra bold. */
   nameplate: "PlayfairDisplay_800ExtraBold",
   /** The nameplate itself: Playfair Display, black italic. */
   nameplateItalic: "PlayfairDisplay_900Black_Italic",
   gurmukhi: "NotoSerifGurmukhi_400Regular",
   gurmukhiBold: "NotoSerifGurmukhi_600SemiBold",
-} as const;
-
-/**
- * The type scale: every text size on the site is one of these steps, so the
- * same kind of text is always the same size.
- */
-export const TYPE = {
-  /** Section labels, credits, dates. */
-  caption: 12.5,
-  /** Bylines and small print. */
-  meta: 13.5,
-  /** Quiet text: summaries, translations, sources. */
-  small: 15.5,
-  /** Interface and card text. */
-  body: 17,
-  /** Decks under headlines. */
-  deck: 18.5,
-  /** Article reading text. */
-  read: 19.5,
-  /** Card headlines and subheads. */
-  title: 22,
-  /** Section headlines. */
-  subhead: 26,
-  /** Big headlines. */
-  head: 32,
-  /** The lead story and article headlines. */
-  lead: 44,
 } as const;
 
 /** Spacing steps, in points. */
@@ -119,7 +92,7 @@ export const RADIUS = { sm: 4, md: 6, lg: 6, pill: 999 } as const;
 /** The widest a column of reading gets on a big screen. */
 export const READING_WIDTH = 720;
 /** The widest the page gets, masthead included. */
-export const PAGE_WIDTH = 1080;
+export const PAGE_WIDTH = 1200;
 /** From this width pages set a side column beside the main one. */
 export const WIDE = 980;
 /** Below this width the masthead stacks and its sections scroll sideways. */

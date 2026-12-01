@@ -133,15 +133,22 @@ export default function TodayScreen() {
   }
   if (edition.data) {
     return (
-      <Screen masthead width={1240} refreshing={refreshing} onRefresh={refresh}>
-        <Magazine edition={edition.data} under={<HukamnamaCard />} />
-        {/* The rest of the day, side by side on wide screens. */}
-        <View style={wide ? styles.backPages : { gap: SPACE.xl }}>
-          <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
-            <SikhCalendar today={today} />
-          </View>
-          <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
-            <OnThisDay today={today} />
+      <Screen masthead paper refreshing={refreshing} onRefresh={refresh}>
+        <Magazine edition={edition.data} />
+        {/* The rest of the day, as the magazine's back pages. */}
+        <View style={{ gap: SPACE.md }}>
+          <Text variant="label">Also today</Text>
+          <View style={{ height: 3, backgroundColor: colors.rule }} />
+          <View style={wide ? styles.backPages : { gap: SPACE.xl }}>
+            <View style={wide ? { flex: 1 } : undefined}>
+              <HukamnamaCard />
+            </View>
+            <View style={wide ? { flex: 1 } : undefined}>
+              <SikhCalendar today={today} />
+            </View>
+            <View style={wide ? { flex: 1 } : undefined}>
+              <OnThisDay today={today} />
+            </View>
           </View>
         </View>
         <BackIssues current={edition.data.date} />

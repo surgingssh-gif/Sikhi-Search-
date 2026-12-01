@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useTheme } from "@/theme/theme";
-import { FONT, RADIUS, SPACE, TYPE } from "@/theme/tokens";
+import { FONT, RADIUS, SPACE } from "@/theme/tokens";
 
 /** Waits until typing pauses before searching. */
 export function useDebounced<T>(value: T, ms = 350): T {
@@ -42,5 +42,5 @@ export function SearchBox({ value, onChange, placeholder, label }: { value: stri
 
 const styles = StyleSheet.create({
   search: { flexDirection: "row", alignItems: "center", gap: SPACE.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md },
-  input: { flex: 1, fontSize: TYPE.body, paddingVertical: SPACE.md, outlineStyle: "none" } as never,
+  input: { flex: 1, fontSize: 16, paddingVertical: SPACE.md, outlineStyle: "none" } as never,
 });

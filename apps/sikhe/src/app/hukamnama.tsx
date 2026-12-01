@@ -7,7 +7,7 @@ import { Button, ErrorState, Loading } from "@/components/ui";
 import { friendlyError, useHukamnama } from "@/lib/api";
 import { useChats } from "@/lib/ask";
 import { englishOf, openingLines } from "@/lib/shabad";
-import { SPACE, TYPE } from "@/theme/tokens";
+import { SPACE } from "@/theme/tokens";
 
 /** "Monday, November 9" for BaniDB's YYYY-MM-DD date. */
 function dayOf(date: string): string {
@@ -53,7 +53,7 @@ export default function HukamnamaScreen() {
               </View>
             </View>
           ))}
-          <Text variant="meta" color="inkFaint" style={{ fontSize: TYPE.caption }}>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
             {data.attribution}
           </Text>
         </>

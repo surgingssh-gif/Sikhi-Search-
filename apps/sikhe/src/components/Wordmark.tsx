@@ -27,7 +27,7 @@ export function Wordmark({ size = 28, tagline = true }: { size?: number; tagline
         {ornament("right")}
       </View>
       {tagline && (
-        <Text style={{ fontFamily: FONT.sansBold, fontSize: Math.max(10, size * 0.24), letterSpacing: size * 0.075, color: colors.inkSoft, marginTop: 1 }}>
+        <Text style={{ fontFamily: FONT.sansBold, fontSize: Math.max(8, size * 0.24), letterSpacing: size * 0.075, color: colors.inkSoft, marginTop: 1 }}>
           NEWS OF THE SIKH KAUM
         </Text>
       )}

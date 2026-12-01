@@ -12,7 +12,7 @@ import { friendlyError, localDate, useNews, type NewsItem } from "@/lib/api";
 import { useArea } from "@/lib/area";
 import { NEWS_SECTIONS, nearSection } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
-import { FONT, SPACE, WIDE, TYPE } from "@/theme/tokens";
+import { FONT, SPACE, WIDE } from "@/theme/tokens";
 
 /** How many stories the list shows before "Show more", and how many more each tap. */
 const PAGE = 15;
@@ -190,7 +190,7 @@ export default function NewsScreen() {
 
 const styles = StyleSheet.create({
   mapButton: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, height: 29, borderRadius: 999, borderWidth: 1 },
-  pillText: { fontFamily: FONT.sansBold, fontSize: TYPE.caption, letterSpacing: 0.7, textTransform: "uppercase" },
+  pillText: { fontFamily: FONT.sansBold, fontSize: 11, letterSpacing: 0.7, textTransform: "uppercase" },
   front: { flexDirection: "row", alignItems: "flex-start", gap: SPACE.md },
   frontLead: { flex: 2, gap: SPACE.md },
   frontSide: { flex: 1 },

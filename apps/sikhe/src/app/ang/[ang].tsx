@@ -6,7 +6,7 @@ import { Text } from "@/components/Text";
 import { Divider, ErrorState, Loading } from "@/components/ui";
 import { friendlyError } from "@/lib/api";
 import { LAST_ANG, useAng } from "@/lib/gurbani";
-import { SPACE, TYPE } from "@/theme/tokens";
+import { SPACE } from "@/theme/tokens";
 
 /** One Ang (page) of Sri Guru Granth Sahib Ji, as it is printed. */
 export default function AngScreen() {
@@ -41,7 +41,7 @@ export default function AngScreen() {
             </View>
           ))}
           <PrevNext prevLabel={`Ang ${ang - 1}`} nextLabel={`Ang ${ang + 1}`} onPrev={ang > 1 ? () => go(ang - 1) : undefined} onNext={ang < LAST_ANG ? () => go(ang + 1) : undefined} />
-          <Text variant="meta" color="inkFaint" style={{ fontSize: TYPE.caption }}>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
             {data.attribution}
           </Text>
         </>

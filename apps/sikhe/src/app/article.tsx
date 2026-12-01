@@ -9,7 +9,7 @@ import { useChats } from "@/lib/ask";
 import { useArticle } from "@/lib/history";
 import { openStory } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
-import { RADIUS, SPACE, TYPE } from "@/theme/tokens";
+import { RADIUS, SPACE } from "@/theme/tokens";
 
 /** A Wikipedia article on Sikh history, read in the app, with its source and licence. */
 export default function ArticleScreen() {
@@ -42,7 +42,7 @@ export default function ArticleScreen() {
           {article.sections.map((s, n) => (
             <View key={`${s.heading}-${n}`} style={{ gap: SPACE.md }}>
               {s.heading && (
-                <Text variant={s.level <= 2 ? "headline" : "title"} accessibilityRole="header" style={s.level <= 2 ? { fontSize: TYPE.title, lineHeight: 28 } : undefined}>
+                <Text variant={s.level <= 2 ? "headline" : "title"} accessibilityRole="header" style={s.level <= 2 ? { fontSize: 22, lineHeight: 28 } : undefined}>
                   {s.heading}
                 </Text>
               )}

@@ -11,7 +11,7 @@ import { baniTitle, guessMode, LAST_ANG, NITNEM, NITNEM_TIME, useBanis, useGurba
 import { useLibrary } from "@/lib/library";
 import { englishOf } from "@/lib/shabad";
 import { useTheme } from "@/theme/theme";
-import { FONT, RADIUS, SPACE, TYPE } from "@/theme/tokens";
+import { FONT, RADIUS, SPACE } from "@/theme/tokens";
 
 const MODES: { id: GurbaniSearchMode; label: string; hint: string }[] = [
   { id: "first-letters", label: "First letters", hint: "The first letter of each word, in Gurmukhi or Gurbani Akhar keys: skmk finds ਸਭ ਕੀਮਤਿ ਮਿਲਿ ਕੀਮਤਿ." },
@@ -26,7 +26,7 @@ function LinkRow({ href, title, subtitle, gurmukhi }: { href: Href; title: strin
     <Link href={href} asChild>
       <Pressable accessibilityRole="link" style={styles.linkRow}>
         <View style={{ flex: 1, gap: 2 }}>
-          {gurmukhi && <Text style={{ fontFamily: FONT.gurmukhi, fontSize: TYPE.deck, lineHeight: 30, color: colors.ink }}>{gurmukhi}</Text>}
+          {gurmukhi && <Text style={{ fontFamily: FONT.gurmukhi, fontSize: 18, lineHeight: 30, color: colors.ink }}>{gurmukhi}</Text>}
           <Text variant={gurmukhi ? "meta" : "body"} color={gurmukhi ? "inkSoft" : "ink"}>
             {title}
           </Text>
@@ -81,7 +81,7 @@ function SearchHitRow({ hit }: { hit: SearchHit }) {
   return (
     <Link href={{ pathname: "/shabad/[id]", params: { id: String(hit.verse.shabadId), verse: String(hit.verse.verseId) } }} asChild>
       <Pressable accessibilityRole="link" style={{ gap: 4 }}>
-        <Text style={{ fontFamily: FONT.gurmukhi, fontSize: TYPE.title, lineHeight: 34, color: colors.ink }}>{hit.verse.gurmukhi}</Text>
+        <Text style={{ fontFamily: FONT.gurmukhi, fontSize: 20, lineHeight: 34, color: colors.ink }}>{hit.verse.gurmukhi}</Text>
         <Text variant="small">{englishOf(hit.verse)}</Text>
         <Text variant="meta">{[hit.source.english, `Ang ${hit.verse.ang}`, hit.writer?.english].filter(Boolean).join(" · ")}</Text>
       </Pressable>
@@ -217,5 +217,5 @@ function AngPicker() {
 
 const styles = StyleSheet.create({
   linkRow: { flexDirection: "row", alignItems: "center", gap: SPACE.md },
-  angInput: { width: 80, fontSize: TYPE.body, fontFamily: FONT.sans, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm },
+  angInput: { width: 80, fontSize: 16, fontFamily: FONT.sans, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm },
 });

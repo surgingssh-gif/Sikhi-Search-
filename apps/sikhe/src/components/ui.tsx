@@ -3,7 +3,7 @@ import { Link, type Href } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import { useTheme } from "@/theme/theme";
-import { FONT, RADIUS, SPACE, TYPE } from "@/theme/tokens";
+import { FONT, RADIUS, SPACE } from "@/theme/tokens";
 import { Text } from "./Text";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -94,7 +94,7 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
       accessibilityState={onPress ? { selected: !!active } : undefined}
       style={[styles.chip, { backgroundColor: active ? colors.ink : "transparent", borderColor: active ? colors.ink : colors.line }]}
     >
-      <Text variant="meta" style={{ color: active ? colors.bg : colors.inkSoft, fontFamily: FONT.sansBold, fontSize: TYPE.caption, lineHeight: 16, letterSpacing: 0.4 }}>
+      <Text variant="meta" style={{ color: active ? colors.bg : colors.inkSoft, fontFamily: FONT.sansBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.4 }}>
         {label}
       </Text>
     </Pressable>

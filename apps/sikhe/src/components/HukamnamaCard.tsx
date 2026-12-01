@@ -3,7 +3,7 @@ import { Pressable, StyleSheet } from "react-native";
 import { useHukamnama } from "@/lib/api";
 import { englishOf, openingLines } from "@/lib/shabad";
 import { useTheme } from "@/theme/theme";
-import { RADIUS, SPACE, TYPE } from "@/theme/tokens";
+import { RADIUS, SPACE } from "@/theme/tokens";
 import { Text } from "./Text";
 
 /**
@@ -22,7 +22,7 @@ export function HukamnamaCard() {
         <Text variant="label">Today&apos;s Hukamnama</Text>
         {first ? (
           <>
-            <Text variant="gurmukhi" style={{ fontSize: TYPE.deck, lineHeight: 30 }} numberOfLines={2}>
+            <Text variant="gurmukhi" style={{ fontSize: 18, lineHeight: 30 }} numberOfLines={2}>
               {first.gurmukhi}
             </Text>
             <Text variant="small" numberOfLines={2}>

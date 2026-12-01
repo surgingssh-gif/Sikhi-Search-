@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { HistoryEvent } from "@/lib/api";
 import { eventDate, type HistoryCollection, type WikiSummary } from "@/lib/history";
 import { useTheme } from "@/theme/theme";
-import { RADIUS, SPACE, TYPE } from "@/theme/tokens";
+import { RADIUS, SPACE } from "@/theme/tokens";
 import { Text } from "./Text";
 
 const articleHref = (title: string) => ({ pathname: "/article" as const, params: { title } });
@@ -60,7 +60,7 @@ export function CollectionCarousel({ collection }: { collection: HistoryCollecti
                 </View>
               )}
               <View style={{ padding: SPACE.md, gap: 2 }}>
-                <Text variant="title" numberOfLines={2} style={{ fontSize: TYPE.body, lineHeight: 21 }}>
+                <Text variant="title" numberOfLines={2} style={{ fontSize: 16, lineHeight: 21 }}>
                   {item.title}
                 </Text>
                 <Text variant="meta" numberOfLines={2}>

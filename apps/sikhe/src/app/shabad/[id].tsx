@@ -9,7 +9,7 @@ import { useChats } from "@/lib/ask";
 import { englishOf, openingLines } from "@/lib/shabad";
 import { friendlyError } from "@/lib/api";
 import { useShabad } from "@/lib/gurbani";
-import { SPACE, TYPE } from "@/theme/tokens";
+import { SPACE } from "@/theme/tokens";
 
 /** A whole shabad. Opened from search, `?verse=` marks the line that was found. */
 export default function ShabadScreen() {
@@ -70,7 +70,7 @@ export default function ShabadScreen() {
             onPrev={shabad.navigation.previous ? () => router.setParams({ id: String(shabad.navigation.previous), verse: "" }) : undefined}
             onNext={shabad.navigation.next ? () => router.setParams({ id: String(shabad.navigation.next), verse: "" }) : undefined}
           />
-          <Text variant="meta" color="inkFaint" style={{ fontSize: TYPE.caption }}>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
             {data.attribution}
           </Text>
         </>

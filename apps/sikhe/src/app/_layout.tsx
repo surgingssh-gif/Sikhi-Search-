@@ -1,6 +1,6 @@
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
+import { LibreFranklin_400Regular, LibreFranklin_500Medium, LibreFranklin_700Bold } from "@expo-google-fonts/libre-franklin";
 import { NotoSerifGurmukhi_400Regular, NotoSerifGurmukhi_600SemiBold } from "@expo-google-fonts/noto-serif-gurmukhi";
-import { Newsreader_400Regular, Newsreader_400Regular_Italic, Newsreader_600SemiBold } from "@expo-google-fonts/newsreader";
+import { SourceSerif4_400Regular, SourceSerif4_400Regular_Italic, SourceSerif4_600SemiBold, SourceSerif4_700Bold } from "@expo-google-fonts/source-serif-4";
 import { PlayfairDisplay_800ExtraBold, PlayfairDisplay_900Black_Italic } from "@expo-google-fonts/playfair-display";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
@@ -42,12 +42,13 @@ function useReminders() {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Newsreader_400Regular,
-    Newsreader_400Regular_Italic,
-    Newsreader_600SemiBold,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
+    SourceSerif4_400Regular,
+    SourceSerif4_400Regular_Italic,
+    SourceSerif4_600SemiBold,
+    SourceSerif4_700Bold,
+    LibreFranklin_400Regular,
+    LibreFranklin_500Medium,
+    LibreFranklin_700Bold,
     PlayfairDisplay_800ExtraBold,
     PlayfairDisplay_900Black_Italic,
     NotoSerifGurmukhi_400Regular,

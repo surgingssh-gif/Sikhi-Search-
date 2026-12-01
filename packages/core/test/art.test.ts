@@ -64,7 +64,7 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
   it("draws maps, paints and checks illustrations, and leaves out a picture that fails twice", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "sikhe-art-"));
     let reviews = 0;
-    const { llm } = fakeLlm({
+    const { llm, calls } = fakeLlm({
       "edition-art": () => brief,
       // The first story's picture passes; the second's fails both times.
       "edition-art-review": () => (++reviews === 1 ? { ok: true, problems: [] } : { ok: false, problems: ["It contains lettering"] }),
@@ -82,6 +82,10 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
     // Painted in the style the art director chose for the story's mood.
     expect(images.prompts[0]).toContain(HOUSE_STYLES.sunlit);
     expect(images.prompts[0]).toContain(brief.scene);
+    // The second story's art director is told what the first picture shows.
+    const directions = calls.filter((c) => c.step === "edition-art").map((c) => String(c.messages[0]!.content));
+    expect(directions[0]).not.toContain("already-in-this-issue");
+    expect(directions[1]).toContain(`- ${brief.alt}`);
 
     // A second run leaves what was tried alone.
     await illustrateEdition(e, { llm, images, dir });

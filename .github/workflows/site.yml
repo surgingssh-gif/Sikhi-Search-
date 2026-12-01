@@ -19,6 +19,10 @@ on:
         description: "Write today's magazine issue again now"
         type: boolean
         default: false
+      repaint:
+        description: "Paint these stories' illustrations again (the start of each story's web address, comma-separated)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -91,6 +95,7 @@ jobs:
           # Optional: with it, each issue gets woodcut illustrations as well as maps.
           OPENAI_API_KEY: ${{ secrets.OPEN_AI_KEY || secrets.OPENAI_API_KEY }}
           FORCE_EDITION: ${{ inputs.new_issue && '1' || '' }}
+          REPAINT: ${{ inputs.repaint }}
         run: |
           rm -rf apps/sikhe/dist/data
           npx tsx scripts/build-news.ts apps/sikhe/dist/data .news-memory.json .editions

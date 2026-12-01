@@ -313,8 +313,9 @@ const REVIEW_SYSTEM = `You check illustrations for Sikhe, a daily newspaper of t
 - It shows a flag, banner or political symbol.
 - A Sikh figure is drawn as a caricature or with a malformed or disrespectful turban.
 - It is distorted or broken: mangled hands, melted objects, nonsense shapes.
-- It doesn't fit the brief or the story at all.
-Pass it otherwise. Be strict: when unsure, fail it.`;
+- It doesn't fit the brief or the story at all: it plainly shows something else.
+Small differences from the brief are fine and never a reason to fail: a lamp lit or unlit, the number of objects, the exact colours or time of day, a detail left out. Judge it against the rules above, not as a literal match of the brief.
+Pass it otherwise. Be strict about the rules: when unsure whether a rule is broken, fail it.`;
 
 export interface ArtOptions {
   llm: JsonLlm;

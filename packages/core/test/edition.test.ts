@@ -72,6 +72,50 @@ const item = (id: string, title: string, extra: Partial<NewsItem> = {}): NewsIte
   ...extra,
 });
 
+describe("writeEdition, one story per event", () => {
+  const items = [
+    item("g1", "Gurpurab marked in Amritsar for Guru Nanak's 557th birth anniversary", { kind: "celebration" }),
+    item("g2", "Long Island Sikhs mark Guru Nanak's 557th birth anniversary", { kind: "celebration" }),
+    item("h", "Court hears case of Sikh activist", { kind: null, tone: "neutral", beat: "justice" }),
+    item("s", "Sikh student wins scholarship", { kind: "youth" }),
+    item("k", "Langar hall opens in Leicester", { kind: "seva" }),
+  ];
+  const long = "The court heard the case on Tuesday, and the activist's lawyer said the hearing would continue next month. ".repeat(130);
+  it("merges two pieces about one occasion, and expands an article that comes in short", async () => {
+    let calls = 0;
+    const { llm } = fakeLlm({
+      "edition-plan": [{ cover: { storyIds: ["h"] }, features: [{ storyIds: ["g1"] }, { storyIds: ["g2"] }], briefs: [] }],
+      "edition-article": (req) => {
+        const text = String(req.messages[0]!.content);
+        const para = (t: string) => ({ text: t, sources: ["S1"], subhead: null });
+        const base = { kicker: "Justice", banner: "A Hearing", keyPoints: [], dek: "The case continues.", pullQuote: null };
+        if (text.includes("activist")) {
+          calls++;
+          // First short, then the expanded version.
+          return calls === 1
+            ? { ...base, headline: "A hearing", paragraphs: [para("The court heard the case on Tuesday."), para("The hearing would continue next month.")] }
+            : { ...base, headline: "A hearing", paragraphs: Array.from({ length: 12 }, () => para("On Tuesday the activist's case came before the court, and his lawyer expects more next month.")) };
+        }
+        const headline = text.includes("557th") ? "Gurpurab around the world" : text.includes("scholarship") ? "A scholarship" : "A langar hall";
+        return { ...base, kicker: "Celebration", headline, paragraphs: [para("Sikhs marked the day."), para("Prayers were held.")] };
+      },
+      "edition-briefs": [{ briefs: [] }],
+    });
+    const log: string[] = [];
+    const day = ["Sikhs marked the day. Prayers were held. ".repeat(8)];
+    const texts: Record<string, string[]> = { h: [long], g1: day, g2: day, s: day, k: day };
+    const edition = await writeEdition({ llm, items, fetchText: async (i) => texts[i.id] ?? [], date: "2026-11-11", issue: 1, now: () => now, log: (m) => log.push(m) });
+    const gurpurab = edition.articles.filter((a) => a.headline.startsWith("Gurpurab"));
+    expect(gurpurab).toHaveLength(1);
+    expect(gurpurab[0]!.sources.map((x) => x.id).sort()).toEqual(["g1", "g2"]);
+    expect(log.some((m) => m.startsWith("Merged"))).toBe(true);
+    expect(calls).toBe(2);
+    // The freed slot went to a story about something else.
+    expect(edition.articles.map((a) => a.headline)).toContain("A scholarship");
+    expect(edition.articles.find((a) => a.headline === "A hearing")!.paragraphs.length).toBe(12);
+  });
+});
+
 describe("writeEdition", () => {
   const items = [
     item("a", "Gurdwara volunteers serve 1,200 meals"),

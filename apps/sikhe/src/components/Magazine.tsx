@@ -202,7 +202,7 @@ function AtAGlance({ points, title = "At a glance" }: { points: string[]; title?
 }
 
 type Head = { size: number; deck: number };
-const HEADS = { card: { size: 21, deck: 14.5 }, lead: { size: 40, deck: 18 }, leadTablet: { size: 34, deck: 17 }, phone: { size: 24, deck: 15.5 }, leadPhone: { size: 30, deck: 16.5 } } satisfies Record<string, Head>;
+const HEADS = { card: { size: 21, deck: 14.5 }, lead: { size: 31, deck: 16.5 }, leadTablet: { size: 29, deck: 16 }, phone: { size: 24, deck: 15.5 }, leadPhone: { size: 27, deck: 16 } } satisfies Record<string, Head>;
 
 /**
  * A story on the front page, always in the same order so the page reads as

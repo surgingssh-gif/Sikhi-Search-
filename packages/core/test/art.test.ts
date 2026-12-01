@@ -33,6 +33,10 @@ describe("maps", { timeout: 60_000 }, () => {
     // A source tagged only with its country: the first town the story names.
     const barrie = article({ headline: "Teens charged after attack on a bus", dek: "Police in Barrie say three were charged.", sources: [{ ...article().sources[0]!, place: "Canada", at: { lat: 56, lng: -106 } }] });
     expect(mapPlaceOf(barrie)).toMatchObject({ name: "Barrie" });
+    // A town in the headline wins, and an institution never stands for its town.
+    const khara = article({ headline: "Gurdwara reopens in Gujranwala", dek: "The Akal Takht Jathedar led the ceremony.", paragraphs: [{ text: "The SGPC and the Akal Takht sent a delegation.", sources: ["a"] }], sources: [] });
+    expect(mapPlaceOf(khara)).toMatchObject({ name: "Gujranwala" });
+    expect(mapPlaceOf({ ...khara, headline: "A gurdwara reopens" })).toBeNull();
   });
 
   it("draws a small, labelled engraved map", () => {

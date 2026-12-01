@@ -11,7 +11,7 @@ export default function IssueArticleScreen() {
   const { data, error, isPending, refetch } = useEdition(date);
   const article = data?.articles.find((a) => a.slug === slug);
   return (
-    <Screen masthead back>
+    <Screen masthead>
       {isPending ? (
         <Loading label="Opening the story…" />
       ) : error ? (

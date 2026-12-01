@@ -80,6 +80,7 @@ export const PLACES: Place[] = [
   P("Kartarpur Sahib", "Pakistan", 32.084, 75.016, 3, ["Kartarpur Corridor", "Kartarpur corridor", "ਕਰਤਾਰਪੁਰ"]),
   P("Panja Sahib", "Pakistan", 33.818, 72.689, 3, ["Hasan Abdal", "ਪੰਜਾ ਸਾਹਿਬ"]),
   P("Lahore", "Pakistan", 31.52, 74.359, 3, ["ਲਾਹੌਰ"]),
+  P("Gujranwala", "Pakistan", 32.161, 74.188, 3),
   P("Peshawar", "Pakistan", 34.015, 71.524, 3),
   P("Pakistan", "Pakistan", 30.375, 69.345, 1, ["ਪਾਕਿਸਤਾਨ"]),
 

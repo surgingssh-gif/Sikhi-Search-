@@ -63,26 +63,32 @@ function loadWorld() {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** The town a story is about: the first source place that is a town, that the story itself names, and that has coordinates. */
+/**
+ * The town a story is about. A town the headline names comes first; then the
+ * first source place that is a town the story names; then the first town the
+ * summary or text names. Towns are matched by their own name only, never by
+ * an institution in them ("Akal Takht" is not a reason to map Amritsar).
+ */
 export function mapPlaceOf(article: EditionArticle): { name: string; lat: number; lng: number } | null {
-  const text = article.paragraphs.map((p) => p.text).join(" ").toLowerCase();
+  const text = article.paragraphs.map((p) => p.text).join(" ");
+  const towns = new Map<string, { name: string; lat: number; lng: number }>();
   for (const s of article.sources) {
-    if (!s.place || !s.at || BROAD.test(s.place) || !text.includes(s.place.toLowerCase())) continue;
+    if (!s.place || !s.at || BROAD.test(s.place)) continue;
     const known = PLACES.find((p) => p.name === s.place);
     if (known && known.level < 3) continue;
-    return { name: s.place, ...s.at };
+    towns.set(s.place, { name: s.place, ...s.at });
   }
-  // Otherwise the first town from the gazetteer the story names: headline, then summary, then text.
-  const story = `${article.headline}\n${article.dek}\n${article.paragraphs.map((p) => p.text).join("\n")}`;
-  let best: { at: number; place: (typeof PLACES)[number] } | null = null;
-  for (const place of PLACES) {
-    if (place.level < 3) continue;
-    for (const name of place.match) {
-      const at = story.search(new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`));
-      if (at >= 0 && (!best || at < best.at)) best = { at, place };
+  for (const p of PLACES) if (p.level === 3 && !towns.has(p.name)) towns.set(p.name, { name: p.name, lat: p.lat, lng: p.lng });
+  const first = (within: string, among: Iterable<{ name: string; lat: number; lng: number }>) => {
+    let best: { at: number; town: { name: string; lat: number; lng: number } } | null = null;
+    for (const town of among) {
+      const at = within.search(new RegExp(`\\b${town.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"));
+      if (at >= 0 && (!best || at < best.at)) best = { at, town };
     }
-  }
-  return best ? { name: best.place.name, lat: best.place.lat, lng: best.place.lng } : null;
+    return best?.town ?? null;
+  };
+  const fromSources = [...towns.values()].filter((t) => article.sources.some((s) => s.place === t.name));
+  return first(article.headline, towns.values()) ?? first(text, fromSources) ?? first(`${article.dek}\n${text}`, towns.values());
 }
 
 type Country = { type: "Feature"; properties: { name?: string }; geometry: GeoPermissibleObjects; bounds: [[number, number], [number, number]] };

@@ -155,13 +155,13 @@ function Ear({ children, align }: { children: React.ReactNode; align: "left" | "
   );
 }
 
-/** The daily paper's own nameplate: "Sikhe" in blackletter, large, between its ears. */
+/** The daily paper's nameplate: the logo, large, between its ears. */
 function PaperNameplate({ label }: { label?: string }) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const narrow = width < NARROW;
   const ears = width >= 900;
-  const size = narrow ? 52 : ears ? 92 : 76;
+  const size = narrow ? 38 : ears ? 60 : 50;
   return (
     <View style={[styles.paperPlate, !ears && { justifyContent: "center" }, narrow && { marginTop: SPACE.md }]}>
       {ears && (
@@ -171,9 +171,7 @@ function PaperNameplate({ label }: { label?: string }) {
       )}
       <Link href="/" asChild>
         <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today" style={{ flexShrink: 1 }}>
-          <Text accessibilityRole="header" style={{ fontFamily: FONT.blackletter, fontSize: size, lineHeight: size * 1.08, color: colors.ink, textAlign: "center" }}>
-            Sikhe
-          </Text>
+          <Wordmark size={size} />
         </Pressable>
       </Link>
       {ears && (

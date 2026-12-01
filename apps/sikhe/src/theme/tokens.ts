@@ -78,10 +78,8 @@ export const FONT = {
   sansBold: "LibreFranklin_700Bold",
   /** The nameplate only: Playfair Display, extra bold. */
   nameplate: "PlayfairDisplay_800ExtraBold",
-  /** The nameplate itself: Playfair Display, black italic. */
+  /** The "S" in the logo's seal: Playfair Display, black italic. */
   nameplateItalic: "PlayfairDisplay_900Black_Italic",
-  /** The daily paper's own nameplate, in blackletter like a printed newspaper's. */
-  blackletter: "UnifrakturMaguntia_400Regular",
   gurmukhi: "NotoSerifGurmukhi_400Regular",
   gurmukhiBold: "NotoSerifGurmukhi_600SemiBold",
 } as const;

@@ -541,19 +541,19 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
   const wide = width >= WIDE;
   const art = useSourceArt();
   const dateline = datelineOf(article, art);
-  const size = narrow ? 31 : wide ? 48 : 42;
-  const body: TextStyle = { fontFamily: FONT.serif, fontSize: narrow ? 18 : 19.5, lineHeight: narrow ? 30 : 33, color: colors.ink };
+  const size = narrow ? 28 : wide ? 34 : 32;
+  const body: TextStyle = { fontFamily: FONT.serif, fontSize: narrow ? 17.5 : 18.5, lineHeight: narrow ? 29 : 31, color: colors.ink };
   // The pull quote sits after the third paragraph, in long enough stories; the map after the fifth when the story also has an illustration.
   const pullAt = article.pullQuote && article.paragraphs.length >= 6 ? 3 : -1;
-  const mapAt = article.art && article.map ? Math.min(5, article.paragraphs.length - 1) : -1;
+  const mapAt = !wide && article.art && article.map ? Math.min(5, article.paragraphs.length - 1) : -1;
   const others = edition.articles.filter((a) => a.slug !== article.slug);
   const sections = article.paragraphs.map((p, n) => ({ n, title: p.subhead })).filter((x): x is { n: number; title: string } => !!x.title);
   const points = article.keyPoints ?? [];
   const sticky = Platform.OS === "web" ? ({ position: "sticky", top: 16 } as unknown as ViewStyle) : null;
-  const maxWidth = wide ? 1080 : 720;
+  const maxWidth = wide ? 1160 : 720;
 
-  const header = (
-    <View style={{ gap: SPACE.md }}>
+  const back = (
+    <View style={{ gap: SPACE.sm }}>
       <Link href={`/issue/${edition.date}` as Href} asChild>
         <Pressable accessibilityRole="link" hitSlop={6} style={{ alignSelf: "flex-start" }}>
           <Text variant="meta" color="inkSoft" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.8, textTransform: "uppercase" }}>
@@ -562,21 +562,41 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
         </Pressable>
       </Link>
       <View style={{ height: 3, backgroundColor: colors.rule }} />
-      <View style={{ gap: SPACE.md, marginTop: SPACE.sm, maxWidth: 880 }}>
-        <Kicker article={article} art={art} />
-        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.09), letterSpacing: narrow ? -0.4 : -1, color: colors.ink }}>
-          {article.headline}
-        </Text>
-        <Text style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 18.5 : 22, lineHeight: narrow ? 26 : 31, color: colors.inkSoft, maxWidth: 760 }}>{article.dek}</Text>
-      </View>
+    </View>
+  );
+
+  const header = (
+    <View style={{ gap: SPACE.md }}>
+      <Kicker article={article} art={art} />
+      <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.12), letterSpacing: narrow ? -0.3 : -0.6, color: colors.ink }}>
+        {article.headline}
+      </Text>
+      <Text style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 17.5 : 19, lineHeight: narrow ? 25 : 27, color: colors.inkSoft }}>{article.dek}</Text>
       <View style={[styles.byline, { borderColor: colors.line }]}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="meta" color="ink" style={{ fontFamily: FONT.sansBold, fontSize: 11.5, letterSpacing: 0.4 }}>
             {`By Sikhe  ·  ${article.readMinutes} min read  ·  ${article.sources.length} sources`}
           </Text>
-          <Text variant="meta" color="inkFaint" style={{ fontSize: 11, lineHeight: 15 }}>{`Written by AI from the reporting of ${outlets(article.sources)}`}</Text>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: 11, lineHeight: 15 }} numberOfLines={2}>{`Written by AI from the reporting of ${outlets(article.sources)}`}</Text>
         </View>
       </View>
+    </View>
+  );
+
+  // Wide screens: the picture beside the headline, as on the Today page, so both are in view at once.
+  const hero = wide ? (
+    <View style={{ flexDirection: "row", gap: 36, alignItems: "flex-start" }}>
+      <View style={{ flex: 1.15, minWidth: 0 }}>
+        <Picture picture={pictureOf(article)} aspect={16 / 10} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: SPACE.lg }}>
+        {header}
+      </View>
+    </View>
+  ) : (
+    <View style={{ gap: SPACE.lg }}>
+      {header}
+      <Picture picture={pictureOf(article)} aspect={narrow ? 3 / 2 : 16 / 10} />
     </View>
   );
 
@@ -635,6 +655,12 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
   const rail = (
     <View style={{ gap: SPACE.xl }}>
       <AtAGlance points={points} />
+      {article.art && article.map ? (
+        <View style={{ gap: SPACE.sm }}>
+          <RailHead>Where it happened</RailHead>
+          <Picture picture={{ art: article.map, kind: "map" }} compact />
+        </View>
+      ) : null}
       {sections.length > 0 && (
         <View style={{ gap: SPACE.sm }}>
           <RailHead>In this story</RailHead>
@@ -669,15 +695,17 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
 
   return (
     <View style={{ gap: narrow ? SPACE.xl : SPACE.xxl, width: "100%", maxWidth, alignSelf: "center" }}>
-      {header}
-      <Picture picture={pictureOf(article)} />
+      <View style={{ gap: SPACE.lg }}>
+        {back}
+        {hero}
+      </View>
       {wide ? (
-        <View style={{ flexDirection: "row", gap: 48, alignItems: "flex-start" }}>
+        <View style={{ flexDirection: "row", gap: 56, alignItems: "flex-start", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl }}>
           <View style={{ flex: 1, minWidth: 0, maxWidth: 700, gap: SPACE.xxl }}>
             {story}
             {end}
           </View>
-          <View style={[{ width: 290 }, sticky]}>{rail}</View>
+          <View style={[{ width: 320 }, sticky]}>{rail}</View>
         </View>
       ) : (
         <View style={{ gap: SPACE.xl }}>

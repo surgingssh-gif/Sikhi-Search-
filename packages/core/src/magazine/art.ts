@@ -242,7 +242,7 @@ export class OpenAiImages implements ImageMaker {
     const res = await this.fetchImpl("https://api.openai.com/v1/images/generations", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` },
-      body: JSON.stringify({ model: this.model, prompt, size: "1536x1024", quality: "medium", output_format: "webp", output_compression: 82, n: 1 }),
+      body: JSON.stringify({ model: this.model, prompt, size: "1536x1024", quality: "high", output_format: "webp", output_compression: 82, n: 1 }),
     });
     if (!res.ok) throw new Error(`Image model: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
     const body = (await res.json()) as { data?: { b64_json?: string }[] };
@@ -263,14 +263,16 @@ const NEVER = "No text, letters, numbers, signs, logos, flags or watermarks anyw
 export const HOUSE_STYLES = {
   // Bright 1980s Japanese city-pop illustration in spirit; described by its qualities, never by an artist's name.
   sunlit:
-    "A serene, sunlit illustration in a flat, hard-edged style: clean smooth outlines, large flat fields of saturated colour with no texture, " +
-    "deep cobalt and cerulean skies, crisp geometric shadows cast by a high bright sun, white architecture, turquoise water, palms or trees as simple shapes, " +
+    "A serene, sunlit illustration in a flat, hard-edged style: clean smooth outlines and flat fields of saturated colour with no texture or gradients, " +
+    "richly detailed and finely drawn: crisp linework on every window frame, railing, tile, brick course, leaf and ripple, clear reflections in water and glass, small objects that reward a closer look, and depth in layers from a detailed foreground through the middle distance to the sky, " +
+    "deep cobalt and cerulean skies, crisp geometric shadows cast by a high bright sun, white architecture, turquoise water, palms and trees with every frond and leaf drawn, " +
     "a still, quiet, slightly retro late-1980s mood with no people in focus. Palette of cobalt blue, turquoise, warm white, coral pink and saffron. " +
     NEVER,
   // The same flat style at the end of the day, for serious and hard news: grave and calm, never dark or frightening.
   dusk:
-    "A quiet illustration in a flat, hard-edged style: clean smooth outlines, large flat fields of colour with no texture, " +
-    "a deep blue evening or dusk sky with a low warm sun or the first lit windows, long crisp geometric shadows, simple architecture, roads, water or trees as clean shapes, " +
+    "A quiet illustration in a flat, hard-edged style: clean smooth outlines and flat fields of colour with no texture or gradients, " +
+    "richly detailed and finely drawn: crisp linework on every window frame, railing, tile, brick course, leaf and ripple, clear reflections in water and glass, small objects that reward a closer look, and depth in layers from a detailed foreground through the middle distance to the sky, " +
+    "a deep blue evening or dusk sky with a low warm sun or the first lit windows, long crisp geometric shadows, architecture, roads, water and trees drawn in careful detail, " +
     "a still, sober, slightly retro late-1980s mood with no people in focus. Palette of deep cobalt and indigo, dusky teal, warm white, muted coral and a little saffron light. " +
     NEVER,
 } as const;
@@ -285,10 +287,10 @@ const ArtSchema = z.object({
   caption: z.string().describe("A short caption for under the picture, at most 14 words, describing it as an illustration of the story's theme, not as a record of the event"),
 });
 
-const ART_SYSTEM = `You are the art director of Sikhe, a daily newspaper of the Sikh kaum. Every picture in the paper is in one house style: a serene, flat, hard-edged illustration with large fields of saturated colour, crisp geometric shadows and a still, late-1980s city-pop mood. Best with architecture, water, roads, gardens, open sky. You choose its light by the story's mood and describe one illustration.
+const ART_SYSTEM = `You are the art director of Sikhe, a daily newspaper of the Sikh kaum. Every picture in the paper is in one house style: a serene, flat, hard-edged illustration with saturated colour, fine detail, crisp geometric shadows and a still, late-1980s city-pop mood. Best with architecture, water, roads, gardens, open sky. You choose its light by the story's mood and describe one illustration.
 - sunlit: bright midday under a deep cobalt sky. For stories that lift the heart.
 - dusk: the same style at evening, deep blue sky, a low sun or lit windows, long shadows. For serious and hard news, where the mood should be grave and dignified. Show it through quiet symbols in that light: a courthouse at dusk, an empty bus stop under a street lamp, a closed door with a lit window, a long empty road.
-The illustration is symbolic, not a record of what happened. Paint places, objects, light and mood: a gurdwara's domes at dawn, an empty courtroom bench, a bus stop at night, running shoes on a cinder track, a lit window, a long road.
+Describe the scene in rich, concrete detail: the materials, the small objects, what is in the foreground, middle distance and background, and how the light falls on them. The illustration is symbolic, not a record of what happened. Paint places, objects, light and mood: a gurdwara's domes at dawn, an empty courtroom bench, a bus stop at night, running shoes on a cinder track, a lit window, a long road.
 Rules:
 - No real or recognisable people, and never a named person. People may appear only as small distant figures or silhouettes, never close-up faces.
 - When Sikh people appear, show them with dignity: a neatly tied dastaar, ordinary dress. Never a caricature.

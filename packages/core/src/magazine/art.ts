@@ -264,14 +264,14 @@ export const HOUSE_STYLES = {
   // Bright 1980s Japanese city-pop illustration in spirit; described by its qualities, never by an artist's name.
   sunlit:
     "A serene, sunlit illustration in a flat, hard-edged style: clean smooth outlines and flat fields of saturated colour with no texture or gradients, " +
-    "richly detailed and finely drawn: crisp linework on every window frame, railing, tile, brick course, leaf and ripple, clear reflections in water and glass, small objects that reward a closer look, and depth in layers from a detailed foreground through the middle distance to the sky, " +
+    "richly detailed and finely drawn: crisp linework on every window frame, railing, tile, brick course, leaf and ripple, small objects that reward a closer look, and depth in layers from a detailed foreground through the middle distance to the sky, matte surfaces only: no gloss, no shine, no mirror-like floors, no soft realistic shading, no airbrushed or 3D-rendered look, shadows as solid flat shapes, " +
     "deep cobalt and cerulean skies, crisp geometric shadows cast by a high bright sun, white architecture, turquoise water, palms and trees with every frond and leaf drawn, " +
     "a still, quiet, slightly retro late-1980s mood with no people in focus. Palette of cobalt blue, turquoise, warm white, coral pink and saffron. " +
     NEVER,
   // The same flat style at the end of the day, for serious and hard news: grave and calm, never dark or frightening.
   dusk:
     "A quiet illustration in a flat, hard-edged style: clean smooth outlines and flat fields of colour with no texture or gradients, " +
-    "richly detailed and finely drawn: crisp linework on every window frame, railing, tile, brick course, leaf and ripple, clear reflections in water and glass, small objects that reward a closer look, and depth in layers from a detailed foreground through the middle distance to the sky, " +
+    "richly detailed and finely drawn: crisp linework on every window frame, railing, tile, brick course, leaf and ripple, small objects that reward a closer look, and depth in layers from a detailed foreground through the middle distance to the sky, matte surfaces only: no gloss, no shine, no mirror-like floors, no soft realistic shading, no airbrushed or 3D-rendered look, shadows as solid flat shapes, " +
     "a deep blue evening or dusk sky with a low warm sun or the first lit windows, long crisp geometric shadows, architecture, roads, water and trees drawn in careful detail, " +
     "a still, sober, slightly retro late-1980s mood with no people in focus. Palette of deep cobalt and indigo, dusky teal, warm white, muted coral and a little saffron light. " +
     NEVER,
@@ -290,7 +290,7 @@ const ArtSchema = z.object({
 const ART_SYSTEM = `You are the art director of Sikhe, a daily newspaper of the Sikh kaum. Every picture in the paper is in one house style: a serene, flat, hard-edged illustration with saturated colour, fine detail, crisp geometric shadows and a still, late-1980s city-pop mood. Best with architecture, water, roads, gardens, open sky. You choose its light by the story's mood and describe one illustration.
 - sunlit: bright midday under a deep cobalt sky. For stories that lift the heart.
 - dusk: the same style at evening, deep blue sky, a low sun or lit windows, long shadows. For serious and hard news, where the mood should be grave and dignified. Show it through quiet symbols in that light: a courthouse at dusk, an empty bus stop under a street lamp, a closed door with a lit window, a long empty road.
-Describe the scene in rich, concrete detail: the materials, the small objects, what is in the foreground, middle distance and background, and how the light falls on them. The illustration is symbolic, not a record of what happened. Paint places, objects, light and mood: a gurdwara's domes at dawn, an empty courtroom bench, a bus stop at night, running shoes on a cinder track, a lit window, a long road.
+Describe the scene in rich, concrete detail, avoiding polished marble, glossy floors and other shiny surfaces: the materials, the small objects, what is in the foreground, middle distance and background, and how the light falls on them. The illustration is symbolic, not a record of what happened. Paint places, objects, light and mood: a gurdwara's domes at dawn, an empty courtroom bench, a bus stop at night, running shoes on a cinder track, a lit window, a long road.
 Rules:
 - No real or recognisable people, and never a named person. People may appear only as small distant figures or silhouettes, never close-up faces.
 - When Sikh people appear, show them with dignity: a neatly tied dastaar, ordinary dress. Never a caricature.

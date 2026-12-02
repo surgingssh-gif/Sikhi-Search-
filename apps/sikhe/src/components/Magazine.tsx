@@ -487,27 +487,9 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
   const others = edition.articles.filter((a) => a.slug !== article.slug && a !== next);
   const points = article.keyPoints ?? [];
   const label: TextStyle = { fontFamily: FONT.sansBold, fontSize: 11, letterSpacing: 0.9, textTransform: "uppercase" };
-  // Laptop and tablet: the picture at half the column, with the story starting beside it.
+  // Laptop and tablet: the picture with the key points in a box beside it.
   const picture = pictureOf(article);
-  const beside = !narrow && !!picture;
-  // The picture takes a little more than half; enough opening paragraphs run beside it to
-  // match a picture of about 4:3, and then the picture is cropped to end level with the text.
-  const [box, setBox] = useState({ picW: 0, textW: 0, textH: 0 });
-  const CAPTION = 40;
-  const lineHeight = body.lineHeight ?? 34;
-  const perLine = box.textW ? box.textW / ((body.fontSize ?? 20) * 0.46) : 34;
-  const target = box.picW ? box.picW / (4 / 3) + CAPTION : 360;
-  const budget = (target / lineHeight) * perLine;
-  let besideCount = 0;
-  if (beside) {
-    let used = 0;
-    for (const [n, para] of article.paragraphs.entries()) {
-      if (n > 0 && (para.subhead || n >= 3 || used + para.text.length * 0.5 > budget)) break;
-      used += para.text.length;
-      besideCount = n + 1;
-    }
-  }
-  const besideAspect = box.picW && box.textH > CAPTION + 80 ? Math.min(1.8, Math.max(1, box.picW / (box.textH - CAPTION - SPACE.xl))) : 4 / 3;
+  const beside = !narrow && !!picture && points.length > 0;
 
   const paragraph = (p: EditionParagraph, n: number) => (
     <View key={n}>
@@ -533,13 +515,13 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
     </View>
   );
 
-  const keyPoints = points.length > 0 && (
-    <View style={{ backgroundColor: colors.sunken, borderRadius: 6, padding: narrow ? SPACE.lg : SPACE.xl, gap: SPACE.md, marginBottom: SPACE.xxl }}>
+  const keyPoints = (inRow: boolean) => points.length > 0 && (
+    <View style={{ backgroundColor: colors.sunken, borderRadius: 6, padding: narrow ? SPACE.lg : SPACE.xl, gap: SPACE.md, marginBottom: inRow ? 0 : SPACE.xxl, flex: inRow ? 1 : undefined }}>
       <Text style={[label, { color: colors.ink }]}>Key points</Text>
       {points.map((p, n) => (
         <View key={n} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
           <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: colors.accent, marginTop: 10 }} />
-          <Text style={{ fontFamily: FONT.serif, fontSize: 16.5, lineHeight: 24, color: colors.ink, flex: 1 }}>{p}</Text>
+          <Text style={{ fontFamily: FONT.serif, fontSize: inRow ? 15.5 : 16.5, lineHeight: inRow ? 22 : 24, color: colors.ink, flex: 1 }}>{p}</Text>
         </View>
       ))}
     </View>
@@ -570,32 +552,22 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
         </View>
       </View>
 
-      {picture && !beside && (
-        <View style={column}>
-          <Picture picture={picture} aspect={3 / 2} />
+      {beside ? (
+        <View style={[column, { flexDirection: "row", gap: SPACE.xl, alignItems: "stretch" }]}>
+          <View style={{ flex: 1.25, minWidth: 0 }}>
+            <Picture picture={picture} aspect={1.4} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>{keyPoints(true)}</View>
         </View>
-      )}
+      ) : picture ? (
+        <View style={column}>
+          <Picture picture={picture} aspect={narrow ? 3 / 2 : 16 / 10} />
+        </View>
+      ) : null}
 
       <View style={column}>
-        {beside ? (
-          <>
-            <View style={{ flexDirection: "row", gap: 28, alignItems: "flex-start", marginBottom: SPACE.sm }}>
-              <View style={{ flex: 1.2, minWidth: 0 }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); setBox((b) => (b.picW === w ? b : { ...b, picW: w })); }}>
-                <Picture picture={picture} aspect={besideAspect} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); const h = Math.round(e.nativeEvent.layout.height); setBox((b) => (b.textW === w && b.textH === h ? b : { ...b, textW: w, textH: h })); }}>
-                {article.paragraphs.slice(0, besideCount).map((p, n) => paragraph(p, n))}
-              </View>
-            </View>
-            {keyPoints}
-            {article.paragraphs.slice(besideCount).map((p, n) => paragraph(p, n + besideCount))}
-          </>
-        ) : (
-          <>
-            {keyPoints}
-            {article.paragraphs.map((p, n) => paragraph(p, n))}
-          </>
-        )}
+        {!beside && keyPoints(false)}
+        {article.paragraphs.map((p, n) => paragraph(p, n))}
 
         <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl, marginTop: SPACE.md, gap: SPACE.md }}>
           <Text style={[label, { color: colors.ink }]}>{`Sources  ·  ${article.sources.length}`}</Text>

@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { Link, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextStyle, type ViewStyle } from "react-native";
-import { editionFileUrl, useCalendar, useEditions, useNews, type Edition, type EditionArt, type EditionArticle, type EditionBrief, type EditionParagraph, type EditionSource } from "@/lib/api";
+import { editionFileUrl, useCalendar, useEditions, useNews, type Edition, type EditionArt, type EditionArticle, type EditionBrief, type EditionSource } from "@/lib/api";
 import { openStory } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
@@ -54,31 +54,6 @@ function outlets(sources: EditionSource[]) {
   return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/** The opening of an article for the front page: whole paragraphs, up to about `budget` characters. */
-function opening(paragraphs: EditionParagraph[], budget: number) {
-  const out: EditionParagraph[] = [];
-  let used = 0;
-  for (const p of paragraphs) {
-    if (out.length && used + p.text.length > budget) break;
-    out.push(p);
-    used += p.text.length;
-  }
-  return out;
-}
-
-/** Splits paragraphs into `n` columns of about equal length, keeping their order. */
-function columns<T extends { text: string }>(items: T[], n: number): T[][] {
-  if (n <= 1) return [items];
-  const total = items.reduce((s, p) => s + p.text.length, 0);
-  const out: T[][] = Array.from({ length: n }, () => []);
-  let used = 0;
-  for (const p of items) {
-    out[Math.min(n - 1, Math.floor((used + p.text.length / 2) / (total / n)))]!.push(p);
-    used += p.text.length;
-  }
-  return out.filter((c) => c.length);
-}
-
 /** Newspaper column text: justified and hyphenated on the web for the article page; ragged right on the front, which reads more easily in narrow columns. */
 function useColumnType(size: number, justify = true): TextStyle {
   const { colors } = useTheme();
@@ -125,21 +100,6 @@ function Kicker({ article, art, center }: { article: EditionArticle; art: Art; c
   );
 }
 
-/** "By SIKHE", and under it what the story was written from. */
-function Byline({ article, center = true }: { article: EditionArticle; center?: boolean }) {
-  const align = center ? ({ textAlign: "center" } as const) : null;
-  return (
-    <View style={{ gap: 1 }}>
-      <Text variant="meta" color="ink" style={[{ fontFamily: FONT.sansBold, fontSize: 10, letterSpacing: 1.1, textTransform: "uppercase" }, align]}>
-        By Sikhe
-      </Text>
-      <Text variant="meta" color="inkFaint" style={[{ fontSize: 10, lineHeight: 13 }, align]}>
-        {`Written by AI from ${outlets(article.sources)}`}
-      </Text>
-    </View>
-  );
-}
-
 /** Hairline column rules: children side by side, divided as a newspaper divides its columns. */
 function Columns({ children, gap = 14, style, weights }: { children: ReactNode[]; gap?: number; style?: ViewStyle; weights?: number[] }) {
   const { colors } = useTheme();
@@ -149,21 +109,6 @@ function Columns({ children, gap = 14, style, weights }: { children: ReactNode[]
         <View key={n} style={[{ flex: weights?.[n] ?? 1, minWidth: 0 }, n > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line, paddingLeft: gap, marginLeft: gap }]}>
           {c}
         </View>
-      ))}
-    </View>
-  );
-}
-
-/** Paragraphs set as a newspaper sets them: indented, no space between, the first opening with the dateline. */
-function Body({ paragraphs, dateline, size, justify = true }: { paragraphs: EditionParagraph[]; dateline: string | null; size: number; justify?: boolean }) {
-  const type = useColumnType(size, justify);
-  return (
-    <View>
-      {paragraphs.map((p, n) => (
-        <Text key={n} style={type}>
-          {n === 0 && dateline ? <Text style={[type, { fontFamily: FONT.sansBold, fontSize: size - 2.5, letterSpacing: 0.4 }]}>{`${dateline} — `}</Text> : " "}
-          {p.text}
-        </Text>
       ))}
     </View>
   );
@@ -197,58 +142,6 @@ function AtAGlance({ points, title = "At a glance" }: { points: string[]; title?
           <Text style={{ fontFamily: FONT.serif, fontSize: 15.5, lineHeight: 22, color: colors.ink, flex: 1 }}>{p}</Text>
         </View>
       ))}
-    </View>
-  );
-}
-
-type Head = { size: number; deck: number };
-const HEADS = { card: { size: 21, deck: 14.5 }, lead: { size: 31, deck: 16.5 }, leadTablet: { size: 29, deck: 16 }, phone: { size: 24, deck: 15.5 }, leadPhone: { size: 27, deck: 16 } } satisfies Record<string, Head>;
-
-/**
- * A story on the front page, always in the same order so the page reads as
- * one system: picture, section, headline, deck, byline, the opening, and the
- * link to the rest. Everything is set flush left.
- */
-function FrontStory({ edition, article, art, head, cols = 1, budget, text = 14.5, headline, picture = true, points = false }: { edition: Edition; article: EditionArticle; art: Art; head: Head; cols?: number; budget: number; text?: number; headline?: string; picture?: boolean; points?: boolean }) {
-  const { colors } = useTheme();
-  // The lead shows its key points instead of its opening, where it has them.
-  const glance = points ? (article.keyPoints ?? []) : [];
-  const paras = glance.length ? [] : opening(article.paragraphs, budget);
-  const dateline = datelineOf(article, art);
-  const split = columns(paras, cols);
-  return (
-    <View style={{ gap: SPACE.sm }}>
-      {picture && (
-        <View style={{ marginBottom: 4 }}>
-          <Picture picture={pictureOf(article)} compact bare aspect={2} />
-        </View>
-      )}
-      <Link href={articleHref(edition.date, article.slug)} asChild>
-        <Pressable accessibilityRole="link" style={{ gap: 6 }}>
-          {(state) => {
-            const hovered = Boolean((state as { hovered?: boolean }).hovered);
-            return (
-              <>
-                <Kicker article={article} art={art} />
-                <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: head.size, lineHeight: Math.round(head.size * 1.14), letterSpacing: head.size > 30 ? -0.8 : -0.3, color: colors.ink, textDecorationLine: hovered ? "underline" : "none" }}>
-                  {headline ?? article.headline}
-                </Text>
-                <Text style={{ fontFamily: FONT.displayItalic, fontSize: head.deck, lineHeight: Math.round(head.deck * 1.38), color: colors.inkSoft }}>{article.dek}</Text>
-              </>
-            );
-          }}
-        </Pressable>
-      </Link>
-      <Byline article={article} center={false} />
-      {glance.length > 0 && <AtAGlance points={glance} title="The story so far" />}
-      {paras.length > 0 && <View style={{ marginTop: 2 }}>
-        {split.length > 1 ? (
-          <Columns>{split.map((c, n) => <Body key={n} paragraphs={c} dateline={n === 0 ? dateline : null} size={text} justify={false} />)}</Columns>
-        ) : (
-          <Body paragraphs={paras} dateline={dateline} size={text} justify={false} />
-        )}
-      </View>}
-      <Jump edition={edition} article={article} />
     </View>
   );
 }
@@ -318,40 +211,80 @@ export function Magazine({ edition }: { edition: Edition }) {
   const wide = width >= WIDE;
   const narrow = width < NARROW;
   const art = useSourceArt();
-  const [lead, ...rest] = edition.articles;
-  if (!lead) return null;
-  const leadHead = lead.banner ?? lead.headline;
-  // Rows that come out even: four stories run four across, not three and one.
-  const perRow = narrow ? 1 : wide ? (rest.length % 4 === 0 && rest.length % 3 !== 0 ? 4 : 3) : 2;
+  if (edition.articles.length === 0) return null;
   const card = (x: EditionArticle) => <StoryCard edition={edition} article={x} art={art} narrow={narrow} />;
 
   return (
     <View style={{ gap: narrow ? SPACE.xl : SPACE.xxl }}>
-      {narrow ? (
-        <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadPhone} budget={700} text={16} headline={leadHead} />
-      ) : wide ? (
-        <Columns gap={22} weights={[1.1, 1]}>
-          {[
-            <Picture key="p" picture={pictureOf(lead)} aspect={16 / 10} />,
-            <FrontStory key="s" edition={edition} article={lead} art={art} head={HEADS.lead} budget={650} text={15} headline={leadHead} picture={false} />,
-          ]}
-        </Columns>
-      ) : (
-        <View style={{ gap: SPACE.lg }}>
-          <Picture picture={pictureOf(lead)} aspect={2} />
-          <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadTablet} budget={1400} cols={2} text={15} headline={leadHead} picture={false} />
-        </View>
-      )}
-      {rest.length > 0 && (
-        <View style={{ gap: SPACE.lg }}>
-          <SectionHead title="Today's Stories" note={narrow ? undefined : "Each one written in full on its own page"} />
-          <Grid items={rest} perRow={perRow} keyOf={(x) => x.slug} render={card} />
-        </View>
-      )}
+      <View style={{ gap: SPACE.lg }}>
+        <SectionHead title="Today's Stories" note={narrow ? undefined : "Each one written in full on its own page"} />
+        <Stack items={edition.articles} render={(x) => (narrow ? card(x) : <StoryRow edition={edition} article={x} art={art} wide={wide} />)} />
+      </View>
       {edition.briefs.length > 0 && <BriefsStrip briefs={edition.briefs} perRow={narrow ? 1 : wide ? 4 : 2} />}
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
         Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Illustrations are made by AI for Sikhe, and maps by Sikhe from Natural Earth.
       </Text>
+    </View>
+  );
+}
+
+/** The day's stories one under another, divided by hairlines. */
+function Stack({ items, render }: { items: EditionArticle[]; render: (item: EditionArticle) => ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View>
+      {items.map((x, n) => (
+        <View key={x.slug} style={n > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, marginTop: SPACE.lg, paddingTop: SPACE.lg } : undefined}>
+          {render(x)}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * A story on the Today page at laptop and tablet widths, every one the same
+ * size: the picture on the left, and beside it the section, headline,
+ * summary, byline, the opening in three lines and the link.
+ */
+function StoryRow({ edition, article, art, wide }: { edition: Edition; article: EditionArticle; art: Art; wide: boolean }) {
+  const { colors } = useTheme();
+  const dateline = datelineOf(article, art);
+  const size = wide ? 22 : 20;
+  const text = 14.5;
+  const type = useColumnType(text, false);
+  return (
+    <View style={{ flexDirection: "row", gap: SPACE.xl, alignItems: "flex-start" }}>
+      <Link href={articleHref(edition.date, article.slug)} asChild>
+        <Pressable accessibilityRole="link" accessibilityLabel={article.headline} style={{ width: wide ? 340 : 260 }}>
+          <Picture picture={pictureOf(article)} compact bare aspect={16 / 10} />
+        </Pressable>
+      </Link>
+      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+        <Kicker article={article} art={art} />
+        <Link href={articleHref(edition.date, article.slug)} asChild>
+          <Pressable accessibilityRole="link">
+            {(state) => (
+              <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: -0.2, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={2}>
+                {article.headline}
+              </Text>
+            )}
+          </Pressable>
+        </Link>
+        <Text style={{ fontFamily: FONT.displayItalic, fontSize: 15, lineHeight: 21, color: colors.inkSoft }} numberOfLines={2}>
+          {article.dek}
+        </Text>
+        <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.6, textTransform: "uppercase" }}>
+          {`By Sikhe  ·  ${article.readMinutes} min read`}
+        </Text>
+        {article.paragraphs[0] && (
+          <Text style={type} numberOfLines={3}>
+            {dateline ? <Text style={[type, { fontFamily: FONT.sansBold, fontSize: text - 2.5, letterSpacing: 0.4 }]}>{`${dateline} — `}</Text> : null}
+            {article.paragraphs[0].text}
+          </Text>
+        )}
+        <Jump edition={edition} article={article} />
+      </View>
     </View>
   );
 }

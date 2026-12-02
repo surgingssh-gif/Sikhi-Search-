@@ -276,7 +276,7 @@ function Grid<T>({ items, perRow, render, keyOf }: { items: T[]; perRow: number;
     <View style={{ gap: SPACE.xl }}>
       {rows.map((row, r) => (
         <Columns key={r} gap={perRow > 1 ? 18 : 14} style={r > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl } : undefined}>
-          {[...row.map((x) => <View key={keyOf(x)}>{render(x)}</View>), ...Array.from({ length: perRow - row.length }, (_, n) => <View key={`empty-${n}`} />)]}
+          {[...row.map((x) => <View key={keyOf(x)} style={{ flex: 1 }}>{render(x)}</View>), ...Array.from({ length: perRow - row.length }, (_, n) => <View key={`empty-${n}`} />)]}
         </Columns>
       ))}
     </View>
@@ -323,7 +323,7 @@ export function Magazine({ edition }: { edition: Edition }) {
   const leadHead = lead.banner ?? lead.headline;
   // Rows that come out even: four stories run four across, not three and one.
   const perRow = narrow ? 1 : wide ? (rest.length % 4 === 0 && rest.length % 3 !== 0 ? 4 : 3) : 2;
-  const card = (x: EditionArticle) => <FrontStory edition={edition} article={x} art={art} head={narrow ? HEADS.phone : HEADS.card} budget={narrow ? 420 : 520} text={narrow ? 16 : 14.5} />;
+  const card = (x: EditionArticle) => <StoryCard edition={edition} article={x} art={art} narrow={narrow} />;
 
   return (
     <View style={{ gap: narrow ? SPACE.xl : SPACE.xxl }}>
@@ -352,6 +352,53 @@ export function Magazine({ edition }: { edition: Edition }) {
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
         Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Illustrations are made by AI for Sikhe, and maps by Sikhe from Natural Earth.
       </Text>
+    </View>
+  );
+}
+
+/**
+ * A story's card on the Today page, kept even with its neighbours: picture,
+ * section, headline and summary (three lines each at most), a short byline,
+ * the opening in five lines, and the link, set along the card's foot.
+ */
+function StoryCard({ edition, article, art, narrow }: { edition: Edition; article: EditionArticle; art: Art; narrow: boolean }) {
+  const { colors } = useTheme();
+  const dateline = datelineOf(article, art);
+  const size = narrow ? 22 : 19;
+  const text = narrow ? 16 : 14.5;
+  const type = useColumnType(text, false);
+  return (
+    <View style={{ flex: 1, gap: SPACE.sm }}>
+      <Link href={articleHref(edition.date, article.slug)} asChild>
+        <Pressable accessibilityRole="link" style={{ gap: 7 }}>
+          {(state) => (
+            <>
+              <View style={{ marginBottom: 4 }}>
+                <Picture picture={pictureOf(article)} compact bare aspect={2} />
+              </View>
+              <Kicker article={article} art={art} />
+              <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: -0.2, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={3}>
+                {article.headline}
+              </Text>
+              <Text style={{ fontFamily: FONT.displayItalic, fontSize: 14.5, lineHeight: 20, color: colors.inkSoft }} numberOfLines={3}>
+                {article.dek}
+              </Text>
+            </>
+          )}
+        </Pressable>
+      </Link>
+      <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.6, textTransform: "uppercase" }}>
+        {`By Sikhe  ·  ${article.readMinutes} min read`}
+      </Text>
+      {!narrow && article.paragraphs[0] && (
+        <Text style={type} numberOfLines={5}>
+          {dateline ? <Text style={[type, { fontFamily: FONT.sansBold, fontSize: text - 2.5, letterSpacing: 0.4 }]}>{`${dateline} — `}</Text> : null}
+          {article.paragraphs[0].text}
+        </Text>
+      )}
+      <View style={{ marginTop: "auto", paddingTop: 2 }}>
+        <Jump edition={edition} article={article} />
+      </View>
     </View>
   );
 }

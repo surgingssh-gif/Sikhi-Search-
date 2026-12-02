@@ -3,31 +3,33 @@ import { useTheme } from "@/theme/theme";
 import { FONT } from "@/theme/tokens";
 import { Text } from "./Text";
 
+/** The sun and the water in the mark, from the illustrations' palette. */
+export const SUN = "#E8A33C";
+export const WATER = "#2A78D6";
+
 /**
- * The nameplate: "Sikhe" in Playfair Display Black Italic with a blue initial,
- * between two fine rules with a small diamond at each inner end, over a spaced
- * tagline, like a magazine's masthead. No religious symbols.
+ * The mark: a low sun over water, as in the paper's sunlit illustrations.
+ * On its own it is the app icon. No religious symbols.
  */
-export function Wordmark({ size = 28, tagline = true }: { size?: number; tagline?: boolean }) {
-  const { colors } = useTheme();
-  const ornament = (side: "left" | "right") => (
-    <View style={{ flexDirection: side === "left" ? "row" : "row-reverse", alignItems: "center", width: size * 2.4 }}>
-      <View style={{ flex: 1, height: 1, backgroundColor: colors.ink, opacity: 0.55 }} />
-      <View style={{ width: 5, height: 5, marginHorizontal: 6, backgroundColor: colors.accent, transform: [{ rotate: "45deg" }] }} />
+export function SunMark({ size = 34 }: { size?: number }) {
+  return (
+    <View accessible={false} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: SUN, overflow: "hidden", justifyContent: "flex-end" }}>
+      <View style={{ height: size * 0.26, backgroundColor: WATER }} />
     </View>
   );
+}
+
+/** The logo: the sun mark beside "sikhe" in the house serif, over a spaced tagline. */
+export function Wordmark({ size = 28, tagline = true }: { size?: number; tagline?: boolean }) {
+  const { colors } = useTheme();
   return (
     <View style={{ alignItems: "center" }} accessibilityRole="header" accessibilityLabel="Sikhe">
-      <View style={{ flexDirection: "row", alignItems: "center", gap: size * 0.3 }}>
-        {ornament("left")}
-        <Text style={{ fontFamily: FONT.nameplateItalic, fontSize: size, lineHeight: size * 1.18, letterSpacing: -0.3, color: colors.ink }}>
-          <Text style={{ fontFamily: FONT.nameplateItalic, fontSize: size * 1.12, color: colors.accent }}>S</Text>
-          ikhe
-        </Text>
-        {ornament("right")}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: size * 0.26 }}>
+        <SunMark size={Math.round(size * 0.68)} />
+        <Text style={{ fontFamily: FONT.headline, fontSize: size, lineHeight: size * 1.15, letterSpacing: -0.03 * size, color: colors.ink }}>sikhe</Text>
       </View>
       {tagline && (
-        <Text style={{ fontFamily: FONT.sansBold, fontSize: Math.max(8, size * 0.24), letterSpacing: size * 0.075, color: colors.inkSoft, marginTop: 1 }}>
+        <Text style={{ fontFamily: FONT.sansBold, fontSize: Math.max(9, size * 0.22), letterSpacing: size * 0.075, color: colors.inkSoft, marginTop: 2 }}>
           NEWS OF THE SIKH KAUM
         </Text>
       )}

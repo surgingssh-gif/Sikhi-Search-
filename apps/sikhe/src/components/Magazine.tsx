@@ -490,6 +490,10 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
   // Laptop and tablet: the picture with the key points in a box beside it.
   const picture = pictureOf(article);
   const beside = !narrow && !!picture && points.length > 0;
+  // The picture is cropped to end level with the key points box, however long the points run.
+  const [row, setRow] = useState({ picW: 0, boxH: 0 });
+  const CAPTION = 40;
+  const besideAspect = row.picW && row.boxH > CAPTION + 120 ? Math.min(1.8, Math.max(1.05, row.picW / (row.boxH - CAPTION))) : 1.4;
 
   const paragraph = (p: EditionParagraph, n: number) => (
     <View key={n}>
@@ -554,10 +558,10 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
 
       {beside ? (
         <View style={[column, { flexDirection: "row", gap: SPACE.xl, alignItems: "stretch" }]}>
-          <View style={{ flex: 1.25, minWidth: 0 }}>
-            <Picture picture={picture} aspect={1.4} />
+          <View style={{ flex: 1.25, minWidth: 0 }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); setRow((r) => (r.picW === w ? r : { ...r, picW: w })); }}>
+            <Picture picture={picture} aspect={besideAspect} />
           </View>
-          <View style={{ flex: 1, minWidth: 0 }}>{keyPoints(true)}</View>
+          <View style={{ flex: 1, minWidth: 0, alignSelf: "flex-start" }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); setRow((r) => (r.boxH === h ? r : { ...r, boxH: h })); }}>{keyPoints(true)}</View>
         </View>
       ) : picture ? (
         <View style={column}>

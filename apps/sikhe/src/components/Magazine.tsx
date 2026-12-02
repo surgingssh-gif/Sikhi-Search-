@@ -462,77 +462,12 @@ function StoryCard({ edition, article, art, narrow }: { edition: Edition; articl
   );
 }
 
-/** A small card for another story: picture, section, headline and reading time. */
-function MiniCard({ edition, article, art }: { edition: Edition; article: EditionArticle; art: Art }) {
-  const { colors } = useTheme();
-  return (
-    <Link href={articleHref(edition.date, article.slug)} asChild>
-      <Pressable accessibilityRole="link" style={{ gap: 6 }}>
-        {(state) => (
-          <>
-            <Picture picture={pictureOf(article)} compact bare />
-            <Kicker article={article} art={art} />
-            <Text style={{ fontFamily: FONT.serifBold, fontSize: 17, lineHeight: 21.5, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>{article.headline}</Text>
-            <Text variant="meta" color="inkFaint" style={{ fontSize: 10.5 }}>{`${article.readMinutes} min read`}</Text>
-          </>
-        )}
-      </Pressable>
-    </Link>
-  );
-}
-
-/** On the web, scrolls smoothly to a section of the story. */
-const jumpTo = (id: string) => {
-  if (Platform.OS === "web") (globalThis as { document?: { getElementById(id: string): { scrollIntoView(o: object): void } | null } }).document?.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-};
-
-/** A heading in the side panel. */
-function RailHead({ children }: { children: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ borderTopWidth: 3, borderTopColor: colors.rule, paddingTop: 6 }}>
-      <Text variant="label" color="ink" style={{ fontSize: 10, letterSpacing: 1.2 }}>
-        {children}
-      </Text>
-    </View>
-  );
-}
-
-/** The previous and next stories in the paper, as two large links. */
-function StoryNav({ edition, article }: { edition: Edition; article: EditionArticle }) {
-  const { colors } = useTheme();
-  const narrow = useWindowDimensions().width < NARROW;
-  const at = edition.articles.indexOf(article);
-  const prev = edition.articles[at - 1];
-  const next = edition.articles[at + 1] ?? edition.articles[0];
-  const cell = (a: EditionArticle | undefined, label: string, right: boolean) =>
-    a ? (
-      <Link href={articleHref(edition.date, a.slug)} asChild>
-        <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.navCell, { borderColor: colors.line, backgroundColor: colors.surface }, right && { alignItems: "flex-end" }])}>
-          <Text variant="label" color="accentInk" style={{ fontSize: 10 }}>
-            {label}
-          </Text>
-          <Text style={{ fontFamily: FONT.serifBold, fontSize: 17, lineHeight: 22, color: colors.ink, textAlign: right ? "right" : "left" }} numberOfLines={3}>
-            {a.headline}
-          </Text>
-        </Pressable>
-      </Link>
-    ) : (
-      <View style={{ flex: 1 }} />
-    );
-  return (
-    <View style={{ flexDirection: narrow ? "column" : "row", gap: SPACE.md }}>
-      {cell(prev, "‹  Previous story", false)}
-      {cell(next === article ? undefined : next, at + 1 < edition.articles.length ? "Next story  ›" : "Back to the top story  ›", !narrow)}
-    </View>
-  );
-}
-
 /**
- * One of the paper's stories on its own page. The header and picture run
- * across the top; under them the story in one reading column and, on wide
- * screens, a side panel that stays in view: the story at a glance, its
- * sections to jump to, and its sources. It ends with the next story.
+ * One of the paper's stories on its own page, laid out the way a good news
+ * site lays out an article: everything in one centred reading column (the
+ * section, headline, summary and byline), the picture wider than the text,
+ * then the key points, the story, its sources, and the next story. Nothing
+ * runs beside the text, so the eye has one place to go.
  */
 export function ArticlePage({ edition, article }: { edition: Edition; article: EditionArticle }) {
   const { colors } = useTheme();
@@ -541,155 +476,171 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
   const wide = width >= WIDE;
   const art = useSourceArt();
   const dateline = datelineOf(article, art);
-  const size = narrow ? 31 : wide ? 48 : 42;
-  const body: TextStyle = { fontFamily: FONT.serif, fontSize: narrow ? 18 : 19.5, lineHeight: narrow ? 30 : 33, color: colors.ink };
-  // The pull quote sits after the third paragraph, in long enough stories; the map after the fifth when the story also has an illustration.
+  const size = narrow ? 30 : 42;
+  const body: TextStyle = { fontFamily: FONT.serif, fontSize: narrow ? 18 : 20, lineHeight: narrow ? 30 : 34, color: colors.ink };
+  const column: ViewStyle = { width: "100%", maxWidth: 860, alignSelf: "center" };
+  // The pull quote after the third paragraph in long enough stories; the map after the fourth when the story also has an illustration.
   const pullAt = article.pullQuote && article.paragraphs.length >= 6 ? 3 : -1;
-  const mapAt = article.art && article.map ? Math.min(5, article.paragraphs.length - 1) : -1;
-  const others = edition.articles.filter((a) => a.slug !== article.slug);
-  const sections = article.paragraphs.map((p, n) => ({ n, title: p.subhead })).filter((x): x is { n: number; title: string } => !!x.title);
+  const mapAt = article.art && article.map ? Math.min(4, article.paragraphs.length - 1) : -1;
+  const at = edition.articles.indexOf(article);
+  const next = edition.articles[at + 1] ?? (at > 0 ? edition.articles[0] : undefined);
+  const others = edition.articles.filter((a) => a.slug !== article.slug && a !== next);
   const points = article.keyPoints ?? [];
-  const sticky = Platform.OS === "web" ? ({ position: "sticky", top: 16 } as unknown as ViewStyle) : null;
-  const maxWidth = wide ? 1080 : 720;
+  const label: TextStyle = { fontFamily: FONT.sansBold, fontSize: 11, letterSpacing: 0.9, textTransform: "uppercase" };
+  // Laptop and tablet: the picture at half the column, with the story starting beside it.
+  const picture = pictureOf(article);
+  const beside = !narrow && !!picture;
+  // The picture takes a little more than half; enough opening paragraphs run beside it to
+  // match a picture of about 4:3, and then the picture is cropped to end level with the text.
+  const [box, setBox] = useState({ picW: 0, textW: 0, textH: 0 });
+  const CAPTION = 40;
+  const lineHeight = body.lineHeight ?? 34;
+  const perLine = box.textW ? box.textW / ((body.fontSize ?? 20) * 0.46) : 34;
+  const target = box.picW ? box.picW / (4 / 3) + CAPTION : 360;
+  const budget = (target / lineHeight) * perLine;
+  let besideCount = 0;
+  if (beside) {
+    let used = 0;
+    for (const [n, para] of article.paragraphs.entries()) {
+      if (n > 0 && (para.subhead || n >= 3 || used + para.text.length * 0.5 > budget)) break;
+      used += para.text.length;
+      besideCount = n + 1;
+    }
+  }
+  const besideAspect = box.picW && box.textH > CAPTION + 80 ? Math.min(1.8, Math.max(1, box.picW / (box.textH - CAPTION - SPACE.xl))) : 4 / 3;
 
-  const header = (
-    <View style={{ gap: SPACE.md }}>
-      <Link href={`/issue/${edition.date}` as Href} asChild>
-        <Pressable accessibilityRole="link" hitSlop={6} style={{ alignSelf: "flex-start" }}>
-          <Text variant="meta" color="inkSoft" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.8, textTransform: "uppercase" }}>
-            {`‹  Today's paper  ·  No. ${edition.issue}  ·  ${dateLine(edition.date)}`}
-          </Text>
-        </Pressable>
-      </Link>
-      <View style={{ height: 3, backgroundColor: colors.rule }} />
-      <View style={{ gap: SPACE.md, marginTop: SPACE.sm, maxWidth: 880 }}>
-        <Kicker article={article} art={art} />
-        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.09), letterSpacing: narrow ? -0.4 : -1, color: colors.ink }}>
-          {article.headline}
+  const paragraph = (p: EditionParagraph, n: number) => (
+    <View key={n}>
+      {p.subhead ? (
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 21 : 23, lineHeight: narrow ? 27 : 30, color: colors.ink, marginTop: SPACE.lg, marginBottom: SPACE.md }}>
+          {p.subhead}
         </Text>
-        <Text style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 18.5 : 22, lineHeight: narrow ? 26 : 31, color: colors.inkSoft, maxWidth: 760 }}>{article.dek}</Text>
-      </View>
-      <View style={[styles.byline, { borderColor: colors.line }]}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="meta" color="ink" style={{ fontFamily: FONT.sansBold, fontSize: 11.5, letterSpacing: 0.4 }}>
-            {`By Sikhe  ·  ${article.readMinutes} min read  ·  ${article.sources.length} sources`}
-          </Text>
-          <Text variant="meta" color="inkFaint" style={{ fontSize: 11, lineHeight: 15 }}>{`Written by AI from the reporting of ${outlets(article.sources)}`}</Text>
-        </View>
-      </View>
-    </View>
-  );
-
-  const story = (
-    <View>
-      {article.paragraphs.map((p, n) => (
-        <View key={n}>
-          {p.subhead ? (
-            <View nativeID={`section-${n}`} style={{ marginTop: SPACE.xl, marginBottom: SPACE.md, gap: 8 }}>
-              <View style={{ width: 28, height: 3, backgroundColor: colors.accent }} />
-              <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 21 : 24, lineHeight: narrow ? 27 : 30, color: colors.ink }}>{p.subhead}</Text>
-            </View>
-          ) : null}
-          <Text style={[body, { marginBottom: SPACE.lg + 2 }]}>
-            {n === 0 && dateline ? <Text style={[body, { fontFamily: FONT.sansBold, fontSize: (body.fontSize ?? 19) - 3, letterSpacing: 0.5 }]}>{`${dateline} — `}</Text> : null}
-            {p.text}
-            {n === article.paragraphs.length - 1 ? <Text style={[body, { color: colors.accent }]}>{"  ■"}</Text> : null}
-          </Text>
-          {n === mapAt && article.map ? (
-            <View style={[styles.aside, { borderColor: colors.line }]}>
-              <Text variant="label" color="inkSoft" style={{ fontSize: 9.5 }}>
-                Where it happened
-              </Text>
-              <Picture picture={{ art: article.map, kind: "map" }} compact />
-            </View>
-          ) : null}
-          {n + 1 === pullAt && (
-            <View style={[styles.pull, { borderLeftColor: colors.accent }]}>
-              <Text style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 22 : 27, lineHeight: narrow ? 30 : 37, color: colors.ink }}>{article.pullQuote}</Text>
-            </View>
-          )}
-        </View>
-      ))}
-    </View>
-  );
-
-  const sources = (compact: boolean) => (
-    <View style={{ gap: 2 }}>
-      {article.sources.map((s, n) => (
-        <Pressable key={s.id} accessibilityRole="link" onPress={() => openStory(s)} style={StyleSheet.flatten([styles.source, { borderBottomColor: colors.line }])}>
-          <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, width: 16 }}>{`${n + 1}`}</Text>
-          <Text variant="small" style={{ flex: 1 }} numberOfLines={compact ? 2 : undefined}>
-            <Text variant="small" color="ink" style={{ fontFamily: FONT.sansBold }}>
-              {outletName(s.outlet)}
-            </Text>
-            {compact ? "" : `  ${s.title}`}
-          </Text>
-          <Text variant="small" color="accentInk">
-            ›
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-
-  const rail = (
-    <View style={{ gap: SPACE.xl }}>
-      <AtAGlance points={points} />
-      {sections.length > 0 && (
-        <View style={{ gap: SPACE.sm }}>
-          <RailHead>In this story</RailHead>
-          {sections.map((x) => (
-            <Pressable key={x.n} accessibilityRole="link" onPress={() => jumpTo(`section-${x.n}`)} hitSlop={4}>
-              {(state) => (
-                <Text style={{ fontFamily: FONT.serif, fontSize: 15, lineHeight: 21, color: (state as { hovered?: boolean }).hovered ? colors.accentInk : colors.ink }}>{x.title}</Text>
-              )}
-            </Pressable>
-          ))}
+      ) : null}
+      <Text style={[body, { marginBottom: SPACE.xl }]}>
+        {n === 0 && dateline ? <Text style={[body, { fontFamily: FONT.sansBold, fontSize: (body.fontSize ?? 19) - 3, letterSpacing: 0.5 }]}>{`${dateline} — `}</Text> : null}
+        {p.text}
+      </Text>
+      {n + 1 === pullAt && (
+        <View style={{ borderTopWidth: 2, borderBottomWidth: StyleSheet.hairlineWidth, borderTopColor: colors.ink, borderBottomColor: colors.line, paddingVertical: SPACE.xl, marginTop: SPACE.sm, marginBottom: SPACE.xxl }}>
+          <Text style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 22 : 26, lineHeight: narrow ? 30 : 35, color: colors.ink }}>{article.pullQuote}</Text>
         </View>
       )}
-      <View style={{ gap: SPACE.sm }}>
-        <RailHead>Sources</RailHead>
-        {sources(true)}
-      </View>
+      {n === mapAt && article.map ? (
+        <View style={{ marginTop: SPACE.sm, marginBottom: SPACE.xxl }}>
+          <Picture picture={{ art: article.map, kind: "map" }} compact />
+        </View>
+      ) : null}
     </View>
   );
 
-  const end = (
-    <View style={{ gap: SPACE.xl }}>
-      <View style={{ gap: SPACE.sm }}>
-        <SectionHead title="Sources" note={`${article.sources.length} reports, linked to the publishers`} />
-        {sources(false)}
-        <Text variant="meta" color="inkFaint" style={{ marginTop: SPACE.sm }}>
-          Sikhe wrote this story with AI from the reporting above. A checker removes any sentence whose numbers or quotations aren&apos;t in its sources.
-        </Text>
-      </View>
-      <StoryNav edition={edition} article={article} />
+  const keyPoints = points.length > 0 && (
+    <View style={{ backgroundColor: colors.sunken, borderRadius: 6, padding: narrow ? SPACE.lg : SPACE.xl, gap: SPACE.md, marginBottom: SPACE.xxl }}>
+      <Text style={[label, { color: colors.ink }]}>Key points</Text>
+      {points.map((p, n) => (
+        <View key={n} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+          <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: colors.accent, marginTop: 10 }} />
+          <Text style={{ fontFamily: FONT.serif, fontSize: 16.5, lineHeight: 24, color: colors.ink, flex: 1 }}>{p}</Text>
+        </View>
+      ))}
     </View>
   );
 
   return (
-    <View style={{ gap: narrow ? SPACE.xl : SPACE.xxl, width: "100%", maxWidth, alignSelf: "center" }}>
-      {header}
-      <Picture picture={pictureOf(article)} />
-      {wide ? (
-        <View style={{ flexDirection: "row", gap: 48, alignItems: "flex-start" }}>
-          <View style={{ flex: 1, minWidth: 0, maxWidth: 700, gap: SPACE.xxl }}>
-            {story}
-            {end}
-          </View>
-          <View style={[{ width: 290 }, sticky]}>{rail}</View>
+    <View style={{ width: "100%", maxWidth: 1000, alignSelf: "center", gap: narrow ? SPACE.xl : SPACE.xxxl }}>
+      <View style={[column, { gap: SPACE.lg }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Link href={`/issue/${edition.date}` as Href} asChild>
+            <Pressable accessibilityRole="link" hitSlop={6}>
+              <Text style={[label, { color: colors.inkSoft }]}>{"Today's paper"}</Text>
+            </Pressable>
+          </Link>
+          <Text style={[label, { color: colors.inkFaint }]}>›</Text>
+          <Text style={[label, { color: article.tone === "good" ? colors.accentInk : colors.danger }]}>{article.kicker}</Text>
         </View>
-      ) : (
-        <View style={{ gap: SPACE.xl }}>
-          <AtAGlance points={points} />
-          {story}
-          {end}
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.12), letterSpacing: narrow ? -0.3 : -0.7, color: colors.ink }}>
+          {article.headline}
+        </Text>
+        <Text style={{ fontFamily: FONT.serif, fontSize: narrow ? 18 : 20.5, lineHeight: narrow ? 26 : 29, color: colors.inkSoft }}>{article.dek}</Text>
+        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md, marginTop: SPACE.xs, gap: 3 }}>
+          <Text style={{ fontFamily: FONT.sans, fontSize: 13, color: colors.inkSoft }}>
+            <Text style={{ fontFamily: FONT.sansBold, color: colors.ink }}>By Sikhe</Text>
+            {`   ${dateLine(edition.date)}   ·   ${article.readMinutes} min read`}
+          </Text>
+          <Text style={{ fontFamily: FONT.sans, fontSize: 12, lineHeight: 17, color: colors.inkFaint }}>{`Written by AI from the reporting of ${outlets(article.sources)}.`}</Text>
+        </View>
+      </View>
+
+      {picture && !beside && (
+        <View style={column}>
+          <Picture picture={picture} aspect={3 / 2} />
         </View>
       )}
+
+      <View style={column}>
+        {beside ? (
+          <>
+            <View style={{ flexDirection: "row", gap: 28, alignItems: "flex-start", marginBottom: SPACE.sm }}>
+              <View style={{ flex: 1.2, minWidth: 0 }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); setBox((b) => (b.picW === w ? b : { ...b, picW: w })); }}>
+                <Picture picture={picture} aspect={besideAspect} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); const h = Math.round(e.nativeEvent.layout.height); setBox((b) => (b.textW === w && b.textH === h ? b : { ...b, textW: w, textH: h })); }}>
+                {article.paragraphs.slice(0, besideCount).map((p, n) => paragraph(p, n))}
+              </View>
+            </View>
+            {keyPoints}
+            {article.paragraphs.slice(besideCount).map((p, n) => paragraph(p, n + besideCount))}
+          </>
+        ) : (
+          <>
+            {keyPoints}
+            {article.paragraphs.map((p, n) => paragraph(p, n))}
+          </>
+        )}
+
+        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl, marginTop: SPACE.md, gap: SPACE.md }}>
+          <Text style={[label, { color: colors.ink }]}>{`Sources  ·  ${article.sources.length}`}</Text>
+          <View>
+            {article.sources.map((src, n) => (
+              <Pressable key={src.id} accessibilityRole="link" onPress={() => openStory(src)} style={{ flexDirection: "row", gap: SPACE.md, paddingVertical: SPACE.sm }}>
+                {(state) => (
+                  <>
+                    <Text style={{ fontFamily: FONT.sans, fontSize: 13, lineHeight: 19, color: colors.inkFaint, width: 18 }}>{`${n + 1}.`}</Text>
+                    <Text style={{ flex: 1, fontFamily: FONT.sans, fontSize: 13.5, lineHeight: 19, color: colors.inkSoft }}>
+                      <Text style={{ fontFamily: FONT.sansBold, color: colors.ink }}>{outletName(src.outlet)}</Text>
+                      {"  "}
+                      <Text style={{ textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>{src.title}</Text>
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+            ))}
+          </View>
+          <Text style={{ fontFamily: FONT.sans, fontSize: 12, lineHeight: 17, color: colors.inkFaint }}>
+            Sikhe wrote this story with AI from the reporting above. A checker removes any sentence whose numbers or quotations aren&apos;t in its sources.
+          </Text>
+        </View>
+
+        {next && (
+          <Link href={articleHref(edition.date, next.slug)} asChild>
+            <Pressable accessibilityRole="link" style={{ marginTop: SPACE.xxl, borderTopWidth: 2, borderTopColor: colors.ink, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingVertical: SPACE.lg, flexDirection: "row", alignItems: "center", gap: SPACE.lg }}>
+              {(state) => (
+                <>
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text style={[label, { color: colors.accentInk }]}>Next story</Text>
+                    <Text style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 20 : 23, lineHeight: narrow ? 26 : 29, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>{next.headline}</Text>
+                  </View>
+                  <Text style={{ fontFamily: FONT.serif, fontSize: 30, color: colors.inkFaint }}>›</Text>
+                </>
+              )}
+            </Pressable>
+          </Link>
+        )}
+      </View>
+
       {others.length > 0 && (
         <View style={{ gap: SPACE.lg }}>
-          <SectionHead title="More in Today's Paper" />
-          <Grid items={others} perRow={narrow ? 1 : wide ? Math.min(4, others.length) : 2} keyOf={(a) => a.slug} render={(a) => <MiniCard edition={edition} article={a} art={art} />} />
+          <SectionHead title="More from today" />
+          <Stack items={others} render={(x) => (narrow ? <StoryCard edition={edition} article={x} art={art} narrow /> : <StoryRow edition={edition} article={x} art={art} wide={wide} />)} />
         </View>
       )}
     </View>

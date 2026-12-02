@@ -74,7 +74,7 @@ export function cleanTitle(title: string): string {
 const when = (item: NewsItem) => (item.publishedAt ? timeAgo(item.publishedAt) : "");
 
 /** The kind in small spaced capitals, then the place in grey. */
-function Kicker({ item }: { item: NewsItem }) {
+export function NewsKicker({ item }: { item: NewsItem }) {
   const { colors } = useTheme();
   const place = placeOf(item);
   return (
@@ -92,7 +92,7 @@ function alsoIn(item: Story): string {
 }
 
 /** One quiet line: the outlet, when, and how many others covered it. */
-function Byline({ item }: { item: Story }) {
+export function NewsByline({ item }: { item: Story }) {
   const also = alsoIn(item);
   return (
     <Text variant="meta" color="inkFaint" numberOfLines={1}>
@@ -140,7 +140,7 @@ function Story({ item, style, children }: { item: Story; style?: object; childre
 }
 
 /** A story's photo, small. Leaves itself out if there's none or it won't load. */
-function Thumb({ item, width, height }: { item: NewsItem; width: number; height: number }) {
+export function Thumb({ item, width, height }: { item: NewsItem; width: number; height: number }) {
   const { colors } = useTheme();
   const [failed, setFailed] = useState(false);
   if (!item.image || failed) return null;
@@ -164,13 +164,13 @@ export function StoryLead({ item }: { item: NewsItem }) {
     <Story item={item} style={[styles.lead, wide && styles.leadWide]}>
       <View style={styles.withThumb}>
         <View style={{ flex: 1, gap: SPACE.sm }}>
-          <Kicker item={item} />
+          <NewsKicker item={item} />
           <Text style={[styles.leadTitle, { color: colors.ink }, wide && styles.leadTitleWide]}>{cleanTitle(item.title)}</Text>
           <Snippet item={item} lines={3} />
         </View>
         {wide ? <Thumb item={item} width={144} height={96} /> : <Thumb item={item} width={72} height={72} />}
       </View>
-      <Byline item={item} />
+      <NewsByline item={item} />
     </Story>
   );
 }
@@ -182,13 +182,13 @@ function SmallStory({ item, style, snippet = 0, photo = true }: { item: Story; s
     <Story item={item} style={[styles.small, style]}>
       <View style={styles.withThumb}>
         <View style={{ flex: 1, gap: 5 }}>
-          <Kicker item={item} />
+          <NewsKicker item={item} />
           <Text style={[styles.smallTitle, { color: colors.ink }]}>{cleanTitle(item.title)}</Text>
           {snippet > 0 && <Snippet item={item} lines={snippet} />}
         </View>
         {photo && <Thumb item={item} width={56} height={56} />}
       </View>
-      <Byline item={item} />
+      <NewsByline item={item} />
     </Story>
   );
 }

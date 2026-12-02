@@ -5,20 +5,22 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { EditionNote } from "@/components/BriefingCard";
 import { Screen } from "@/components/Screen";
-import { StoryColumns, StoryHeadlines, StoryLead, StoryList } from "@/components/StoryCard";
+import { DeskGrid, DeskHead, LatestColumn, NewsLead, NewsRows } from "@/components/NewsDesk";
 import { Text } from "@/components/Text";
-import { Chip, ErrorState, Loading, SectionHeader } from "@/components/ui";
+import { Chip, ErrorState, Loading } from "@/components/ui";
 import { friendlyError, localDate, useNews, type NewsItem } from "@/lib/api";
 import { useArea } from "@/lib/area";
 import { NEWS_SECTIONS, nearSection } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE, WIDE } from "@/theme/tokens";
 
-/** How many stories the list shows before "Show more", and how many more each tap. */
+/** How many stories a section's list shows before "Show more", and how many more each tap. */
 const PAGE = 15;
-/** Headlines beside the lead, and stories in the row of three under it. */
-const BESIDE = 2;
-const ACROSS = 3;
+/** The sections that get a desk of their own under the front, in this order. */
+const DESKS = ["rights", "justice", "punjab", "khalistan", "achievement", "seva", "celebration", "heritage", "youth", "community"];
+/** Stories in each desk, and headlines in the Latest column. */
+const PER_DESK = 3;
+const LATEST = 6;
 
 function MapButton() {
   const { colors } = useTheme();
@@ -50,7 +52,7 @@ function dayLabel(iso: string | null): string {
   return d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 }
 
-/** The list under the grid. The newest-first section is split by day. */
+/** A section's stories in one column of rows. The newest-first section is split by day. */
 function River({ items, byDay }: { items: NewsItem[]; byDay: boolean }) {
   const groups: { day: string; items: NewsItem[] }[] = [];
   if (byDay) {
@@ -65,17 +67,17 @@ function River({ items, byDay }: { items: NewsItem[]; byDay: boolean }) {
     const week = (i: NewsItem) => !i.publishedAt || Date.now() - new Date(i.publishedAt).getTime() < 7 * 86_400_000;
     const thisWeek = items.filter(week);
     const earlier = items.filter((i) => !week(i));
-    if (!thisWeek.length || !earlier.length) return <StoryList items={items} />;
+    if (!thisWeek.length || !earlier.length) return <NewsRows items={items} summary={2} />;
     groups.push({ day: "This week", items: thisWeek }, { day: "Earlier", items: earlier });
   }
   return (
-    <View style={{ gap: SPACE.lg }}>
+    <View style={{ gap: SPACE.xl }}>
       {groups.map((g) => (
         <View key={g.day} style={{ gap: SPACE.xs }}>
           <Text variant="label" color="inkSoft">
             {g.day}
           </Text>
-          <StoryList items={g.items} />
+          <NewsRows items={g.items} summary={2} />
         </View>
       ))}
     </View>
@@ -97,17 +99,43 @@ export default function NewsScreen() {
   // The newest-first sections keep strict order, split by day.
   const latest = sectionId === "latest";
   const stories = data ? section.stories(data.items) : [];
-  // The front: the best story leads, a column of headlines beside it, a row of three under it.
-  // The newest-first sections are just the list.
-  // On wide screens two more stories sit under the lead, so its column is as full as the one beside it.
   const wide = useWindowDimensions().width >= WIDE;
-  const under = wide ? 2 : 0;
-  const lead = latest ? undefined : stories[0];
-  const beside = latest ? [] : stories.slice(1, 1 + BESIDE);
-  const belowLead = latest ? [] : stories.slice(1 + BESIDE, 1 + BESIDE + under);
-  const acrossStart = 1 + BESIDE + under;
-  const across = latest ? [] : stories.slice(acrossStart, acrossStart + ACROSS);
-  const river = latest ? stories : stories.slice(acrossStart + ACROSS);
+  const top = sectionId === "top";
+
+  // The front of Top stories: the lead and three more under it, the newest headlines beside them,
+  // then a desk for each section with its best stories not already shown above.
+  // Other sections list their stories, with the newest headlines beside them.
+  const used = new Set<string>();
+  const take = (list: NewsItem[], n: number) => {
+    const out = list.filter((i) => !used.has(i.id)).slice(0, n);
+    out.forEach((i) => used.add(i.id));
+    return out;
+  };
+  const lead = top ? take(stories, 1)[0] : undefined;
+  const underLead = top ? take(stories, 3) : [];
+  const all = data ? (sections.find((s) => s.id === "latest")?.stories(data.items) ?? []) : [];
+  const latestCol = top ? take(all, LATEST) : latest ? [] : all.slice(0, LATEST);
+  const desks =
+    top && data
+      ? DESKS.map((id) => sections.find((s) => s.id === id))
+          .filter((s): s is NonNullable<typeof s> => !!s)
+          .map((s) => {
+            const list = s.stories(data.items);
+            return { section: s, total: list.length, items: take(list, PER_DESK) };
+          })
+          .filter((d) => d.items.length > 0)
+      : [];
+  const pick = (id: string) => {
+    setSectionId(id);
+    setShown(PAGE);
+  };
+  const latestBeside = latestCol.length > 0 && (
+    <View style={{ flex: 1, minWidth: 0, gap: SPACE.xs }}>
+      <DeskHead title="Latest" onMore={() => pick("latest")} />
+      <LatestColumn items={latestCol} />
+    </View>
+  );
+  const row = wide ? ({ flexDirection: "row", gap: SPACE.xxl + 8, alignItems: "flex-start" } as const) : { gap: SPACE.xl };
 
   const refresh = async () => {
     setRefreshing(true);
@@ -150,33 +178,43 @@ export default function NewsScreen() {
         <Text variant="small">No stories in this section right now.</Text>
       ) : (
         <>
-          {lead && (
-            <View style={wide ? styles.front : { gap: SPACE.md }}>
-              <View style={wide ? styles.frontLead : undefined}>
-                <StoryLead item={lead} />
-                {belowLead.length > 0 && <StoryColumns items={belowLead} />}
-              </View>
-              {beside.length > 0 && (
-                <View style={wide ? styles.frontSide : undefined}>
-                  <StoryHeadlines items={beside} />
+          {top ? (
+            <>
+              <View style={row}>
+                <View style={{ flex: 2, minWidth: 0, gap: SPACE.lg }}>
+                  {lead && <NewsLead item={lead} />}
+                  {underLead.length > 0 && (
+                    <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.sm }}>
+                      <NewsRows items={underLead} summary={2} />
+                    </View>
+                  )}
                 </View>
+                {latestBeside}
+              </View>
+              {desks.length > 0 && (
+                <DeskGrid>
+                  {desks.map((d) => (
+                    <View key={d.section.id} style={{ gap: SPACE.xs }}>
+                      <DeskHead title={d.section.label} count={d.total > PER_DESK ? d.total : undefined} onMore={d.total > PER_DESK ? () => pick(d.section.id) : undefined} />
+                      <NewsRows items={d.items} size={16} photo={false} kicker={false} />
+                    </View>
+                  ))}
+                </DeskGrid>
               )}
-            </View>
-          )}
-          {across.length > 0 && (
-            <StoryColumns items={across} />
-          )}
-          {river.length > 0 && (
-            <View style={{ gap: SPACE.sm }}>
-              {!latest && <SectionHeader title="More stories" />}
-              <River items={river.slice(0, shown)} byDay={latest} />
-              {river.length > shown && (
-                <Pressable onPress={() => setShown(shown + PAGE)} accessibilityRole="button" style={StyleSheet.flatten([styles.more, { borderColor: colors.ink }])}>
-                  <Text variant="meta" color="ink" style={styles.pillText}>
-                    Show more stories
-                  </Text>
-                </Pressable>
-              )}
+            </>
+          ) : (
+            <View style={row}>
+              <View style={{ flex: 2, minWidth: 0, gap: SPACE.sm }}>
+                <River items={stories.slice(0, shown)} byDay={latest} />
+                {stories.length > shown && (
+                  <Pressable onPress={() => setShown(shown + PAGE)} accessibilityRole="button" style={StyleSheet.flatten([styles.more, { borderColor: colors.ink }])}>
+                    <Text variant="meta" color="ink" style={styles.pillText}>
+                      Show more stories
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+              {wide && latestBeside}
             </View>
           )}
           <Text variant="meta" color="inkFaint">
@@ -191,8 +229,5 @@ export default function NewsScreen() {
 const styles = StyleSheet.create({
   mapButton: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, height: 29, borderRadius: 999, borderWidth: 1 },
   pillText: { fontFamily: FONT.sansBold, fontSize: 11, letterSpacing: 0.7, textTransform: "uppercase" },
-  front: { flexDirection: "row", alignItems: "flex-start", gap: SPACE.md },
-  frontLead: { flex: 2, gap: SPACE.md },
-  frontSide: { flex: 1 },
   more: { alignSelf: "center", marginTop: SPACE.lg, paddingHorizontal: 20, paddingVertical: 11, borderRadius: 999, borderWidth: 1 },
 });

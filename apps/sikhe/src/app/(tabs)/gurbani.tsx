@@ -1,17 +1,17 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Link, router, useLocalSearchParams, type Href } from "expo-router";
+import { Link, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { HukamnamaSheet } from "@/components/Hukamnama";
 import { Screen } from "@/components/Screen";
 import { SearchBox, useDebounced } from "@/components/SearchBox";
 import { Text } from "@/components/Text";
 import { Card, Chip, Divider, ErrorState, Loading, Section } from "@/components/ui";
-import { friendlyError, useHukamnama } from "@/lib/api";
-import { baniTitle, guessMode, LAST_ANG, NITNEM, NITNEM_TIME, useBanis, useGurbaniSearch, type GurbaniSearchMode, type SearchHit } from "@/lib/gurbani";
-import { useLibrary } from "@/lib/library";
+import { friendlyError } from "@/lib/api";
+import { guessMode, LAST_ANG, useGurbaniSearch, type GurbaniSearchMode, type SearchHit } from "@/lib/gurbani";
 import { englishOf } from "@/lib/shabad";
 import { useTheme } from "@/theme/theme";
-import { FONT, RADIUS, SPACE } from "@/theme/tokens";
+import { FONT, SPACE } from "@/theme/tokens";
 
 const MODES: { id: GurbaniSearchMode; label: string; hint: string }[] = [
   { id: "first-letters", label: "First letters", hint: "The first letter of each word, in Gurmukhi or Gurbani Akhar keys: skmk finds ਸਭ ਕੀਮਤਿ ਮਿਲਿ ਕੀਮਤਿ." },
@@ -90,7 +90,6 @@ function SearchHitRow({ hit }: { hit: SearchHit }) {
 }
 
 export default function GurbaniScreen() {
-  const { colors } = useTheme();
   const [query, setQuery] = useState("");
   const [chosenMode, setChosenMode] = useState<GurbaniSearchMode | null>(null);
   // A search sent from the masthead's "Find a shabad" box.
@@ -102,120 +101,33 @@ export default function GurbaniScreen() {
   const mode = chosenMode ?? guessMode(query);
   const searching = query.trim().length >= 1;
 
-  const { data: hukam } = useHukamnama();
-  const { data: banis } = useBanis();
-  const { saved } = useLibrary();
-  const byId = new Map((banis?.banis ?? []).map((b) => [b.baniId, b]));
-  const nitnem = NITNEM.map((id) => byId.get(id)).filter((b) => b !== undefined);
-  const others = (banis?.banis ?? []).filter((b) => !NITNEM.includes(b.baniId));
-  const today = hukam?.shabads[0];
 
   return (
-    <Screen masthead width={860} title="Gurbani" kicker="Sri Guru Granth Sahib Ji, the Nitnem banis and today's Hukamnama">
-      <View style={{ gap: SPACE.sm }}>
-        <SearchBox value={query} onChange={setQuery} placeholder="Search Gurbani, or type an Ang number" label="Search Gurbani" />
-        {searching && (
-          <>
+    <Screen masthead width={1180}>
+      <HukamnamaSheet short />
+
+      <View style={{ width: "100%", maxWidth: 760, alignSelf: "center", gap: SPACE.xl }}>
+        <Section title="Translations">
+          <Text variant="small">
+            Look up any shabad in Sri Guru Granth Sahib Ji and read it with its translation. Type the first letter of each word, a few words in Gurmukhi, words from the English meaning, or an Ang number.
+          </Text>
+          <View style={{ gap: SPACE.sm }}>
+            <SearchBox value={query} onChange={setQuery} placeholder="Look up a shabad" label="Look up a shabad" />
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm }}>
               {MODES.map((m) => (
                 <Chip key={m.id} label={m.label} active={m.id === mode} onPress={() => setChosenMode(m.id)} />
               ))}
             </View>
             <Text variant="meta">{MODES.find((m) => m.id === mode)!.hint}</Text>
-          </>
-        )}
+          </View>
+          {searching && <SearchResults query={settled} mode={mode} />}
+        </Section>
+
       </View>
-
-      {searching ? (
-        <SearchResults query={settled} mode={mode} />
-      ) : (
-        <>
-          {today && (
-            <Card featured>
-              <LinkRow href="/hukamnama" title="Today's Hukamnama" subtitle={`Sri Darbar Sahib · Ang ${today.ang}`} />
-            </Card>
-          )}
-
-          <Section title="Nitnem">
-            <Card>
-              {nitnem.length ? (
-                nitnem.map((b, n) => (
-                  <View key={b.baniId} style={{ gap: SPACE.md }}>
-                    {n > 0 && <Divider />}
-                    <LinkRow href={`/bani/${b.baniId}`} gurmukhi={b.gurmukhi} title={baniTitle(b)} subtitle={NITNEM_TIME[b.baniId]} />
-                  </View>
-                ))
-              ) : (
-                <Loading />
-              )}
-            </Card>
-          </Section>
-
-          <Section title="Sri Guru Granth Sahib Ji">
-            <AngPicker />
-          </Section>
-
-          {saved.length > 0 && (
-            <Section title="Saved shabads">
-              <Card>
-                {saved.map((s, n) => (
-                  <View key={s.shabadId} style={{ gap: SPACE.md }}>
-                    {n > 0 && <Divider />}
-                    <LinkRow href={`/shabad/${s.shabadId}`} gurmukhi={s.gurmukhi} title={s.english} subtitle={[`Ang ${s.ang}`, s.writer].filter(Boolean).join(" · ")} />
-                  </View>
-                ))}
-              </Card>
-            </Section>
-          )}
-
-          {others.length > 0 && (
-            <Section title="More banis">
-              <Card>
-                {others.map((b, n) => (
-                  <View key={b.baniId} style={{ gap: SPACE.md }}>
-                    {n > 0 && <Divider />}
-                    <LinkRow href={`/bani/${b.baniId}`} gurmukhi={b.gurmukhi} title={baniTitle(b)} />
-                  </View>
-                ))}
-              </Card>
-            </Section>
-          )}
-        </>
-      )}
     </Screen>
-  );
-}
-
-/** Open any Ang by number, or a random one. */
-function AngPicker() {
-  const { colors } = useTheme();
-  const [value, setValue] = useState("");
-  const n = Number(value);
-  const ok = Number.isInteger(n) && n >= 1 && n <= LAST_ANG;
-  return (
-    <Card>
-      <Text variant="small">Read any of the {LAST_ANG} Angs, page by page.</Text>
-      <View style={{ flexDirection: "row", gap: SPACE.sm, alignItems: "center" }}>
-        <TextInput
-          value={value}
-          onChangeText={(t) => setValue(t.replace(/\D/g, "").slice(0, 4))}
-          onSubmitEditing={() => ok && router.push(`/ang/${n}`)}
-          placeholder="Ang"
-          placeholderTextColor={colors.inkFaint}
-          keyboardType="number-pad"
-          returnKeyType="go"
-          accessibilityLabel="Ang number"
-          style={[styles.angInput, { color: colors.ink, backgroundColor: colors.sunken }]}
-        />
-        <Chip label="Open" active={ok} onPress={ok ? () => router.push(`/ang/${n}`) : undefined} />
-        <Chip label="Ang 1" onPress={() => router.push("/ang/1")} />
-        <Chip label="Random" onPress={() => router.push(`/ang/${1 + Math.floor(Math.random() * LAST_ANG)}`)} />
-      </View>
-    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   linkRow: { flexDirection: "row", alignItems: "center", gap: SPACE.md },
-  angInput: { width: 80, fontSize: 16, fontFamily: FONT.sans, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm },
 });

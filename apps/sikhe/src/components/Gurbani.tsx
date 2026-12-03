@@ -19,9 +19,10 @@ const GURMUKHI_SIZE: Record<GurmukhiSize, { fontSize: number; lineHeight: number
  * One line of Gurbani as the reader likes it: Gurmukhi (padched or larivaar),
  * then the transliteration and English meaning if they want them.
  */
-export function VerseView({ verse, highlight }: { verse: Verse; highlight?: boolean }) {
+export function VerseView({ verse, highlight, center = false }: { verse: Verse; highlight?: boolean; center?: boolean }) {
   const { colors } = useTheme();
   const { prefs } = useLibrary();
+  const align = center ? ({ textAlign: "center" } as const) : null;
   if (isHeading(verse)) {
     return (
       <Text variant="meta" style={{ fontStyle: "italic", textAlign: "center" }}>
@@ -31,32 +32,32 @@ export function VerseView({ verse, highlight }: { verse: Verse; highlight?: bool
   }
   return (
     <View style={[styles.verse, highlight && { backgroundColor: colors.accentWash, borderRadius: RADIUS.md, padding: SPACE.md, marginHorizontal: -SPACE.md }]}>
-      <Text style={{ fontFamily: FONT.gurmukhi, color: colors.ink, ...GURMUKHI_SIZE[prefs.size] }}>{prefs.larivaar ? verse.larivaar : verse.gurmukhi}</Text>
+      <Text style={[{ fontFamily: FONT.gurmukhi, color: colors.ink, ...GURMUKHI_SIZE[prefs.size] }, align]}>{prefs.larivaar ? verse.larivaar : verse.gurmukhi}</Text>
       {prefs.transliteration && verse.transliteration && (
-        <Text variant="small" color="inkSoft" style={{ fontStyle: "italic" }}>
+        <Text variant="small" color="inkSoft" style={[{ fontStyle: "italic" }, align]}>
           {verse.transliteration}
         </Text>
       )}
-      {prefs.translation && <Text variant="small">{englishOf(verse)}</Text>}
+      {prefs.translation && <Text variant="small" style={align}>{englishOf(verse)}</Text>}
     </View>
   );
 }
 
 /** The shabad's place in Sri Guru Granth Sahib Ji: Ang, raag and writer. */
-export function ShabadMeta({ shabad }: { shabad: Shabad }) {
+export function ShabadMeta({ shabad, center = false }: { shabad: Shabad; center?: boolean }) {
   return (
-    <Text variant="meta">
+    <Text variant="meta" style={center ? { textAlign: "center" } : undefined}>
       {[shabad.source.english, `Ang ${shabad.ang}`, shabad.raag?.english, shabad.writer?.english].filter(Boolean).join(" · ")}
     </Text>
   );
 }
 
 /** How the reader likes their Gurbani: translation, transliteration, larivaar and size. */
-export function ReaderOptions() {
+export function ReaderOptions({ center = false }: { center?: boolean }) {
   const { prefs, setPrefs } = useLibrary();
   const nextSize: Record<GurmukhiSize, GurmukhiSize> = { md: "lg", lg: "xl", xl: "md" };
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm, justifyContent: center ? "center" : "flex-start" }}>
       <Chip label="English" active={prefs.translation} onPress={() => setPrefs({ translation: !prefs.translation })} />
       <Chip label="Transliteration" active={prefs.transliteration} onPress={() => setPrefs({ transliteration: !prefs.transliteration })} />
       <Chip label="Larivaar" active={prefs.larivaar} onPress={() => setPrefs({ larivaar: !prefs.larivaar })} />

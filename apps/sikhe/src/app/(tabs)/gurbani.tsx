@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -12,7 +13,7 @@ import { useAskAvailable, useChats } from "@/lib/ask";
 import { guessMode, LAST_ANG, useGurbaniSearch, type GurbaniSearchMode, type SearchHit } from "@/lib/gurbani";
 import { englishOf, rahaoLines } from "@/lib/shabad";
 import { useTheme } from "@/theme/theme";
-import { FONT, SPACE } from "@/theme/tokens";
+import { FONT, NARROW, SPACE } from "@/theme/tokens";
 
 const MODES: { id: GurbaniSearchMode; label: string; hint: string }[] = [
   { id: "first-letters", label: "First letters", hint: "The first letter of each word, in Gurmukhi or Gurbani Akhar keys: skmk finds ਸਭ ਕੀਮਤਿ ਮਿਲਿ ਕੀਮਤਿ." },
@@ -90,6 +91,39 @@ function SearchHitRow({ hit }: { hit: SearchHit }) {
   );
 }
 
+/**
+ * The Gurbani page's warmth: saffron, as a soft wash over the page's own
+ * background so it reads warm in light and dark alike.
+ */
+const SAFFRON = "#D9892B";
+const wash = (a: number) => `${SAFFRON}${Math.round(a * 255).toString(16).padStart(2, "0")}`;
+function useWarm() {
+  const { dark } = useTheme();
+  return {
+    /** Labels and links: a deep saffron on the light page, a light one on the dark. */
+    ink: dark ? "#EAB16A" : "#A35A12",
+    card: { backgroundColor: wash(dark ? 0.1 : 0.09), borderColor: wash(dark ? 0.3 : 0.32), borderWidth: 1, borderRadius: 16, padding: SPACE.xl },
+    soft: { backgroundColor: wash(dark ? 0.05 : 0.045), borderColor: wash(dark ? 0.2 : 0.22), borderWidth: 1, borderRadius: 16, padding: SPACE.xl },
+    pill: { backgroundColor: wash(dark ? 0.1 : 0.1), borderRadius: 999 },
+  };
+}
+
+/** Watercolour flowers painted for the app (scripts/paint-flowers.ts), one at the edge of each card. */
+const FLOWER = {
+  marigold: require("../../../assets/flowers/jaap.png"),
+  lotus: require("../../../assets/flowers/rehras.png"),
+};
+
+/** A flower standing at the bottom right of a card, behind nothing and in no one's way. */
+function CardFlower({ source, narrow }: { source: number; narrow: boolean }) {
+  const h = narrow ? 78 : 118;
+  return (
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: "absolute", right: narrow ? 8 : 12, bottom: narrow ? 4 : 6, opacity: 0.92 }}>
+      <Image source={source} style={{ width: (h * 2) / 3, height: h }} contentFit="contain" />
+    </View>
+  );
+}
+
 /** "Thursday, December 3" for BaniDB's YYYY-MM-DD date. */
 function dayOf(date: string): string {
   return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -98,13 +132,16 @@ function dayOf(date: string): string {
 /** Today's Hukamnama in brief: the Rahao di tuk and its meaning, the whole shabad a tap away, and a chat about it. */
 function TodaysHukamnama() {
   const { colors } = useTheme();
+  const warm = useWarm();
+  const narrow = useWindowDimensions().width < NARROW;
   const { data, error, isPending, refetch } = useHukamnama();
   const { start } = useChats();
   const shabad = data?.shabads[0];
   return (
-    <Card featured style={{ gap: SPACE.lg, flex: 1 }}>
+    <View style={[warm.card, { gap: SPACE.lg, flex: 1, overflow: "hidden", paddingRight: narrow ? SPACE.xl : 100 }]}>
+      <CardFlower source={FLOWER.marigold} narrow={narrow} />
       <View style={{ gap: 4 }}>
-        <Text variant="label" color="accentInk">
+        <Text variant="label" style={{ color: warm.ink, letterSpacing: 1.6 }}>
           {"Today's Hukamnama"}
         </Text>
         <Text variant="meta">{["Sri Darbar Sahib, Amritsar", data ? dayOf(data.date) : null, shabad ? `Ang ${shabad.ang}` : null].filter(Boolean).join(" · ")}</Text>
@@ -124,7 +161,7 @@ function TodaysHukamnama() {
             ))}
             <Text variant="meta">{[shabad.raag?.english, shabad.writer?.english].filter(Boolean).join(" · ")}</Text>
           </View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm, paddingRight: narrow ? 56 : 0 }}>
             <Button label="Read the full Hukamnama" icon="book-outline" onPress={() => router.push("/hukamnama")} />
             <Button
               label="Ask about it"
@@ -138,7 +175,7 @@ function TodaysHukamnama() {
           </View>
         </>
       )}
-    </Card>
+    </View>
   );
 }
 
@@ -146,7 +183,8 @@ const GURBANI_STARTERS = ["What does Hukam mean in Gurbani?", "What does Gurbani
 
 /** Ask the AI about Gurbani: a box and a few questions to start from. */
 function AskAboutGurbani() {
-  const { colors } = useTheme();
+  const warm = useWarm();
+  const narrow = useWindowDimensions().width < NARROW;
   const { start } = useChats();
   const { data: health } = useAskAvailable();
   const ask = (question: string) => {
@@ -154,9 +192,10 @@ function AskAboutGurbani() {
     router.push({ pathname: "/chat/[id]", params: { id } });
   };
   return (
-    <Card featured style={{ gap: SPACE.md, flex: 1 }}>
+    <View style={[warm.soft, { gap: SPACE.md, flex: 1, overflow: "hidden" }]}>
+      <CardFlower source={FLOWER.lotus} narrow={narrow} />
       <View style={{ gap: 4 }}>
-        <Text variant="label" color="accentInk">
+        <Text variant="label" style={{ color: warm.ink, letterSpacing: 1.6 }}>
           Ask about Gurbani
         </Text>
         <Text variant="meta">A line you read, a word you don't know, an idea. Every quote comes from BaniDB.</Text>
@@ -166,11 +205,10 @@ function AskAboutGurbani() {
       ) : (
         <>
           <Composer onSend={ask} placeholder="Ask a question about Gurbani" />
-          <View style={{ gap: SPACE.xs }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm, paddingRight: narrow ? 56 : 76 }}>
             {GURBANI_STARTERS.map((q) => (
-              <Pressable key={q} onPress={() => ask(q)} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: SPACE.sm, paddingVertical: 6 }}>
-                <Ionicons name="arrow-forward" size={14} color={colors.accentInk} />
-                <Text variant="small" color="ink" style={{ flex: 1 }}>
+              <Pressable key={q} onPress={() => ask(q)} accessibilityRole="button" style={[warm.pill, { paddingHorizontal: SPACE.md, paddingVertical: 7 }]}>
+                <Text variant="small" color="ink">
                   {q}
                 </Text>
               </Pressable>
@@ -178,7 +216,7 @@ function AskAboutGurbani() {
           </View>
         </>
       )}
-    </Card>
+    </View>
   );
 }
 

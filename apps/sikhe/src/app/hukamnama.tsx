@@ -1,11 +1,6 @@
-import { HukamnamaSheet } from "@/components/Hukamnama";
-import { Screen } from "@/components/Screen";
+import { Redirect } from "expo-router";
 
-/** Today's Hukamnama, on its own. */
+/** The Hukamnama now leads the Gurbani page; old links and bookmarks go there. */
 export default function HukamnamaScreen() {
-  return (
-    <Screen masthead width={1180}>
-      <HukamnamaSheet />
-    </Screen>
-  );
+  return <Redirect href="/gurbani" />;
 }

@@ -15,7 +15,6 @@ import { Wordmark } from "./Wordmark";
 export const SECTIONS: { href: Href; label: string; match: (path: string) => boolean }[] = [
   { href: "/", label: "Today", match: (p) => p === "/" },
   { href: "/news", label: "News", match: (p) => p.startsWith("/news") },
-  { href: "/hukamnama", label: "Hukamnama", match: (p) => p.startsWith("/hukamnama") },
   { href: "/gurbani", label: "Gurbani", match: (p) => p.startsWith("/gurbani") },
   { href: "/history", label: "History", match: (p) => p.startsWith("/history") },
   { href: "/ask", label: "Ask", match: (p) => p.startsWith("/ask") },
@@ -45,7 +44,7 @@ function HukamnamaEar() {
   const shabad = data?.shabads[0];
   const first = shabad ? openingLines(shabad.verses, 1)[0] : undefined;
   return (
-    <Link href="/hukamnama" asChild>
+    <Link href="/gurbani" asChild>
       <Pressable accessibilityRole="link" accessibilityLabel="Read today's Hukamnama" style={{ gap: 3 }}>
         <Text variant="label" color="accentInk" style={{ fontSize: 10 }}>
           Today&apos;s Hukamnama

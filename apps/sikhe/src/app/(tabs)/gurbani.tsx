@@ -162,7 +162,7 @@ function TodaysHukamnama() {
             <Text variant="meta">{[shabad.raag?.english, shabad.writer?.english].filter(Boolean).join(" · ")}</Text>
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm, paddingRight: narrow ? 56 : 0 }}>
-            <Button label="Read the full Hukamnama" icon="book-outline" onPress={() => router.push("/hukamnama")} />
+            <Button label="Read the full Hukamnama" icon="book-outline" onPress={() => router.push({ pathname: "/shabad/[id]", params: { id: String(shabad.shabadId) } })} />
             <Button
               label="Ask about it"
               kind="quiet"

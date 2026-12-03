@@ -8,7 +8,7 @@ import { Text } from "./Text";
 
 /**
  * A small preview of today's Hukamnama for the front page: the opening line
- * and its meaning, with the whole Hukamnama on its own page.
+ * and its meaning, opening the Gurbani page, where the Hukamnama leads.
  */
 export function HukamnamaCard() {
   const { colors } = useTheme();
@@ -17,7 +17,7 @@ export function HukamnamaCard() {
   const first = shabad ? openingLines(shabad.verses, 1)[0] : undefined;
 
   return (
-    <Link href="/hukamnama" asChild>
+    <Link href="/gurbani" asChild>
       <Pressable accessibilityRole="link" accessibilityLabel="Read today's Hukamnama" style={StyleSheet.flatten([styles.card, { borderColor: colors.line, backgroundColor: colors.surface }])}>
         <Text variant="label">Today&apos;s Hukamnama</Text>
         {first ? (

@@ -35,7 +35,9 @@ function useReminders() {
       .catch(() => {});
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const url = response.notification.request.content.data?.url;
-      if (url === "/" || url === "/hukamnama" || url === "/calendar") router.push(url);
+      // Reminders sent before the Hukamnama moved to the Gurbani page still say /hukamnama.
+      if (url === "/hukamnama") router.push("/gurbani");
+      else if (url === "/" || url === "/gurbani" || url === "/calendar") router.push(url);
     });
     return () => sub.remove();
   }, []);

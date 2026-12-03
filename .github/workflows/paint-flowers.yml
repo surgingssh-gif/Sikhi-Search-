@@ -1,0 +1,31 @@
+# Paints the watercolour flowers for the Gurbani page's Nitnem cards, by hand
+# from the Actions tab. The pictures are kept as a download on the run's page
+# for a week, to be saved into the app. Costs about 40 cents.
+name: Paint flowers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Paint the flowers
+        run: npx tsx scripts/paint-flowers.ts flowers
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPEN_AI_KEY || secrets.OPENAI_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flowers
+          path: flowers
+          retention-days: 7

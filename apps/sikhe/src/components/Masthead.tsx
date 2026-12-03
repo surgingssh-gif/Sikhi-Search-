@@ -2,10 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { Link, usePathname, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
-import { localDate, useCalendar, useHukamnama, useNews } from "@/lib/api";
+import { localDate, useCalendar, useHukamnama } from "@/lib/api";
 import { englishOf, openingLines } from "@/lib/shabad";
-import { isTopNews, newest, openStory, timeAgo } from "@/lib/stories";
-import { outletName } from "./StoryCard";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE } from "@/theme/tokens";
 import { Text } from "./Text";
@@ -93,31 +91,6 @@ function UpNext({ align = "right" }: { align?: "right" | "center" | "left" }) {
         <Text style={[{ fontFamily: FONT.displayItalic, fontSize: 12.5, lineHeight: 17, color: colors.inkSoft }, a]}>{`${when}  ·  ${next.ns}`}</Text>
       </Pressable>
     </Link>
-  );
-}
-
-/** The newest story, in one line under the sections. */
-function Latest() {
-  const { colors } = useTheme();
-  const narrow = useWindowDimensions().width < NARROW;
-  const { data } = useNews();
-  const items = (data?.items ?? []).filter((i) => i.language === "en" && isTopNews(i));
-  const item = newest(items.filter((i) => i.interest >= 2))[0] ?? newest(items)[0];
-  if (!item) return null;
-  return (
-    <Pressable accessibilityRole="link" onPress={() => openStory(item)} style={StyleSheet.flatten([styles.latest, { borderBottomColor: colors.line }])}>
-      {(state) => (
-        <>
-          <View style={[styles.latestTag, { backgroundColor: colors.danger }]}>
-            <Text style={{ fontFamily: FONT.sansBold, fontSize: 10, letterSpacing: 0.8, color: "#fff" }}>LATEST</Text>
-          </View>
-          <Text style={{ flex: 1, fontFamily: FONT.serifBold, fontSize: 14, lineHeight: 19, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={narrow ? 2 : 1}>
-            {item.title}
-          </Text>
-          <Text variant="meta" color="inkFaint">{narrow ? timeAgo(item.publishedAt) : `${outletName(item.source)}  ·  ${timeAgo(item.publishedAt)}`}</Text>
-        </>
-      )}
-    </Pressable>
   );
 }
 
@@ -267,7 +240,6 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
           );
         })}
       </ScrollView>
-      <Latest />
     </View>
   );
 }

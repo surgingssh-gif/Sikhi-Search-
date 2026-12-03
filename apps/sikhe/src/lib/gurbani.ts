@@ -62,8 +62,12 @@ export function useBani(id: number) {
 export function guessMode(query: string): GurbaniSearchMode {
   const q = query.trim();
   const gurmukhi = /[਀-੿]/.test(q);
-  if (!/\s/.test(q)) return "first-letters";
-  return gurmukhi ? "words" : "meaning";
+  if (/\s/.test(q)) return gurmukhi ? "words" : "meaning";
+  // One word. First letters are a run of consonants (skmk, ਸਕਮਕ); a real word has vowels:
+  // vowel signs in Gurmukhi (ਹੁਕਮ), or two or more vowels in English (peace, hukam, waheguru).
+  if (gurmukhi) return /[ਾ-ੌੰੱਂ]/.test(q) ? "words" : "first-letters";
+  const vowels = (q.match(/[aeiou]/gi) ?? []).length;
+  return vowels >= 2 && vowels / q.length >= 0.25 ? "meaning" : "first-letters";
 }
 
 export function useGurbaniSearch(query: string, mode: GurbaniSearchMode) {

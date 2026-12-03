@@ -2,12 +2,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Composer } from "@/components/Chat";
 import { Screen } from "@/components/Screen";
 import { SearchBox, useDebounced } from "@/components/SearchBox";
 import { Text } from "@/components/Text";
-import { Button, Card, Chip, Divider, ErrorState, Loading, Section } from "@/components/ui";
+import { Button, Card, Chip, Divider, ErrorState, Loading } from "@/components/ui";
 import { friendlyError, useHukamnama } from "@/lib/api";
 import { useAskAvailable, useChats } from "@/lib/ask";
 import { guessMode, LAST_ANG, useGurbaniSearch, type GurbaniSearchMode, type SearchHit } from "@/lib/gurbani";
@@ -104,7 +104,7 @@ function useWarm() {
     ink: dark ? "#EAB16A" : "#A35A12",
     card: { backgroundColor: wash(dark ? 0.1 : 0.09), borderColor: wash(dark ? 0.3 : 0.32), borderWidth: 1, borderRadius: 16, padding: SPACE.xl },
     soft: { backgroundColor: wash(dark ? 0.05 : 0.045), borderColor: wash(dark ? 0.2 : 0.22), borderWidth: 1, borderRadius: 16, padding: SPACE.xl },
-    pill: { backgroundColor: wash(dark ? 0.1 : 0.1), borderRadius: 999 },
+    pill: { backgroundColor: wash(dark ? 0.16 : 0.16), borderRadius: 999 },
   };
 }
 
@@ -181,7 +181,7 @@ function TodaysHukamnama() {
 
 const GURBANI_STARTERS = ["What does Hukam mean in Gurbani?", "What does Gurbani say about ego?", "What is Naam Simran?"];
 
-/** Ask the AI about Gurbani: a box and a few questions to start from. */
+/** Discuss Gurbani with the AI: a box and a few questions to start from, in the same orange box as the Hukamnama. */
 function AskAboutGurbani() {
   const warm = useWarm();
   const narrow = useWindowDimensions().width < NARROW;
@@ -192,11 +192,11 @@ function AskAboutGurbani() {
     router.push({ pathname: "/chat/[id]", params: { id } });
   };
   return (
-    <View style={[warm.soft, { gap: SPACE.md, flex: 1, overflow: "hidden" }]}>
+    <View style={[warm.card, { gap: SPACE.md, flex: 1, overflow: "hidden", paddingRight: narrow ? SPACE.xl : 120 }]}>
       <CardFlower source={FLOWER.lotus} narrow={narrow} />
       <View style={{ gap: 4 }}>
         <Text variant="label" style={{ color: warm.ink, letterSpacing: 1.6 }}>
-          Ask about Gurbani
+          Discuss Gurbani with AI
         </Text>
         <Text variant="meta">A line you read, a word you don't know, an idea. Every quote comes from BaniDB.</Text>
       </View>
@@ -205,7 +205,7 @@ function AskAboutGurbani() {
       ) : (
         <>
           <Composer onSend={ask} placeholder="Ask a question about Gurbani" />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm, paddingRight: narrow ? 56 : 76 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm, paddingRight: narrow ? 56 : 0 }}>
             {GURBANI_STARTERS.map((q) => (
               <Pressable key={q} onPress={() => ask(q)} accessibilityRole="button" style={[warm.pill, { paddingHorizontal: SPACE.md, paddingVertical: 7 }]}>
                 <Text variant="small" color="ink">
@@ -220,52 +220,60 @@ function AskAboutGurbani() {
   );
 }
 
+/** Look up any shabad and read it with its meaning. On a wide page the results scroll inside the card. */
+function Translations({ query, setQuery, wide }: { query: string; setQuery: (q: string) => void; wide: boolean }) {
+  const warm = useWarm();
+  const [chosenMode, setChosenMode] = useState<GurbaniSearchMode | null>(null);
+  const settled = useDebounced(query);
+  const mode = chosenMode ?? guessMode(query);
+  const searching = query.trim().length >= 1;
+  const results = searching ? <SearchResults query={settled} mode={mode} /> : null;
+  return (
+    <View style={[warm.soft, { gap: SPACE.md, flex: 1 }]}>
+      <View style={{ gap: 4 }}>
+        <Text variant="label" style={{ color: warm.ink, letterSpacing: 1.6 }}>
+          Translations
+        </Text>
+        <Text variant="meta">Find any shabad in Sri Guru Granth Sahib Ji and read it with its meaning.</Text>
+      </View>
+      <SearchBox value={query} onChange={setQuery} placeholder="First letters, words, or an Ang" label="Look up a shabad" />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm }}>
+        {MODES.map((m) => (
+          <Chip key={m.id} label={m.label} active={m.id === mode} onPress={() => setChosenMode(m.id)} />
+        ))}
+      </View>
+      <Text variant="meta">{MODES.find((m) => m.id === mode)!.hint}</Text>
+      {results && (wide ? <ScrollView style={{ maxHeight: 420 }}>{results}</ScrollView> : results)}
+    </View>
+  );
+}
+
 /**
- * The Gurbani page does three things: today's Hukamnama in brief, asking the
- * AI about Gurbani, and looking up any shabad with its translation.
+ * The Gurbani page does three things: today's Hukamnama in brief, looking up
+ * any shabad with its translation beside it, and asking the AI about Gurbani below.
  */
 export default function GurbaniScreen() {
   const { width } = useWindowDimensions();
   const wide = width >= 900;
   const [query, setQuery] = useState("");
-  const [chosenMode, setChosenMode] = useState<GurbaniSearchMode | null>(null);
   // A search sent from the masthead's "Find a shabad" box.
   const { q } = useLocalSearchParams<{ q?: string }>();
   useEffect(() => {
     if (q) setQuery(q);
   }, [q]);
-  const settled = useDebounced(query);
-  const mode = chosenMode ?? guessMode(query);
-  const searching = query.trim().length >= 1;
 
   return (
     <Screen masthead width={1080} title="Gurbani" kicker="Today's Hukamnama, the meaning of any shabad, and answers to your questions">
-      <View style={{ flexDirection: wide ? "row" : "column", gap: SPACE.lg, alignItems: wide ? "stretch" : undefined }}>
-        <View style={{ flex: wide ? 1.4 : undefined }}>
+      <View style={{ flexDirection: wide ? "row" : "column", gap: SPACE.lg, alignItems: wide ? "flex-start" : undefined }}>
+        {/* The two cards match in height, until search results make the lookup taller. */}
+        <View style={{ flex: wide ? 1.25 : undefined, alignSelf: query.trim() ? "flex-start" : "stretch" }}>
           <TodaysHukamnama />
         </View>
-        {wide && (
-          <View style={{ flex: 1 }}>
-            <AskAboutGurbani />
-          </View>
-        )}
-      </View>
-
-      <Section title="Translations">
-        <Text variant="small">Find any shabad in Sri Guru Granth Sahib Ji and read it with its meaning: type the first letter of each word, a few words in Gurmukhi, words from the English, or an Ang number.</Text>
-        <View style={{ gap: SPACE.sm }}>
-          <SearchBox value={query} onChange={setQuery} placeholder="Look up a shabad" label="Look up a shabad" />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm }}>
-            {MODES.map((m) => (
-              <Chip key={m.id} label={m.label} active={m.id === mode} onPress={() => setChosenMode(m.id)} />
-            ))}
-          </View>
-          <Text variant="meta">{MODES.find((m) => m.id === mode)!.hint}</Text>
+        <View style={{ flex: wide ? 1 : undefined, alignSelf: "stretch" }}>
+          <Translations query={query} setQuery={setQuery} wide={wide} />
         </View>
-        {searching && <SearchResults query={settled} mode={mode} />}
-      </Section>
-
-      {!wide && <AskAboutGurbani />}
+      </View>
+      <AskAboutGurbani />
     </Screen>
   );
 }

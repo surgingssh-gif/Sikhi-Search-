@@ -2,6 +2,9 @@ import type { HistoryEvent, WikiArticle, WikiSummary } from "@ask-sikhi/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getJson } from "./api";
 
+/** The Gurus and other Sikh figures with their titles, for titles that come from Wikipedia ("Guru Angad" becomes "Guru Angad Dev Ji"). */
+export { honourNames } from "@ask-sikhi/core/wikipedia";
+
 export type { WikiArticle, WikiSection, WikiSummary } from "@ask-sikhi/core";
 
 const DAY = 24 * 60 * 60_000;

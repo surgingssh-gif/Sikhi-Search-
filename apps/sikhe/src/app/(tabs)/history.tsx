@@ -19,7 +19,7 @@ function Results({ query }: { query: string }) {
   if (query.trim().length < 2) return null;
   if (isPending) return <Loading />;
   if (error) return <ErrorState message={friendlyError(error)} onRetry={() => refetch()} />;
-  if (!data.events.length && !data.articles.length) return <Text variant="small">Nothing found. Try a name, a place or a battle.</Text>;
+  if (!data.events.length && !data.articles.length) return <Text variant="small">Nothing in Sikh history matches that. History covers the Gurus, the Panth and Sikhs around the world: try a Guru, a battle, a place or a person.</Text>;
   return (
     <>
       {data.events.length > 0 && (

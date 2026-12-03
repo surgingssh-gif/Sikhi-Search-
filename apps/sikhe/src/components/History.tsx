@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { Link } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { HistoryEvent } from "@/lib/api";
-import { eventDate, type HistoryCollection, type WikiSummary } from "@/lib/history";
+import { eventDate, honourNames, type HistoryCollection, type WikiSummary } from "@/lib/history";
 import { useTheme } from "@/theme/theme";
 import { RADIUS, SPACE } from "@/theme/tokens";
 import { Text } from "./Text";
@@ -24,7 +24,7 @@ export function ArticleRow({ item }: { item: WikiSummary }) {
           </View>
         )}
         <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="title">{item.title}</Text>
+          <Text variant="title">{honourNames(item.title)}</Text>
           {item.description ? <Text variant="meta">{item.description}</Text> : null}
           {item.extract ? (
             <Text variant="small" numberOfLines={2}>
@@ -61,7 +61,7 @@ export function CollectionCarousel({ collection }: { collection: HistoryCollecti
               )}
               <View style={{ padding: SPACE.md, gap: 2 }}>
                 <Text variant="title" numberOfLines={2} style={{ fontSize: 16, lineHeight: 21 }}>
-                  {item.title}
+                  {honourNames(item.title)}
                 </Text>
                 <Text variant="meta" numberOfLines={2}>
                   {item.description}

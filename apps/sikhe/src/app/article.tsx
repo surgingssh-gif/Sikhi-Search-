@@ -6,7 +6,7 @@ import { Text } from "@/components/Text";
 import { Button, ErrorState, Loading } from "@/components/ui";
 import { friendlyError } from "@/lib/api";
 import { useChats } from "@/lib/ask";
-import { useArticle } from "@/lib/history";
+import { honourNames, useArticle } from "@/lib/history";
 import { openStory } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
 import { RADIUS, SPACE } from "@/theme/tokens";
@@ -24,7 +24,7 @@ export default function ArticleScreen() {
   };
 
   return (
-    <Screen back title={article?.title ?? title} kicker={article?.description || undefined}>
+    <Screen back title={honourNames(article?.title ?? title)} kicker={article?.description || undefined}>
       {isPending ? (
         <Loading />
       ) : error || !article ? (
@@ -54,7 +54,7 @@ export default function ArticleScreen() {
             </View>
           ))}
           <View style={{ gap: SPACE.md, paddingTop: SPACE.md, borderTopWidth: 0.5, borderColor: colors.line }}>
-            <Button label="Ask Sikhe about this" icon="chatbubble-ellipses-outline" onPress={() => askAbout(article.title)} />
+            <Button label="Ask Sikhe about this" icon="chatbubble-ellipses-outline" onPress={() => askAbout(honourNames(article.title))} />
             <Button label="Read on Wikipedia" icon="open-outline" kind="quiet" onPress={() => openStory({ url: article.url })} />
             <Pressable onPress={() => openStory({ url: "https://creativecommons.org/licenses/by-sa/4.0/" })} accessibilityRole="link">
               <Text variant="meta" color="inkFaint">

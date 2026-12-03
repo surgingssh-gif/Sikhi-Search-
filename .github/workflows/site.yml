@@ -8,8 +8,12 @@ name: Sikhe site
 
 on:
   schedule:
-    # Every hour at 17 past. GitHub sometimes starts scheduled runs late.
+    # GitHub skips many scheduled runs when it's busy (on Dec 2 only a few of
+    # the 24 ran), so the job is asked for twice an hour, and three extra times
+    # around the morning issue (5 a.m. New York is 10:00 UTC in winter, 9:00 in summer).
     - cron: "17 * * * *"
+    - cron: "47 * * * *"
+    - cron: "4 9,10,11 * * *"
   push:
     branches: [main]
   # A "Run workflow" button on the Actions tab, for publishing by hand.

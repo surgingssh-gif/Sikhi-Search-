@@ -6,7 +6,7 @@ import { Text } from "./Text";
 import { Button, ErrorState, Loading } from "./ui";
 import { friendlyError, useHukamnama } from "@/lib/api";
 import { useChats } from "@/lib/ask";
-import { englishOf, openingLines, rahaoLines } from "@/lib/shabad";
+import { englishOf, openingLines } from "@/lib/shabad";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE } from "@/theme/tokens";
 
@@ -22,9 +22,8 @@ const GARLAND_WIDTH = 1080;
  * Today's Hukamnama from Sri Darbar Sahib, in full, set in the middle of the
  * page on its own sheet, with marigold garlands hanging on either side and
  * sprays of marigolds dividing it, as flowers are hung for a gurpurab.
- * Short: only the Rahao di tuk, with a link to the whole Hukamnama (the Gurbani page).
  */
-export function HukamnamaSheet({ short = false }: { short?: boolean }) {
+export function HukamnamaSheet() {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const narrow = width < NARROW;
@@ -80,16 +79,14 @@ export function HukamnamaSheet({ short = false }: { short?: boolean }) {
             <>
               {shabads.map((shabad) => (
                 <View key={shabad.shabadId} style={{ gap: SPACE.xl }}>
-                  {(short ? rahaoLines(shabad.verses) : shabad.verses).map((v) => (
+                  {shabad.verses.map((v) => (
                     <VerseView key={v.verseId} verse={v} center />
                   ))}
                   <FlowerDivider width={narrow ? 160 : 220} />
                   <View style={{ alignItems: "center", gap: SPACE.md }}>
                     <ShabadMeta shabad={shabad} center />
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm, justifyContent: "center", alignItems: "center" }}>
-                      {short && <Button label="Read the full Hukamnama" icon="book-outline" onPress={() => router.push("/hukamnama")} />}
                       <Button
-                        kind={short ? "quiet" : undefined}
                         label="Ask about this Hukamnama"
                         icon="chatbubble-ellipses-outline"
                         onPress={() => {
@@ -97,13 +94,13 @@ export function HukamnamaSheet({ short = false }: { short?: boolean }) {
                           router.push({ pathname: "/chat/[id]", params: { id } });
                         }}
                       />
-                      {!short && <Button label={`Read Ang ${shabad.ang}`} kind="quiet" icon="book-outline" onPress={() => router.push(`/ang/${shabad.ang}`)} />}
+                      <Button label={`Read Ang ${shabad.ang}`} kind="quiet" icon="book-outline" onPress={() => router.push(`/ang/${shabad.ang}`)} />
                       <SaveButton shabad={shabad} />
                     </View>
                   </View>
                 </View>
               ))}
-              {!short && <ReaderOptions center />}
+              <ReaderOptions center />
               <Text variant="meta" color="inkFaint" style={{ fontSize: 11, textAlign: "center" }}>
                 {data.attribution}
               </Text>

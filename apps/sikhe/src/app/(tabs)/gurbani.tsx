@@ -1,15 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Link, useLocalSearchParams, type Href } from "expo-router";
+import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { HukamnamaSheet } from "@/components/Hukamnama";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Composer } from "@/components/Chat";
 import { Screen } from "@/components/Screen";
 import { SearchBox, useDebounced } from "@/components/SearchBox";
 import { Text } from "@/components/Text";
-import { Card, Chip, Divider, ErrorState, Loading, Section } from "@/components/ui";
-import { friendlyError } from "@/lib/api";
+import { Button, Card, Chip, Divider, ErrorState, Loading, Section } from "@/components/ui";
+import { friendlyError, useHukamnama } from "@/lib/api";
+import { useAskAvailable, useChats } from "@/lib/ask";
 import { guessMode, LAST_ANG, useGurbaniSearch, type GurbaniSearchMode, type SearchHit } from "@/lib/gurbani";
-import { englishOf } from "@/lib/shabad";
+import { englishOf, rahaoLines } from "@/lib/shabad";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
 
@@ -89,7 +90,105 @@ function SearchHitRow({ hit }: { hit: SearchHit }) {
   );
 }
 
+/** "Thursday, December 3" for BaniDB's YYYY-MM-DD date. */
+function dayOf(date: string): string {
+  return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+}
+
+/** Today's Hukamnama in brief: the Rahao di tuk and its meaning, the whole shabad a tap away, and a chat about it. */
+function TodaysHukamnama() {
+  const { colors } = useTheme();
+  const { data, error, isPending, refetch } = useHukamnama();
+  const { start } = useChats();
+  const shabad = data?.shabads[0];
+  return (
+    <Card featured style={{ gap: SPACE.lg, flex: 1 }}>
+      <View style={{ gap: 4 }}>
+        <Text variant="label" color="accentInk">
+          {"Today's Hukamnama"}
+        </Text>
+        <Text variant="meta">{["Sri Darbar Sahib, Amritsar", data ? dayOf(data.date) : null, shabad ? `Ang ${shabad.ang}` : null].filter(Boolean).join(" · ")}</Text>
+      </View>
+      {isPending ? (
+        <Loading />
+      ) : error || !shabad ? (
+        <ErrorState message={error ? friendlyError(error) : "Today's Hukamnama hasn't been published yet."} onRetry={() => refetch()} />
+      ) : (
+        <>
+          <View style={{ gap: SPACE.sm }}>
+            {rahaoLines(shabad.verses).map((v) => (
+              <View key={v.verseId} style={{ gap: SPACE.xs }}>
+                <Text style={{ fontFamily: FONT.gurmukhi, fontSize: 24, lineHeight: 40, color: colors.ink }}>{v.gurmukhi}</Text>
+                <Text style={{ fontFamily: FONT.serif, fontSize: 17, lineHeight: 26, color: colors.inkSoft }}>{englishOf(v)}</Text>
+              </View>
+            ))}
+            <Text variant="meta">{[shabad.raag?.english, shabad.writer?.english].filter(Boolean).join(" · ")}</Text>
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm }}>
+            <Button label="Read the full Hukamnama" icon="book-outline" onPress={() => router.push("/hukamnama")} />
+            <Button
+              label="Ask about it"
+              kind="quiet"
+              icon="chatbubble-ellipses-outline"
+              onPress={() => {
+                const id = start({ shabadId: shabad.shabadId, subject: englishOf(rahaoLines(shabad.verses)[0]!) });
+                router.push({ pathname: "/chat/[id]", params: { id } });
+              }}
+            />
+          </View>
+        </>
+      )}
+    </Card>
+  );
+}
+
+const GURBANI_STARTERS = ["What does Hukam mean in Gurbani?", "What does Gurbani say about ego?", "What is Naam Simran?"];
+
+/** Ask the AI about Gurbani: a box and a few questions to start from. */
+function AskAboutGurbani() {
+  const { colors } = useTheme();
+  const { start } = useChats();
+  const { data: health } = useAskAvailable();
+  const ask = (question: string) => {
+    const id = start(undefined, question);
+    router.push({ pathname: "/chat/[id]", params: { id } });
+  };
+  return (
+    <Card featured style={{ gap: SPACE.md, flex: 1 }}>
+      <View style={{ gap: 4 }}>
+        <Text variant="label" color="accentInk">
+          Ask about Gurbani
+        </Text>
+        <Text variant="meta">A line you read, a word you don't know, an idea. Every quote comes from BaniDB.</Text>
+      </View>
+      {health && !health.ai ? (
+        <Text variant="small">Asking isn't available right now.</Text>
+      ) : (
+        <>
+          <Composer onSend={ask} placeholder="Ask a question about Gurbani" />
+          <View style={{ gap: SPACE.xs }}>
+            {GURBANI_STARTERS.map((q) => (
+              <Pressable key={q} onPress={() => ask(q)} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: SPACE.sm, paddingVertical: 6 }}>
+                <Ionicons name="arrow-forward" size={14} color={colors.accentInk} />
+                <Text variant="small" color="ink" style={{ flex: 1 }}>
+                  {q}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * The Gurbani page does three things: today's Hukamnama in brief, asking the
+ * AI about Gurbani, and looking up any shabad with its translation.
+ */
 export default function GurbaniScreen() {
+  const { width } = useWindowDimensions();
+  const wide = width >= 900;
   const [query, setQuery] = useState("");
   const [chosenMode, setChosenMode] = useState<GurbaniSearchMode | null>(null);
   // A search sent from the masthead's "Find a shabad" box.
@@ -101,29 +200,34 @@ export default function GurbaniScreen() {
   const mode = chosenMode ?? guessMode(query);
   const searching = query.trim().length >= 1;
 
-
   return (
-    <Screen masthead width={1180}>
-      <HukamnamaSheet short />
-
-      <View style={{ width: "100%", maxWidth: 760, alignSelf: "center", gap: SPACE.xl }}>
-        <Section title="Translations">
-          <Text variant="small">
-            Look up any shabad in Sri Guru Granth Sahib Ji and read it with its translation. Type the first letter of each word, a few words in Gurmukhi, words from the English meaning, or an Ang number.
-          </Text>
-          <View style={{ gap: SPACE.sm }}>
-            <SearchBox value={query} onChange={setQuery} placeholder="Look up a shabad" label="Look up a shabad" />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm }}>
-              {MODES.map((m) => (
-                <Chip key={m.id} label={m.label} active={m.id === mode} onPress={() => setChosenMode(m.id)} />
-              ))}
-            </View>
-            <Text variant="meta">{MODES.find((m) => m.id === mode)!.hint}</Text>
+    <Screen masthead width={1080} title="Gurbani" kicker="Today's Hukamnama, the meaning of any shabad, and answers to your questions">
+      <View style={{ flexDirection: wide ? "row" : "column", gap: SPACE.lg, alignItems: wide ? "stretch" : undefined }}>
+        <View style={{ flex: wide ? 1.4 : undefined }}>
+          <TodaysHukamnama />
+        </View>
+        {wide && (
+          <View style={{ flex: 1 }}>
+            <AskAboutGurbani />
           </View>
-          {searching && <SearchResults query={settled} mode={mode} />}
-        </Section>
-
+        )}
       </View>
+
+      <Section title="Translations">
+        <Text variant="small">Find any shabad in Sri Guru Granth Sahib Ji and read it with its meaning: type the first letter of each word, a few words in Gurmukhi, words from the English, or an Ang number.</Text>
+        <View style={{ gap: SPACE.sm }}>
+          <SearchBox value={query} onChange={setQuery} placeholder="Look up a shabad" label="Look up a shabad" />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm }}>
+            {MODES.map((m) => (
+              <Chip key={m.id} label={m.label} active={m.id === mode} onPress={() => setChosenMode(m.id)} />
+            ))}
+          </View>
+          <Text variant="meta">{MODES.find((m) => m.id === mode)!.hint}</Text>
+        </View>
+        {searching && <SearchResults query={settled} mode={mode} />}
+      </Section>
+
+      {!wide && <AskAboutGurbani />}
     </Screen>
   );
 }

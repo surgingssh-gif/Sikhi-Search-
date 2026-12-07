@@ -115,11 +115,14 @@ if (llm && due) {
   console.log(`Writing the issue for ${today}.`);
   try {
     const earlier = index.filter((e) => e.date !== today);
+    // The last five issues, so today's doesn't repeat their stories.
+    const recent = (await Promise.all(earlier.slice(0, 5).map((e) => readJson<Edition>(path.join(editionsDir, `${e.date}.json`))))).filter((e): e is Edition => !!e);
     const edition: Edition = await writeEdition({
       llm,
       items,
       date: today,
       issue: (earlier[0]?.issue ?? 0) + 1,
+      recent,
       // The full article, for the writer to read: the publisher's page, not Google's link.
       fetchText: async (item) => {
         const url = isGoogleNewsLink(item.url) ? await resolveGoogleNewsUrl(item.url) : item.url;

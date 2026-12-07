@@ -202,7 +202,7 @@ function AtAGlance({ points, title = "At a glance" }: { points: string[]; title?
 }
 
 type Head = { size: number; deck: number };
-const HEADS = { card: { size: 21, deck: 14.5 }, lead: { size: 31, deck: 16.5 }, leadTablet: { size: 29, deck: 16 }, phone: { size: 24, deck: 15.5 }, leadPhone: { size: 27, deck: 16 } } satisfies Record<string, Head>;
+const HEADS = { card: { size: 21, deck: 14.5 }, lead: { size: 28, deck: 15.5 }, leadTablet: { size: 26, deck: 15 }, phone: { size: 24, deck: 15.5 }, leadPhone: { size: 27, deck: 16 } } satisfies Record<string, Head>;
 
 /**
  * A story on the front page, always in the same order so the page reads as
@@ -269,13 +269,13 @@ function SectionHead({ title, note }: { title: string; note?: string }) {
 }
 
 /** Rows of `perRow` equal cells divided by hairlines; the last row is padded so cells keep their width. */
-function Grid<T>({ items, perRow, render, keyOf }: { items: T[]; perRow: number; render: (item: T) => ReactNode; keyOf: (item: T) => string }) {
+function Grid<T>({ items, perRow, render, keyOf, boxed = false }: { items: T[]; perRow: number; render: (item: T) => ReactNode; keyOf: (item: T) => string; boxed?: boolean }) {
   const { colors } = useTheme();
   const rows = Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, r * perRow + perRow));
   return (
-    <View style={{ gap: SPACE.xl }}>
+    <View style={{ gap: boxed ? 12 : SPACE.xl }}>
       {rows.map((row, r) => (
-        <Columns key={r} gap={perRow > 1 ? 18 : 14} style={r > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl } : undefined}>
+        <Columns key={r} gap={boxed ? 12 : perRow > 1 ? 18 : 14} style={r > 0 && !boxed ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl } : undefined}>
           {[...row.map((x) => <View key={keyOf(x)} style={{ flex: 1 }}>{render(x)}</View>), ...Array.from({ length: perRow - row.length }, (_, n) => <View key={`empty-${n}`} />)]}
         </Columns>
       ))}
@@ -293,13 +293,18 @@ function BriefsStrip({ briefs, perRow }: { briefs: EditionBrief[]; perRow: numbe
         items={briefs}
         perRow={perRow}
         keyOf={(b) => b.source.id}
+        boxed
         render={(b) => (
-          <Pressable accessibilityRole="link" onPress={() => openStory(b.source)} style={{ gap: 4 }}>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => openStory(b.source)}
+            style={{ flex: 1, gap: 4, padding: SPACE.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.surface }}
+          >
             <Text variant="label" color="inkSoft" style={{ fontSize: 9.5 }}>
               {b.kicker}
             </Text>
-            <Text style={{ fontFamily: FONT.serifBold, fontSize: 16, lineHeight: 20, color: colors.ink }}>{b.headline}</Text>
-            <Text style={{ fontFamily: FONT.serif, fontSize: 13.5, lineHeight: 19.5, color: colors.inkSoft }}>{b.text}</Text>
+            <Text style={{ fontFamily: FONT.serifBold, fontSize: 15, lineHeight: 19, color: colors.ink }}>{b.headline}</Text>
+            <Text style={{ fontFamily: FONT.serif, fontSize: 13, lineHeight: 18, color: colors.inkSoft }} numberOfLines={4}>{b.text}</Text>
             <Text variant="meta" color="inkFaint" style={{ fontSize: 10.5 }}>{`${outletName(b.source.outlet)} ›`}</Text>
           </Pressable>
         )}
@@ -324,26 +329,31 @@ export function Magazine({ edition }: { edition: Edition }) {
   const card = (x: EditionArticle) => <StoryCard edition={edition} article={x} art={art} narrow={narrow} />;
 
   return (
-    <View style={{ gap: narrow ? SPACE.xl : SPACE.xxl }}>
+    <View style={{ gap: SPACE.xl }}>
       {narrow ? (
         <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadPhone} budget={700} text={16} headline={leadHead} />
       ) : wide ? (
         <Columns gap={22} weights={[1.1, 1]}>
           {[
             <Picture key="p" picture={pictureOf(lead)} aspect={16 / 10} />,
-            <FrontStory key="s" edition={edition} article={lead} art={art} head={HEADS.lead} budget={650} text={15} headline={leadHead} picture={false} />,
+            <FrontStory key="s" edition={edition} article={lead} art={art} head={HEADS.lead} budget={420} text={14.5} headline={leadHead} picture={false} />,
           ]}
         </Columns>
       ) : (
         <View style={{ gap: SPACE.lg }}>
           <Picture picture={pictureOf(lead)} aspect={2} />
-          <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadTablet} budget={1400} cols={2} text={15} headline={leadHead} picture={false} />
+          <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadTablet} budget={800} cols={2} text={14.5} headline={leadHead} picture={false} />
         </View>
       )}
       {rest.length > 0 && (
         <View style={{ gap: SPACE.lg }}>
           <SectionHead title="Today's Stories" note={narrow ? undefined : "Each one written in full on its own page"} />
-          <Stack items={rest} render={(x) => (narrow ? card(x) : <StoryRow edition={edition} article={x} art={art} wide={wide} />)} />
+          {/* Two stories to a row on a wide screen, so the page holds more. */}
+          {wide ? (
+            <Grid items={rest} perRow={2} keyOf={(x) => x.slug} render={(x) => <StoryRow edition={edition} article={x} art={art} wide={wide} />} />
+          ) : (
+            <Stack items={rest} render={(x) => (narrow ? card(x) : <StoryRow edition={edition} article={x} art={art} wide={wide} />)} />
+          )}
         </View>
       )}
       {edition.briefs.length > 0 && <BriefsStrip briefs={edition.briefs} perRow={narrow ? 1 : wide ? 4 : 2} />}
@@ -376,17 +386,17 @@ function Stack({ items, render }: { items: EditionArticle[]; render: (item: Edit
 function StoryRow({ edition, article, art, wide }: { edition: Edition; article: EditionArticle; art: Art; wide: boolean }) {
   const { colors } = useTheme();
   const dateline = datelineOf(article, art);
-  const size = wide ? 22 : 20;
-  const text = 14.5;
+  const size = wide ? 18.5 : 19;
+  const text = 13.5;
   const type = useColumnType(text, false);
   return (
-    <View style={{ flexDirection: "row", gap: SPACE.xl, alignItems: "flex-start" }}>
+    <View style={{ flexDirection: "row", gap: SPACE.lg, alignItems: "flex-start" }}>
       <Link href={articleHref(edition.date, article.slug)} asChild>
-        <Pressable accessibilityRole="link" accessibilityLabel={article.headline} style={{ width: wide ? 340 : 260 }}>
+        <Pressable accessibilityRole="link" accessibilityLabel={article.headline} style={{ width: wide ? 190 : 220 }}>
           <Picture picture={pictureOf(article)} compact bare aspect={16 / 10} />
         </Pressable>
       </Link>
-      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Kicker article={article} art={art} />
         <Link href={articleHref(edition.date, article.slug)} asChild>
           <Pressable accessibilityRole="link">
@@ -397,14 +407,14 @@ function StoryRow({ edition, article, art, wide }: { edition: Edition; article: 
             )}
           </Pressable>
         </Link>
-        <Text style={{ fontFamily: FONT.displayItalic, fontSize: 15, lineHeight: 21, color: colors.inkSoft }} numberOfLines={2}>
+        <Text style={{ fontFamily: FONT.displayItalic, fontSize: 14, lineHeight: 19, color: colors.inkSoft }} numberOfLines={2}>
           {article.dek}
         </Text>
         <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.6, textTransform: "uppercase" }}>
           {`By Sikhe  ·  ${article.readMinutes} min read`}
         </Text>
         {article.paragraphs[0] && (
-          <Text style={type} numberOfLines={3}>
+          <Text style={type} numberOfLines={2}>
             {dateline ? <Text style={[type, { fontFamily: FONT.sansBold, fontSize: text - 2.5, letterSpacing: 0.4 }]}>{`${dateline} — `}</Text> : null}
             {article.paragraphs[0].text}
           </Text>
@@ -627,21 +637,31 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
 export function BackIssues({ current }: { current: string }) {
   const { colors } = useTheme();
   const { data } = useEditions();
-  const earlier = (data ?? []).filter((e) => e.date !== current).slice(0, 8);
+  const wide = useWindowDimensions().width >= WIDE;
+  const earlier = (data ?? []).filter((e) => e.date !== current).slice(0, 10);
   if (!earlier.length) return null;
+  // Two columns on a wide screen: down the first, then the second.
+  const half = wide ? Math.ceil(earlier.length / 2) : earlier.length;
+  const cols = [earlier.slice(0, half), earlier.slice(half)].filter((c) => c.length);
   return (
     <View style={{ gap: SPACE.md }}>
       <View style={[styles.stripHead, { borderTopColor: colors.rule, borderBottomColor: colors.line }]}>
         <Text style={{ fontFamily: FONT.serifBold, fontSize: 15, color: colors.ink }}>Earlier Papers</Text>
       </View>
-      {earlier.map((e) => (
-        <Link key={e.date} href={`/issue/${e.date}` as Href} asChild>
-          <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.entry, { borderBottomColor: colors.line }])}>
-            <Text variant="meta">{`No. ${e.issue}  ·  ${dateLine(e.date)}`}</Text>
-            <Text style={{ fontFamily: FONT.serifBold, fontSize: 17, lineHeight: 22, color: colors.ink }}>{e.headline}</Text>
-          </Pressable>
-        </Link>
-      ))}
+      <View style={{ flexDirection: "row", gap: SPACE.xl }}>
+        {cols.map((col, n) => (
+          <View key={n} style={{ flex: 1, minWidth: 0 }}>
+            {col.map((e) => (
+              <Link key={e.date} href={`/issue/${e.date}` as Href} asChild>
+                <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.entry, { borderBottomColor: colors.line }])}>
+                  <Text variant="meta" style={{ fontSize: 10.5 }}>{`No. ${e.issue}  ·  ${dateLine(e.date)}`}</Text>
+                  <Text style={{ fontFamily: FONT.serifBold, fontSize: 15, lineHeight: 19, color: colors.ink }} numberOfLines={2}>{e.headline}</Text>
+                </Pressable>
+              </Link>
+            ))}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -655,5 +675,5 @@ const styles = StyleSheet.create({
   source: { flexDirection: "row", alignItems: "baseline", gap: SPACE.sm, paddingVertical: SPACE.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   stripHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: SPACE.md, borderTopWidth: 3, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 6 },
   pull: { borderLeftWidth: 4, paddingLeft: SPACE.xl, paddingVertical: SPACE.sm, marginVertical: SPACE.md, marginBottom: SPACE.xl },
-  entry: { gap: 4, paddingVertical: SPACE.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  entry: { gap: 2, paddingVertical: SPACE.sm, borderBottomWidth: StyleSheet.hairlineWidth },
 });

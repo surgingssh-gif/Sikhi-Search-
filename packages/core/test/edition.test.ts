@@ -197,3 +197,55 @@ describe("relatedReports", () => {
     expect(found.map((i) => i.id)).toEqual(["v", "t"]);
   });
 });
+
+describe("writeEdition, nothing repeated from recent issues", () => {
+  const items = [
+    item("p0", "Nikhil Gupta sentenced in Pannun plot", { kind: null, tone: "neutral", beat: "justice", event: "gupta-sentencing" }),
+    item("p1", "Reactions to Nikhil Gupta's sentence in the Pannun plot", { kind: null, tone: "neutral", beat: "justice", event: "gupta-sentencing" }),
+    item("s", "Sikh student wins scholarship", { kind: "youth" }),
+    item("k", "Langar hall opens in Leicester", { kind: "seva" }),
+    item("b", "Bhangra team wins national title", { kind: "achievement" }),
+    item("v", "Vaisakhi parade route announced in Surrey", { kind: "celebration" }),
+  ];
+  const yesterday = {
+    date: "2026-11-10",
+    issue: 1,
+    generatedAt: "",
+    costUsd: 0,
+    briefs: [],
+    articles: [
+      {
+        slug: "gupta",
+        kicker: "Justice",
+        headline: "Nikhil Gupta sentenced in Pannun plot",
+        dek: "",
+        paragraphs: [],
+        pullQuote: null,
+        tone: "hard" as const,
+        readMinutes: 3,
+        sources: [{ id: "p0", outlet: "Example News", title: "Nikhil Gupta sentenced in Pannun plot", url: "", publishedAt: null }],
+      },
+    ],
+  };
+  it("never leads with an event the last issues ran, and never reuses their reports", async () => {
+    const { llm, calls } = fakeLlm({
+      "edition-plan": [{ cover: { storyIds: ["p1"] }, features: [{ storyIds: ["s"] }, { storyIds: ["k"] }], briefs: [] }],
+      "edition-article": (req) => {
+        const text = String(req.messages[0]!.content);
+        const headline = text.includes("Gupta") ? "Gupta" : text.includes("scholarship") ? "A scholarship" : text.includes("Langar") ? "A langar hall" : text.includes("Bhangra") ? "Bhangra" : "Vaisakhi";
+        const para = (t: string) => ({ text: t, sources: ["S1"], subhead: null });
+        return { kicker: "Seva", banner: "B", keyPoints: [], dek: "D.", pullQuote: null, headline, paragraphs: [para("Sikhs marked the day."), para("Prayers were held.")] };
+      },
+      "edition-briefs": [{ briefs: [] }],
+    });
+    const day = ["Sikhs marked the day. Prayers were held. ".repeat(8)];
+    const edition = await writeEdition({ llm, items, fetchText: async () => day, date: "2026-11-11", issue: 2, now: () => now, recent: [yesterday] });
+    const plan = String(calls.find((c) => c.step === "edition-plan")!.messages[0]!.content);
+    expect(plan).not.toContain("[p0]");
+    expect(plan).toContain("(ran recently) [p1]");
+    expect(plan).toContain("2026-11-10: Nikhil Gupta sentenced");
+    expect(edition.articles[0]!.headline).not.toBe("Gupta");
+    expect(edition.articles[0]!.sources.map((s) => s.id)).not.toContain("p1");
+    expect(edition.articles.filter((a) => a.headline === "Gupta")).toHaveLength(1);
+  });
+});

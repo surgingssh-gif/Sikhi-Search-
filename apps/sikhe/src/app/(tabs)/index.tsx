@@ -7,11 +7,12 @@ import { CalendarEventRow } from "@/components/CalendarEventRow";
 import { EventRow } from "@/components/History";
 import { HukamnamaCard } from "@/components/HukamnamaCard";
 import { BackIssues, Magazine } from "@/components/Magazine";
+import { DeskGrid, DeskHead, NewsRows } from "@/components/NewsDesk";
 import { Screen } from "@/components/Screen";
 import { StoryColumns, StoryHeadlines, StoryLead, StoryList } from "@/components/StoryCard";
 import { Text } from "@/components/Text";
 import { Button, Card, Divider, ErrorState, Loading, Section } from "@/components/ui";
-import { friendlyError, localDate, useCalendar, useEdition, useHistoryAround, useNews } from "@/lib/api";
+import { friendlyError, localDate, useCalendar, useEdition, useHistoryAround, useNews, type Edition, type NewsItem } from "@/lib/api";
 import { whenLabel } from "@/lib/calendar";
 import { anniversaryLabel } from "@/lib/history";
 import { useArea } from "@/lib/area";
@@ -62,6 +63,39 @@ function TopStories({ wide }: { wide: boolean }) {
         <Button label="More news" kind="quiet" icon="newspaper-outline" onPress={() => router.navigate("/news")} />
       </View>
     </View>
+  );
+}
+
+/** The desks of more news under the day's paper, each with its best stories the paper didn't run. */
+const MORE_DESKS = ["top", "justice", "rights", "punjab", "achievement", "seva", "celebration", "heritage", "youth", "community"];
+
+/** More of the day's news, under the paper: a desk for each section, three stories in each. */
+function MoreNews({ edition }: { edition: Edition }) {
+  const { data } = useNews();
+  if (!data) return null;
+  // Nothing the paper already ran, and no story twice.
+  const used = new Set<string>([...edition.articles.flatMap((a) => a.sources.map((s) => s.id)), ...edition.briefs.map((b) => b.source.id)]);
+  const desks = MORE_DESKS.map((id) => NEWS_SECTIONS.find((s) => s.id === id))
+    .filter((s): s is NonNullable<typeof s> => !!s)
+    .map((s) => {
+      const items = s
+        .stories(data.items)
+        .filter((i: NewsItem) => i.language === "en" && !used.has(i.id))
+        .slice(0, s.id === "top" ? 4 : 3);
+      items.forEach((i: NewsItem) => used.add(i.id));
+      return { section: s, items };
+    })
+    .filter((d) => d.items.length > 0);
+  if (!desks.length) return null;
+  return (
+    <DeskGrid min={280}>
+      {desks.map((d) => (
+        <View key={d.section.id} style={{ gap: SPACE.xs }}>
+          <DeskHead title={d.section.id === "top" ? "More News" : d.section.label} onMore={() => router.navigate("/news")} />
+          <NewsRows items={d.items} size={15} photo={d.section.id === "top"} kicker={d.section.id === "top"} />
+        </View>
+      ))}
+    </DeskGrid>
   );
 }
 
@@ -135,6 +169,7 @@ export default function TodayScreen() {
     return (
       <Screen masthead paper refreshing={refreshing} onRefresh={refresh}>
         <Magazine edition={edition.data} />
+        <MoreNews edition={edition.data} />
         {/* The rest of the day, as the magazine's back pages. */}
         <View style={{ gap: SPACE.md }}>
           <Text variant="label">Also today</Text>

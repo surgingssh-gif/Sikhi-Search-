@@ -223,7 +223,6 @@ export const NEWS_SECTIONS: NewsSection[] = [
     blurb: "Only the good news: achievements, seva, celebrations, heritage and young Sikhs.",
     stories: (items) => capPerPlace(grouped(items.filter(isGoodNews)), 2),
   },
-  { id: "khalistan", label: "Khalistan", blurb: "The movement, referendums, diaspora activism, and governments' dealings with Sikhs.", stories: onBeat("khalistan") },
   { id: "justice", label: "Justice", blurb: "1984, Bandi Singhs and political prisoners, transnational repression, and the cases of Sikh activists.", stories: onBeat("justice") },
   { id: "rights", label: "Rights", blurb: "Hate crimes, discrimination, attacks on Sikhs and gurdwaras, and the turban and kirpan.", stories: onBeat("rights") },
   { id: "punjab", label: "Punjab", blurb: "Farmers, water, drugs, migration, and the SGPC and Akal Takht.", stories: onBeat("punjab") },

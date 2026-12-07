@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { EditionNote } from "@/components/BriefingCard";
 import { Screen } from "@/components/Screen";
@@ -17,7 +17,7 @@ import { FONT, SPACE, WIDE } from "@/theme/tokens";
 /** How many stories a section's list shows before "Show more", and how many more each tap. */
 const PAGE = 15;
 /** The sections that get a desk of their own under the front, in this order. */
-const DESKS = ["rights", "justice", "punjab", "khalistan", "achievement", "seva", "celebration", "heritage", "youth", "community"];
+const DESKS = ["rights", "justice", "punjab", "achievement", "seva", "celebration", "heritage", "youth", "community"];
 /** Stories in each desk, and headlines in the Latest column. */
 const PER_DESK = 3;
 const LATEST = 6;
@@ -94,7 +94,9 @@ export default function NewsScreen() {
 
   // With an area chosen, "Near you" comes right after the top stories and the good news.
   const { area } = useArea();
-  const sections = area ? [...NEWS_SECTIONS.slice(0, 2), nearSection(area), ...NEWS_SECTIONS.slice(2)] : NEWS_SECTIONS;
+  const allSections = area ? [...NEWS_SECTIONS.slice(0, 2), nearSection(area), ...NEWS_SECTIONS.slice(2)] : NEWS_SECTIONS;
+  // A chip with nothing behind it goes nowhere, so a section with no stories today has none.
+  const sections = useMemo(() => (data ? allSections.filter((s) => s.id === "top" || s.stories(data.items).length > 0) : allSections), [data, area]);
   const section = sections.find((s) => s.id === sectionId) ?? sections[0]!;
   // The newest-first sections keep strict order, split by day.
   const latest = sectionId === "latest";

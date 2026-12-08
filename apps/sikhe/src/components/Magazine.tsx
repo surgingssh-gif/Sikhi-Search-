@@ -333,9 +333,9 @@ export function Magazine({ edition }: { edition: Edition }) {
       {narrow ? (
         <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadPhone} budget={700} text={16} headline={leadHead} />
       ) : wide ? (
-        <Columns gap={22} weights={[1.1, 1]}>
+        <Columns gap={22} weights={[1, 1]}>
           {[
-            <Picture key="p" picture={pictureOf(lead)} aspect={16 / 10} />,
+            <Picture key="p" picture={pictureOf(lead)} aspect={16 / 9} />,
             <FrontStory key="s" edition={edition} article={lead} art={art} head={HEADS.lead} budget={420} text={14.5} headline={leadHead} picture={false} />,
           ]}
         </Columns>
@@ -350,7 +350,7 @@ export function Magazine({ edition }: { edition: Edition }) {
           <SectionHead title="Today's Stories" note={narrow ? undefined : "Each one written in full on its own page"} />
           {/* Two stories to a row on a wide screen, so the page holds more. */}
           {wide ? (
-            <Grid items={rest} perRow={2} keyOf={(x) => x.slug} render={(x) => <StoryRow edition={edition} article={x} art={art} wide={wide} />} />
+            <Grid items={rest} perRow={Math.min(4, Math.max(3, rest.length))} keyOf={(x) => x.slug} render={(x) => <StoryCard edition={edition} article={x} art={art} narrow={false} compact />} />
           ) : (
             <Stack items={rest} render={(x) => (narrow ? card(x) : <StoryRow edition={edition} article={x} art={art} wide={wide} />)} />
           )}
@@ -430,10 +430,10 @@ function StoryRow({ edition, article, art, wide }: { edition: Edition; article: 
  * section, headline and summary (three lines each at most), a short byline,
  * the opening in five lines, and the link, set along the card's foot.
  */
-function StoryCard({ edition, article, art, narrow }: { edition: Edition; article: EditionArticle; art: Art; narrow: boolean }) {
+function StoryCard({ edition, article, art, narrow, compact = false }: { edition: Edition; article: EditionArticle; art: Art; narrow: boolean; compact?: boolean }) {
   const { colors } = useTheme();
   const dateline = datelineOf(article, art);
-  const size = narrow ? 22 : 19;
+  const size = narrow ? 22 : compact ? 17 : 19;
   const text = narrow ? 16 : 14.5;
   const type = useColumnType(text, false);
   return (
@@ -449,7 +449,7 @@ function StoryCard({ edition, article, art, narrow }: { edition: Edition; articl
               <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: -0.2, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={3}>
                 {article.headline}
               </Text>
-              <Text style={{ fontFamily: FONT.displayItalic, fontSize: 14.5, lineHeight: 20, color: colors.inkSoft }} numberOfLines={3}>
+              <Text style={{ fontFamily: FONT.displayItalic, fontSize: compact ? 13.5 : 14.5, lineHeight: compact ? 18.5 : 20, color: colors.inkSoft }} numberOfLines={compact ? 2 : 3}>
                 {article.dek}
               </Text>
             </>
@@ -459,15 +459,17 @@ function StoryCard({ edition, article, art, narrow }: { edition: Edition; articl
       <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.6, textTransform: "uppercase" }}>
         {`By Sikhe  ·  ${article.readMinutes} min read`}
       </Text>
-      {!narrow && article.paragraphs[0] && (
+      {!narrow && !compact && article.paragraphs[0] && (
         <Text style={type} numberOfLines={5}>
           {dateline ? <Text style={[type, { fontFamily: FONT.sansBold, fontSize: text - 2.5, letterSpacing: 0.4 }]}>{`${dateline} — `}</Text> : null}
           {article.paragraphs[0].text}
         </Text>
       )}
-      <View style={{ marginTop: "auto", paddingTop: 2 }}>
-        <Jump edition={edition} article={article} />
-      </View>
+      {!compact && (
+        <View style={{ marginTop: "auto", paddingTop: 2 }}>
+          <Jump edition={edition} article={article} />
+        </View>
+      )}
     </View>
   );
 }

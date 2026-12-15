@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { ReactNode, Ref } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/theme/theme";
 import { PAGE_WIDTH, READING_WIDTH, SPACE } from "@/theme/tokens";
@@ -27,6 +27,7 @@ export function Screen({
   masthead,
   paper,
   width,
+  soft,
 }: {
   title?: string;
   /** A small line above the title, such as today's date. */
@@ -43,14 +44,18 @@ export function Screen({
   paper?: boolean;
   /** How wide the content gets. Section pages default to the full page width. */
   width?: number;
+  /** A soft grey page for cards to sit on, as a news app has. */
+  soft?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
   const insets = useSafeAreaInsets();
+  // More room at the sides on a big screen, so the page can fill the window.
+  const side = useWindowDimensions().width >= 1100 ? 40 : SPACE.xl - 4;
   return (
     <ScrollView
       ref={scrollRef}
-      style={{ backgroundColor: colors.bg }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + (masthead ? SPACE.md : SPACE.lg) }]}
+      style={{ backgroundColor: soft ? (dark ? SOFT_DARK : SOFT_LIGHT) : colors.bg }}
+      contentContainerStyle={[styles.content, { paddingHorizontal: side, paddingTop: insets.top + (masthead ? SPACE.md : SPACE.lg) }]}
       refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}
     >
       {masthead && (
@@ -106,6 +111,9 @@ export function Screen({
     </ScrollView>
   );
 }
+
+export const SOFT_LIGHT = "#F2F2F5";
+export const SOFT_DARK = "#0E0E0F";
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: SPACE.xl - 4, paddingBottom: SPACE.xxxl },

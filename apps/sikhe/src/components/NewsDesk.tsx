@@ -87,12 +87,12 @@ export function NewsRow({ item, summary = 0, size = 17, photo = true, kicker = t
 }
 
 /** Stories one under another, divided by hairlines. */
-export function NewsRows({ items, summary = 0, size, photo, kicker }: { items: Story[]; summary?: number; size?: number; photo?: boolean; kicker?: boolean }) {
+export function NewsRows({ items, summary = 0, size, photo, kicker, dense = false }: { items: Story[]; summary?: number; size?: number; photo?: boolean; kicker?: boolean; dense?: boolean }) {
   const { colors } = useTheme();
   return (
     <View>
       {items.map((item, n) => (
-        <View key={item.id} style={[{ paddingVertical: SPACE.lg }, n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, n === 0 && { paddingTop: SPACE.sm }]}>
+        <View key={item.id} style={[{ paddingVertical: dense ? SPACE.md : SPACE.lg }, n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, n === 0 && { paddingTop: SPACE.sm }]}>
           <NewsRow item={item} summary={summary} size={size} photo={photo} kicker={kicker} />
         </View>
       ))}
@@ -148,9 +148,9 @@ export function DeskHead({ title, onMore, count }: { title: string; onMore?: () 
 }
 
 /** Children in equal columns where there's room, stacked on a phone. */
-export function DeskGrid({ children, min = 300 }: { children: React.ReactNode[]; min?: number }) {
+export function DeskGrid({ children, min = 300, max = 3 }: { children: React.ReactNode[]; min?: number; max?: number }) {
   const [width, setWidth] = useState(0);
-  const per = width ? Math.max(1, Math.min(3, Math.floor((width + SPACE.xxl) / (min + SPACE.xxl)))) : 1;
+  const per = width ? Math.max(1, Math.min(max, Math.floor((width + SPACE.xxl) / (min + SPACE.xxl)))) : 1;
   const rows: React.ReactNode[][] = [];
   for (let i = 0; i < children.length; i += per) rows.push(children.slice(i, i + per));
   return (

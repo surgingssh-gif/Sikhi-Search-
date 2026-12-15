@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { Link } from "expo-router";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { EditionNote } from "@/components/BriefingCard";
 import { Screen } from "@/components/Screen";
@@ -88,12 +88,7 @@ export default function NewsScreen() {
   const { colors } = useTheme();
   const { data, error, isPending, refetch } = useNews();
   const queryClient = useQueryClient();
-  // A topic picked elsewhere, such as the Today page's side column, opens here.
-  const params = useLocalSearchParams<{ section?: string }>();
-  const [sectionId, setSectionId] = useState(params.section ?? "top");
-  useEffect(() => {
-    if (params.section) setSectionId(params.section);
-  }, [params.section]);
+  const [sectionId, setSectionId] = useState("top");
   const [shown, setShown] = useState(PAGE);
   const [refreshing, setRefreshing] = useState(false);
 

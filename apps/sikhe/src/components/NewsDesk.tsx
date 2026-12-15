@@ -26,7 +26,7 @@ function Tap({ item, children }: { item: Story; children: (hovered: boolean) => 
 
 /** Feeds sometimes leave HTML entities in descriptions: "concerns&#8230;" becomes "concerns…". */
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", ndash: "–", mdash: "—" };
-export const decode = (text: string) =>
+const decode = (text: string) =>
   text
     .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))

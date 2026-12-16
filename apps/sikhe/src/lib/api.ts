@@ -1,5 +1,5 @@
 import type { CalendarEvent, DatedHistoryEvent, Edition, EditionSummary, Hukamnama, NanakshahiDate, NewsItem } from "@ask-sikhi/core";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
@@ -103,6 +103,20 @@ export function useEdition(date = "latest") {
     },
     staleTime: 10 * 60_000,
   });
+}
+
+/** The issues just before one day's, newest first, for topping up its front page. */
+export function useEarlierEditions(before: string, count = 3) {
+  const { data: list } = useEditions();
+  const dates = (list ?? []).filter((e) => e.date < before).slice(0, count).map((e) => e.date);
+  const results = useQueries({
+    queries: dates.map((date) => ({
+      queryKey: ["edition", date],
+      queryFn: () => getJson<Edition>(`/v1/editions/${date}`),
+      staleTime: 60 * 60_000,
+    })),
+  });
+  return results.map((r) => r.data).filter((e): e is Edition => !!e);
 }
 
 /** Every issue of the magazine, newest first. */

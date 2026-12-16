@@ -2,14 +2,11 @@ import { Image } from "expo-image";
 import { Link, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextStyle, type ViewStyle } from "react-native";
-import { editionFileUrl, useCalendar, useEditions, useNews, type Edition, type EditionArt, type EditionArticle, type EditionBrief, type EditionParagraph, type EditionSource } from "@/lib/api";
-import { NEWS_SECTIONS, openStory, type Story } from "@/lib/stories";
-import type { NewsItem } from "@/lib/api";
-import { decode } from "./NewsDesk";
-import { usePreview } from "@/lib/preview";
+import { editionFileUrl, useCalendar, useEarlierEditions, useEditions, useNews, type Edition, type EditionArt, type EditionArticle, type EditionBrief, type EditionParagraph, type EditionSource } from "@/lib/api";
+import { openStory } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
-import { cleanTitle, kickerOf, outletName } from "./StoryCard";
+import { outletName } from "./StoryCard";
 import { Text } from "./Text";
 
 /**
@@ -264,43 +261,28 @@ function BriefsStrip({ briefs, perRow }: { briefs: EditionBrief[]; perRow: numbe
   );
 }
 
-/** The day's top story from the feed that the paper didn't run, with a photo: the sixth card on the front. */
-export function feedPick(items: NewsItem[], edition: Edition): Story | undefined {
-  const ran = new Set([...edition.articles.flatMap((a) => a.sources.map((s) => s.id)), ...edition.briefs.map((b) => b.source.id)]);
-  return NEWS_SECTIONS[0]?.stories(items).find((i) => i.language === "en" && !ran.has(i.id) && !!i.image);
-}
+/** How many stories the front page shows. */
+const FRONT = 6;
 
-/** A story from the feed in the same card as the paper's own: photo, section, headline, summary, outlet. */
-function FeedCard({ item }: { item: Story }) {
-  const { colors } = useTheme();
-  const preview = usePreview();
-  const [failed, setFailed] = useState(false);
-  const summary = item.summary ?? item.snippet;
-  return (
-    <Pressable accessibilityRole="link" accessibilityLabel={item.title} onPress={() => preview(item)} style={{ flex: 1, gap: 7 }}>
-      {(state) => (
-        <>
-          <View style={{ width: "100%", aspectRatio: 2, backgroundColor: colors.sunken, overflow: "hidden", marginBottom: 4 }}>
-            {item.image && !failed && <Image source={item.image} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={250} onError={() => setFailed(true)} />}
-          </View>
-          <Text variant="label" color="accentInk" style={{ fontSize: 9.5 }} numberOfLines={1}>
-            {kickerOf(item)}
-          </Text>
-          <Text style={{ fontFamily: FONT.serifBold, fontSize: 17, lineHeight: 20, letterSpacing: -0.2, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={3}>
-            {decode(cleanTitle(item.title))}
-          </Text>
-          {summary ? (
-            <Text style={{ fontFamily: FONT.displayItalic, fontSize: 13.5, lineHeight: 18.5, color: colors.inkSoft }} numberOfLines={2}>
-              {decode(summary)}
-            </Text>
-          ) : null}
-          <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.6, textTransform: "uppercase" }}>
-            {outletName(item.source)}
-          </Text>
-        </>
-      )}
-    </Pressable>
-  );
+/**
+ * The front page's stories: the day's own, then, to make six, the latest from
+ * the issues before it. Only stories with our own illustration, so every card
+ * looks alike, and never one about the same thing twice.
+ */
+export function frontStories(edition: Edition, earlier: Edition[]): { edition: Edition; article: EditionArticle }[] {
+  const out: { edition: Edition; article: EditionArticle }[] = [];
+  const seen = new Set<string>();
+  for (const e of [edition, ...earlier]) {
+    for (const article of e.articles) {
+      if (out.length >= FRONT) return out;
+      if (!article.art) continue;
+      const ids = article.sources.map((s) => s.id);
+      if (ids.some((id) => seen.has(id)) || out.some((o) => o.article.slug === article.slug)) continue;
+      ids.forEach((id) => seen.add(id));
+      out.push({ edition: e, article });
+    }
+  }
+  return out;
 }
 
 /**
@@ -313,23 +295,18 @@ export function Magazine({ edition }: { edition: Edition }) {
   const wide = width >= WIDE;
   const narrow = width < NARROW;
   const art = useSourceArt();
-  const { data } = useNews();
+  const earlier = useEarlierEditions(edition.date);
   if (!edition.articles.length) return null;
-  // Six stories, all the same size: the paper's own, topped up from the day's news.
-  const extra = edition.articles.length < 6 && data ? feedPick(data.items, edition) : undefined;
-  type Front = { key: string; article?: EditionArticle; story?: Story };
-  const front: Front[] = [
-    ...edition.articles.slice(0, 6).map((a) => ({ key: a.slug, article: a })),
-    ...(extra ? [{ key: extra.id, story: extra }] : []),
-  ];
+  // Six stories, all the same size and all illustrated: the day's own, topped up from the issues before.
+  const front = frontStories(edition, earlier);
 
   return (
     <View style={{ gap: SPACE.xl }}>
       <Grid
         items={front}
         perRow={wide ? 3 : narrow ? 1 : 2}
-        keyOf={(f) => f.key}
-        render={(f) => (f.article ? <StoryCard edition={edition} article={f.article} art={art} narrow={false} compact /> : <FeedCard item={f.story!} />)}
+        keyOf={(f) => `${f.edition.date}/${f.article.slug}`}
+        render={(f) => <StoryCard edition={f.edition} article={f.article} art={art} narrow={false} compact />}
       />
       {edition.briefs.length > 0 && <BriefsStrip briefs={edition.briefs} perRow={narrow ? 1 : wide ? 4 : 2} />}
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>

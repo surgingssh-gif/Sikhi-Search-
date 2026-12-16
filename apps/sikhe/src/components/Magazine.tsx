@@ -5,10 +5,11 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextSt
 import { editionFileUrl, useCalendar, useEditions, useNews, type Edition, type EditionArt, type EditionArticle, type EditionBrief, type EditionParagraph, type EditionSource } from "@/lib/api";
 import { NEWS_SECTIONS, openStory, type Story } from "@/lib/stories";
 import type { NewsItem } from "@/lib/api";
-import { LatestColumn } from "./NewsDesk";
+import { decode } from "./NewsDesk";
+import { usePreview } from "@/lib/preview";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
-import { outletName } from "./StoryCard";
+import { cleanTitle, kickerOf, outletName } from "./StoryCard";
 import { Text } from "./Text";
 
 /**
@@ -203,58 +204,6 @@ function AtAGlance({ points, title = "At a glance" }: { points: string[]; title?
   );
 }
 
-type Head = { size: number; deck: number };
-const HEADS = { card: { size: 21, deck: 14.5 }, lead: { size: 28, deck: 15.5 }, leadTablet: { size: 26, deck: 15 }, phone: { size: 24, deck: 15.5 }, leadPhone: { size: 27, deck: 16 } } satisfies Record<string, Head>;
-
-/**
- * A story on the front page, always in the same order so the page reads as
- * one system: picture, section, headline, deck, byline, the opening, and the
- * link to the rest. Everything is set flush left.
- */
-function FrontStory({ edition, article, art, head, cols = 1, budget, text = 14.5, headline, picture = true, points = false }: { edition: Edition; article: EditionArticle; art: Art; head: Head; cols?: number; budget: number; text?: number; headline?: string; picture?: boolean; points?: boolean }) {
-  const { colors } = useTheme();
-  // The lead shows its key points instead of its opening, where it has them.
-  const glance = points ? (article.keyPoints ?? []) : [];
-  const paras = glance.length ? [] : opening(article.paragraphs, budget);
-  const dateline = datelineOf(article, art);
-  const split = columns(paras, cols);
-  return (
-    <View style={{ gap: SPACE.sm }}>
-      {picture && (
-        <View style={{ marginBottom: 4 }}>
-          <Picture picture={pictureOf(article)} compact bare aspect={2} />
-        </View>
-      )}
-      <Link href={articleHref(edition.date, article.slug)} asChild>
-        <Pressable accessibilityRole="link" style={{ gap: 6 }}>
-          {(state) => {
-            const hovered = Boolean((state as { hovered?: boolean }).hovered);
-            return (
-              <>
-                <Kicker article={article} art={art} />
-                <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: head.size, lineHeight: Math.round(head.size * 1.14), letterSpacing: head.size > 30 ? -0.8 : -0.3, color: colors.ink, textDecorationLine: hovered ? "underline" : "none" }}>
-                  {headline ?? article.headline}
-                </Text>
-                <Text style={{ fontFamily: FONT.displayItalic, fontSize: head.deck, lineHeight: Math.round(head.deck * 1.38), color: colors.inkSoft }}>{article.dek}</Text>
-              </>
-            );
-          }}
-        </Pressable>
-      </Link>
-      <Byline article={article} center={false} />
-      {glance.length > 0 && <AtAGlance points={glance} title="The story so far" />}
-      {paras.length > 0 && <View style={{ marginTop: 2 }}>
-        {split.length > 1 ? (
-          <Columns>{split.map((c, n) => <Body key={n} paragraphs={c} dateline={n === 0 ? dateline : null} size={text} justify={false} />)}</Columns>
-        ) : (
-          <Body paragraphs={paras} dateline={dateline} size={text} justify={false} />
-        )}
-      </View>}
-      <Jump edition={edition} article={article} />
-    </View>
-  );
-}
-
 /** A section's heading on the front page: a heavy rule, the name, and a line saying what's in it. */
 function SectionHead({ title, note }: { title: string; note?: string }) {
   const { colors } = useTheme();
@@ -315,105 +264,42 @@ function BriefsStrip({ briefs, perRow }: { briefs: EditionBrief[]; perRow: numbe
   );
 }
 
-/** The lead on a wide screen, kept short so the day's other stories fit beside it: picture, headline, summary, byline. */
-function LeadCard({ edition, article, art, headline }: { edition: Edition; article: EditionArticle; art: Art; headline: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ gap: SPACE.sm }}>
-      <Link href={articleHref(edition.date, article.slug)} asChild>
-        <Pressable accessibilityRole="link" accessibilityLabel={article.headline} style={{ gap: SPACE.sm }}>
-          {(state) => (
-            <>
-              <Picture picture={pictureOf(article)} compact bare aspect={16 / 9} />
-              <Kicker article={article} art={art} />
-              <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 27, lineHeight: 31, letterSpacing: -0.5, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>
-                {headline}
-              </Text>
-              <Text style={{ fontFamily: FONT.displayItalic, fontSize: 15, lineHeight: 21, color: colors.inkSoft }} numberOfLines={3}>
-                {article.dek}
-              </Text>
-            </>
-          )}
-        </Pressable>
-      </Link>
-      <Byline article={article} center={false} />
-      <Jump edition={edition} article={article} />
-    </View>
-  );
-}
-
-/** One of the day's other stories in a short list beside the lead: a small picture, the section and the headline. */
-function SideStory({ edition, article, art }: { edition: Edition; article: EditionArticle; art: Art }) {
-  const { colors } = useTheme();
-  return (
-    <Link href={articleHref(edition.date, article.slug)} asChild>
-      <Pressable accessibilityRole="link" accessibilityLabel={article.headline} style={{ flexDirection: "row", gap: SPACE.md, alignItems: "flex-start" }}>
-        {(state) => (
-          <>
-            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-              <Kicker article={article} art={art} />
-              <Text style={{ fontFamily: FONT.serifBold, fontSize: 16.5, lineHeight: 21, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={3}>
-                {article.headline}
-              </Text>
-              <Text style={{ fontFamily: FONT.displayItalic, fontSize: 13, lineHeight: 17.5, color: colors.inkSoft }} numberOfLines={2}>
-                {article.dek}
-              </Text>
-            </View>
-            <View style={{ width: 104 }}>
-              <Picture picture={pictureOf(article)} compact bare aspect={1} />
-            </View>
-          </>
-        )}
-      </Pressable>
-    </Link>
-  );
-}
-
-/** The day's other stories one under another, beside the lead. */
-function SideStories({ edition, articles, art }: { edition: Edition; articles: EditionArticle[]; art: Art }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ gap: 2 }}>
-      <View style={{ borderTopWidth: 3, borderTopColor: colors.rule, paddingTop: 6 }}>
-        <Text style={{ fontFamily: FONT.serifBold, fontSize: 16, color: colors.ink }}>Today&apos;s Stories</Text>
-      </View>
-      {articles.map((a, n) => (
-        <View key={a.slug} style={[{ paddingVertical: SPACE.md }, n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
-          <SideStory edition={edition} article={a} art={art} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/** How many of the newest headlines run in the column beside the lead. */
-export const LATEST_BESIDE = 7;
-
-/** The newest headlines the paper didn't run, for the column beside the lead. */
-export function latestBeside(items: NewsItem[], edition: Edition, n = LATEST_BESIDE): Story[] {
+/** The day's top story from the feed that the paper didn't run, with a photo: the sixth card on the front. */
+export function feedPick(items: NewsItem[], edition: Edition): Story | undefined {
   const ran = new Set([...edition.articles.flatMap((a) => a.sources.map((s) => s.id)), ...edition.briefs.map((b) => b.source.id)]);
-  const latest = NEWS_SECTIONS.find((s) => s.id === "latest");
-  return latest ? latest.stories(items).filter((i) => i.language === "en" && !ran.has(i.id)).slice(0, n) : [];
+  return NEWS_SECTIONS[0]?.stories(items).find((i) => i.language === "en" && !ran.has(i.id) && !!i.image);
 }
 
-/** The newest headlines under a small heading, set beside the lead like a newspaper's news column. */
-function LatestRail({ edition, n }: { edition: Edition; n?: number }) {
+/** A story from the feed in the same card as the paper's own: photo, section, headline, summary, outlet. */
+function FeedCard({ item }: { item: Story }) {
   const { colors } = useTheme();
-  const { data } = useNews();
-  const items = data ? latestBeside(data.items, edition, n) : [];
-  if (!items.length) return null;
+  const preview = usePreview();
+  const [failed, setFailed] = useState(false);
+  const summary = item.summary ?? item.snippet;
   return (
-    <View style={{ gap: 2 }}>
-      <View style={{ borderTopWidth: 3, borderTopColor: colors.rule, paddingTop: 6, flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-        <Text style={{ fontFamily: FONT.serifBold, fontSize: 16, color: colors.ink }}>Latest</Text>
-        <Link href="/news" asChild>
-          <Pressable accessibilityRole="link" hitSlop={8}>
-            <Text variant="meta" color="accentInk" style={{ fontFamily: FONT.sansBold }}>All news ›</Text>
-          </Pressable>
-        </Link>
-      </View>
-      <LatestColumn items={items} />
-    </View>
+    <Pressable accessibilityRole="link" accessibilityLabel={item.title} onPress={() => preview(item)} style={{ flex: 1, gap: 7 }}>
+      {(state) => (
+        <>
+          <View style={{ width: "100%", aspectRatio: 2, backgroundColor: colors.sunken, overflow: "hidden", marginBottom: 4 }}>
+            {item.image && !failed && <Image source={item.image} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={250} onError={() => setFailed(true)} />}
+          </View>
+          <Text variant="label" color="accentInk" style={{ fontSize: 9.5 }} numberOfLines={1}>
+            {kickerOf(item)}
+          </Text>
+          <Text style={{ fontFamily: FONT.serifBold, fontSize: 17, lineHeight: 20, letterSpacing: -0.2, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={3}>
+            {decode(cleanTitle(item.title))}
+          </Text>
+          {summary ? (
+            <Text style={{ fontFamily: FONT.displayItalic, fontSize: 13.5, lineHeight: 18.5, color: colors.inkSoft }} numberOfLines={2}>
+              {decode(summary)}
+            </Text>
+          ) : null}
+          <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.6, textTransform: "uppercase" }}>
+            {outletName(item.source)}
+          </Text>
+        </>
+      )}
+    </Pressable>
   );
 }
 
@@ -427,43 +313,24 @@ export function Magazine({ edition }: { edition: Edition }) {
   const wide = width >= WIDE;
   const narrow = width < NARROW;
   const art = useSourceArt();
-  const [lead, ...rest] = edition.articles;
-  if (!lead) return null;
-  const leadHead = lead.banner ?? lead.headline;
-  const card = (x: EditionArticle) => <StoryCard edition={edition} article={x} art={art} narrow={narrow} />;
+  const { data } = useNews();
+  if (!edition.articles.length) return null;
+  // Six stories, all the same size: the paper's own, topped up from the day's news.
+  const extra = edition.articles.length < 6 && data ? feedPick(data.items, edition) : undefined;
+  type Front = { key: string; article?: EditionArticle; story?: Story };
+  const front: Front[] = [
+    ...edition.articles.slice(0, 6).map((a) => ({ key: a.slug, article: a })),
+    ...(extra ? [{ key: extra.id, story: extra }] : []),
+  ];
 
   return (
     <View style={{ gap: SPACE.xl }}>
-      {narrow ? (
-        <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadPhone} budget={700} text={16} headline={leadHead} />
-      ) : wide ? (
-        // The first screen holds the lead, the day's other stories and the newest headlines, side by side.
-        <Columns gap={26} weights={[1.25, 1, 0.8]}>
-          {[
-            <LeadCard key="lead" edition={edition} article={lead} art={art} headline={leadHead} />,
-            <SideStories key="side" edition={edition} articles={rest} art={art} />,
-            <LatestRail key="latest" edition={edition} />,
-          ]}
-        </Columns>
-      ) : (
-        <View style={{ gap: SPACE.lg }}>
-          <Picture picture={pictureOf(lead)} aspect={2} />
-          <FrontStory edition={edition} article={lead} art={art} head={HEADS.leadTablet} budget={800} cols={2} text={14.5} headline={leadHead} picture={false} />
-          <LatestRail edition={edition} n={6} />
-        </View>
-      )}
-      {/* On a wide screen the day's stories are already beside the lead. */}
-      {rest.length > 0 && !wide && (
-        <View style={{ gap: SPACE.lg }}>
-          <SectionHead title="Today's Stories" note={narrow ? undefined : "Each one written in full on its own page"} />
-          {/* Two stories to a row on a wide screen, so the page holds more. */}
-          {wide ? (
-            <Grid items={rest} perRow={Math.min(4, Math.max(3, rest.length))} keyOf={(x) => x.slug} render={(x) => <StoryCard edition={edition} article={x} art={art} narrow={false} compact />} />
-          ) : (
-            <Stack items={rest} render={(x) => (narrow ? card(x) : <StoryRow edition={edition} article={x} art={art} wide={wide} />)} />
-          )}
-        </View>
-      )}
+      <Grid
+        items={front}
+        perRow={wide ? 3 : narrow ? 1 : 2}
+        keyOf={(f) => f.key}
+        render={(f) => (f.article ? <StoryCard edition={edition} article={f.article} art={art} narrow={false} compact /> : <FeedCard item={f.story!} />)}
+      />
       {edition.briefs.length > 0 && <BriefsStrip briefs={edition.briefs} perRow={narrow ? 1 : wide ? 4 : 2} />}
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
         Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Illustrations are made by AI for Sikhe, and maps by Sikhe from Natural Earth.

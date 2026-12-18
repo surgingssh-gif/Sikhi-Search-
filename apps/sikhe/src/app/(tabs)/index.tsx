@@ -6,6 +6,7 @@ import { EditionNote } from "@/components/BriefingCard";
 import { CalendarEventRow } from "@/components/CalendarEventRow";
 import { EventRow } from "@/components/History";
 import { HukamnamaCard } from "@/components/HukamnamaCard";
+import { SikhWeek } from "@/components/BackPages";
 import { BackIssues, Magazine } from "@/components/Magazine";
 import { DeskGrid, DeskHead, NewsRows } from "@/components/NewsDesk";
 import { Screen } from "@/components/Screen";
@@ -137,21 +138,7 @@ export default function TodayScreen() {
       <Screen masthead paper refreshing={refreshing} onRefresh={refresh}>
         <Magazine edition={edition.data} />
         {/* The rest of the day, as the magazine's back pages. */}
-        <View style={{ gap: SPACE.md }}>
-          <Text variant="label">Also today</Text>
-          <View style={{ height: 3, backgroundColor: colors.rule }} />
-          <View style={wide ? styles.backPages : { gap: SPACE.xl }}>
-            <View style={wide ? { flex: 1 } : undefined}>
-              <HukamnamaCard />
-            </View>
-            <View style={wide ? { flex: 1 } : undefined}>
-              <SikhCalendar today={today} />
-            </View>
-            <View style={wide ? { flex: 1 } : undefined}>
-              <OnThisDay today={today} />
-            </View>
-          </View>
-        </View>
+        <SikhWeek today={today} />
         <BackIssues current={edition.data.date} />
         <View style={{ alignItems: "center" }}>
           <Button label="All of today's news" kind="quiet" icon="newspaper-outline" onPress={() => router.navigate("/news")} />
@@ -184,6 +171,5 @@ const styles = StyleSheet.create({
   front: { flexDirection: "row", alignItems: "flex-start" },
   lead: { flex: 1, gap: SPACE.xl, paddingRight: 40 },
   nearPrompt: { gap: SPACE.xs, padding: SPACE.lg, borderWidth: 1, borderRadius: 6 },
-  backPages: { flexDirection: "row", alignItems: "flex-start", gap: SPACE.xl },
   rail: { width: 330, gap: SPACE.xl, paddingLeft: 30, borderLeftWidth: 1 },
 });

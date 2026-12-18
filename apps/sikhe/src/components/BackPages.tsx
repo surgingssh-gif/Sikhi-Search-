@@ -1,0 +1,229 @@
+import { Image } from "expo-image";
+import { router, type Href } from "expo-router";
+import type { ReactNode } from "react";
+import { Image as RNImage, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import type { CalendarEvent, DatedHistoryEvent } from "@/lib/api";
+import { useCalendar, useHistoryAround, useHukamnama } from "@/lib/api";
+import { calendarArt } from "@/lib/calendar-art";
+import { englishOf, openingLines } from "@/lib/shabad";
+import { useTheme } from "@/theme/theme";
+import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
+import { Text } from "./Text";
+
+/**
+ * The front page's back page. Every card shares one shell (rounded, a soft
+ * shadow, a top panel the same height, words beneath), but each kind has its
+ * own top: the Hukamnama's line set large on saffron, a classical painting for
+ * each coming day with its countdown, and the year set large for history.
+ */
+
+/** A history event opens its Wikipedia article, as on the History page. */
+const articleHref = (title: string) => ({ pathname: "/article" as const, params: { title } });
+
+const DAY = 86_400_000;
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / DAY);
+/** Sized by its content, for stacked layouts where a box must not stretch or collapse. */
+const AUTO = { flexGrow: 0, flexShrink: 0, flexBasis: "auto" } as const;
+const RIPPLES_LIGHT = require("../../assets/patterns/ripples-light.png");
+const RIPPLES_DARK = require("../../assets/patterns/ripples-dark.png");
+
+/** "Fri, Dec 18". */
+function shortDay(date: string): string {
+  return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+/** The shared shell: a top panel, then the words. */
+function Shell({ top, children, onPress, a11y, topHeight }: { top: ReactNode; children: ReactNode; onPress: () => void; a11y: string; topHeight: number }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={a11y} onPress={onPress} style={[styles.card, { backgroundColor: colors.bg, shadowColor: colors.ink }]}>
+      <View style={[styles.top, { height: topHeight, backgroundColor: colors.sunken }]}>{top}</View>
+      <View style={styles.body}>{children}</View>
+    </Pressable>
+  );
+}
+
+function Label({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return (
+    <Text variant="label" style={{ fontSize: 9.5, color: colors.accentInk }} numberOfLines={1}>
+      {children}
+    </Text>
+  );
+}
+
+/** Today's Hukamnama as two boxes, one above the other: the Gurbani on saffron, then its meaning. */
+function HukamnamaCard({ fill }: { fill: boolean }) {
+  const { colors, dark } = useTheme();
+  const { data } = useHukamnama();
+  const shabad = data?.shabads[0];
+  const first = shabad ? openingLines(shabad.verses, 1)[0] : undefined;
+  const open = () => router.push("/gurbani");
+  return (
+    <View style={{ gap: SPACE.sm, flex: fill ? 1 : undefined }}>
+      <Pressable accessibilityRole="link" accessibilityLabel="Read today's Hukamnama" onPress={open} style={[styles.card, fill ? { flex: 1.15 } : AUTO, { backgroundColor: colors.bg, shadowColor: colors.ink }]}>
+        <View style={[styles.top, styles.center, { flex: fill ? 1 : undefined, minHeight: 140, padding: SPACE.lg, backgroundColor: colors.sunken }]}>
+          {/* Soft ripples, like the water of the sarovar. */}
+          <RNImage source={dark ? RIPPLES_DARK : RIPPLES_LIGHT} resizeMode="repeat" style={styles.pattern} accessible={false} />
+          <View style={[styles.tag, { backgroundColor: colors.bg }]}>
+            <Text variant="label" style={{ fontSize: 9.5, color: colors.accentInk }}>
+              Today&apos;s Hukamnama
+            </Text>
+          </View>
+          <View style={styles.verse}>
+            <Text variant="gurmukhi" style={{ fontSize: 21, lineHeight: 36, textAlign: "center", color: colors.ink }} numberOfLines={3}>
+              {first?.gurmukhi ?? "ਹੁਕਮਨਾਮਾ"}
+            </Text>
+          </View>
+        </View>
+      </Pressable>
+      <Pressable accessibilityRole="link" accessibilityLabel="Read the meaning of today's Hukamnama" onPress={open} style={[styles.card, fill ? { flex: 1 } : AUTO, { backgroundColor: colors.bg, shadowColor: colors.ink }]}>
+        <View style={[styles.body, { justifyContent: "center" }, !fill && AUTO]}>
+          <Text variant="label" style={{ fontSize: 9.5, color: colors.inkSoft }}>
+            Meaning
+          </Text>
+          <Text style={{ fontFamily: FONT.displayItalic, fontSize: 15, lineHeight: 22, color: colors.ink }} numberOfLines={3}>
+            {first ? englishOf(first) : "From Sri Darbar Sahib, Amritsar."}
+          </Text>
+          <Text variant="meta" color="inkFaint" numberOfLines={1}>
+            Sri Darbar Sahib{shabad ? ` · Ang ${shabad.ang}` : ""}
+            {shabad?.writer ? ` · ${shabad.writer.english}` : ""}
+          </Text>
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+/** A coming day: its classical painting on top, the countdown large beneath. */
+function DayCard({ event, today, topHeight, compact }: { event: CalendarEvent; today: string; topHeight: number; compact: boolean }) {
+  const { colors } = useTheme();
+  const days = daysBetween(today, event.date);
+  const tone = event.major ? colors.accentInk : colors.ink;
+  const top = (
+    <>
+      <Image source={calendarArt(event)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" accessible={false} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, opacity: 0.12 }]} />
+    </>
+  );
+  return (
+    <Shell top={top} topHeight={topHeight} onPress={() => router.push("/calendar")} a11y={event.en}>
+      {days === 0 ? (
+        <Text style={{ fontFamily: FONT.display, fontSize: compact ? 22 : 28, lineHeight: compact ? 28 : 34, color: tone }}>Today</Text>
+      ) : (
+        <View style={{ flexDirection: "row", alignItems: "baseline", gap: 5 }}>
+          <Text style={{ fontFamily: FONT.display, fontSize: compact ? 26 : 34, lineHeight: compact ? 30 : 38, color: tone }}>{days}</Text>
+          <Text variant="label" style={{ fontSize: 9, color: colors.inkSoft }}>
+            {compact ? (days === 1 ? "day" : "days") : days === 1 ? "day to go" : "days to go"}
+          </Text>
+        </View>
+      )}
+      <Text variant="title" style={compact ? { fontSize: 13.5, lineHeight: 17 } : undefined} numberOfLines={4}>
+        {event.en}
+      </Text>
+      <View style={{ flex: 1 }} />
+      <Text variant="meta" color="inkFaint" numberOfLines={1}>
+        {event.ns} · {shortDay(event.date)}
+      </Text>
+    </Shell>
+  );
+}
+
+/** This week in history: the year set large on a cool wash, the event beneath. */
+function HistoryCard({ event, today, topHeight }: { event: DatedHistoryEvent; today: string; topHeight: number }) {
+  const { colors, dark } = useTheme();
+  const day = event.daysAway === 0 ? "Today" : shortDay(new Date(Date.parse(`${today}T12:00:00`) + event.daysAway * DAY).toISOString().slice(0, 10));
+  const top = (
+    <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: dark ? "#1E2633" : "#E4EBF4" }]}>
+      <Text style={{ fontFamily: FONT.displayItalic, fontSize: 54, lineHeight: 60, color: colors.accentInk }}>{event.date.slice(0, 4)}</Text>
+      <Text variant="label" style={{ fontSize: 9.5, color: colors.inkSoft }}>
+        {event.yearsAgo} years ago · {day}
+      </Text>
+    </View>
+  );
+  return (
+    <Shell top={top} topHeight={topHeight} onPress={() => router.push(articleHref(event.wiki))} a11y={event.title}>
+      <Label>This week in Sikh history</Label>
+      <Text variant="title" numberOfLines={2}>
+        {event.title}
+      </Text>
+      <Text variant="small" style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={3}>
+        {event.summary}
+      </Text>
+    </Shell>
+  );
+}
+
+/** The band: the Hukamnama, the coming days and this week's history, side by side on a wide screen. */
+export function SikhWeek({ today }: { today: string }) {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE;
+  const compact = width < NARROW;
+  const topHeight = compact ? 110 : 150;
+  const { data: calendar } = useCalendar(today, 45);
+  const { data: history } = useHistoryAround(today, 0, 6);
+  const days = (calendar?.events ?? []).filter((e) => e.date >= today && (e.date === today || e.major || e.category === "sangrand")).slice(0, 3);
+  const past = history?.events[0];
+  const gap = compact ? SPACE.sm : SPACE.md;
+
+  const hukam = <HukamnamaCard fill={wide} />;
+  const dayCards = days.map((e) => (
+    <View key={e.id} style={{ flex: 1 }}>
+      <DayCard event={e} today={today} topHeight={topHeight} compact={compact} />
+    </View>
+  ));
+  const hist = past ? <HistoryCard event={past} today={today} topHeight={topHeight} /> : null;
+
+  return (
+    <View style={[styles.band, { borderColor: colors.rule, backgroundColor: colors.sunken }]}>
+      <View style={styles.headRow}>
+        <Text variant="label">Also today</Text>
+        <View style={{ flexDirection: "row", gap: SPACE.lg }}>
+          <More label="Gurbani" href="/gurbani" />
+          <More label="Calendar" href="/calendar" />
+          <More label="History" href="/history" />
+        </View>
+      </View>
+      {wide ? (
+        <View style={[styles.row, { gap }]}>
+          <View style={{ flex: 1.35 }}>{hukam}</View>
+          {dayCards}
+          {hist && <View style={{ flex: 1.2 }}>{hist}</View>}
+        </View>
+      ) : (
+        <View style={{ gap }}>
+          {hukam}
+          {dayCards.length > 0 && <View style={[styles.row, { gap }]}>{dayCards}</View>}
+          {hist}
+        </View>
+      )}
+      <Text variant="meta" color="inkFaint">
+        Paintings of the coming days: classical Sikh art from Wikimedia Commons.
+      </Text>
+    </View>
+  );
+}
+
+function More({ label, href }: { label: string; href: Href }) {
+  return (
+    <Pressable hitSlop={8} accessibilityRole="link" onPress={() => router.push(href)}>
+      <Text variant="meta" color="accentInk">
+        {label} ›
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  band: { borderTopWidth: 3, borderBottomWidth: 1, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, gap: SPACE.md },
+  headRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: SPACE.md },
+  row: { flexDirection: "row", alignItems: "stretch" },
+  card: { flex: 1, borderRadius: 14, padding: 6, shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } },
+  top: { width: "100%", borderRadius: 10, overflow: "hidden" },
+  center: { alignItems: "center", justifyContent: "center" },
+  verse: { paddingHorizontal: SPACE.sm, marginTop: SPACE.lg },
+  pattern: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
+  tag: { position: "absolute", top: SPACE.sm, left: SPACE.sm, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  body: { flex: 1, padding: SPACE.sm, paddingTop: SPACE.md, gap: 4 },
+});

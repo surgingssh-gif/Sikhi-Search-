@@ -16,14 +16,13 @@ const NEVER = "No text, letters, numbers, signs, logos, flags or watermarks anyw
 const SCENE =
   "Scene: a small white gurdwara on a quiet street in the early evening, marigold garlands framing its doorway, shoes lined neatly at the entrance, a lit window, two small distant figures in dastaars walking toward it, trees and a wide sky.";
 const STYLES: Record<string, string> = {
-  sunlit: HOUSE_STYLES.sunlit,
-  miniature:
-    "An illustration inspired by Punjab's Pahari and Sikh-era miniature painting: flat perspective, rich mineral pigments (lapis blue, vermilion, gold ochre, malachite green), fine brushwork, a thin decorative floral border, architecture and gardens.",
-  poster:
-    "A mid-century travel poster painted in gouache: bold simplified shapes, matte painted texture, a limited warm palette of terracotta, ochre, deep teal and cream, a strong silhouette and a dramatic sky, timeless and dignified.",
-  riso: "A risograph-printed editorial illustration: two or three overprinted spot inks (fluorescent pink, teal and warm yellow) with visible grain, slight misregistration and halftone dots, simple bold shapes on off-white paper.",
-  papercut: "A layered cut-paper illustration: shapes cut from matte coloured papers stacked in layers with soft shadows between them, gentle depth, a warm palette, handcrafted and calm.",
-  inkwash: "A loose ink-line drawing with soft watercolour washes: confident pen lines, airy white paper, a few transparent colours, like a newspaper illustrator's reportage sketchbook.",
+  current: HOUSE_STYLES.sunlit,
+  gouache:
+    "A contemporary editorial illustration for a serious newspaper, painted in matte gouache: simplified shapes, soft natural light, a restrained palette of muted earth tones (ochre, sage, clay, slate, cream), subtle brush texture, calm and thoughtful. Daylight, not dusk.",
+  inkwash: "A newspaper illustrator's reportage drawing: confident loose ink lines with a few soft transparent watercolour washes, lots of airy white paper, understated colour, observed and human.",
+  linocut: "A linocut print in black ink and one muted accent colour (deep red) on off-white paper: carved lines, strong contrast, simple composition, like a woodcut in a quality newspaper.",
+  flat: "A clean, modern flat editorial illustration: geometric simplified shapes, no outlines, a sophisticated muted palette (dusty blue, warm sand, terracotta, soft green), subtle paper grain, balanced composition with plenty of negative space.",
+  pencil: "A soft coloured-pencil editorial illustration: gentle hatching, warm muted colours on cream paper, quiet and detailed, like a magazine's feature illustration.",
 };
 
 const images = new OpenAiImages(key);

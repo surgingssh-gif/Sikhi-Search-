@@ -141,12 +141,12 @@ function Byline({ article, center = true }: { article: EditionArticle; center?: 
 }
 
 /** Hairline column rules: children side by side, divided as a newspaper divides its columns. */
-function Columns({ children, gap = 14, style, weights }: { children: ReactNode[]; gap?: number; style?: ViewStyle; weights?: number[] }) {
+function Columns({ children, gap = 14, style, weights, rules = true }: { children: ReactNode[]; gap?: number; style?: ViewStyle; weights?: number[]; rules?: boolean }) {
   const { colors } = useTheme();
   return (
     <View style={[{ flexDirection: "row", alignItems: "stretch" }, style]}>
       {children.map((c, n) => (
-        <View key={n} style={[{ flex: weights?.[n] ?? 1, minWidth: 0 }, n > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line, paddingLeft: gap, marginLeft: gap }]}>
+        <View key={n} style={[{ flex: weights?.[n] ?? 1, minWidth: 0 }, n > 0 && (rules ? { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line, paddingLeft: gap, marginLeft: gap } : { marginLeft: gap })]}>
           {c}
         </View>
       ))}
@@ -221,9 +221,9 @@ function Grid<T>({ items, perRow, render, keyOf, boxed = false }: { items: T[]; 
   const { colors } = useTheme();
   const rows = Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, r * perRow + perRow));
   return (
-    <View style={{ gap: boxed ? 12 : SPACE.xl }}>
+    <View style={{ gap: boxed ? 14 : SPACE.xl }}>
       {rows.map((row, r) => (
-        <Columns key={r} gap={boxed ? 12 : perRow > 1 ? 18 : 14} style={r > 0 && !boxed ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl } : undefined}>
+        <Columns key={r} rules={!boxed} gap={boxed ? 16 : perRow > 1 ? 18 : 14} style={r > 0 && !boxed ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl } : undefined}>
           {[...row.map((x) => <View key={keyOf(x)} style={{ flex: 1 }}>{render(x)}</View>), ...Array.from({ length: perRow - row.length }, (_, n) => <View key={`empty-${n}`} />)]}
         </Columns>
       ))}
@@ -243,18 +243,23 @@ function BriefsStrip({ briefs, perRow }: { briefs: EditionBrief[]; perRow: numbe
         keyOf={(b) => b.source.id}
         boxed
         render={(b) => (
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => openStory(b.source)}
-            style={{ flex: 1, gap: 4, padding: SPACE.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.surface }}
-          >
-            <Text variant="label" color="inkSoft" style={{ fontSize: 9.5 }}>
-              {b.kicker}
-            </Text>
-            <Text style={{ fontFamily: FONT.serifBold, fontSize: 15, lineHeight: 19, color: colors.ink }}>{b.headline}</Text>
-            <Text style={{ fontFamily: FONT.serif, fontSize: 13, lineHeight: 18, color: colors.inkSoft }} numberOfLines={4}>{b.text}</Text>
-            <Text variant="meta" color="inkFaint" style={{ fontSize: 10.5 }}>{`${outletName(b.source.outlet)} ›`}</Text>
-          </Pressable>
+          // A framed box with its section as a small tab on the top edge.
+          <View style={{ flex: 1, paddingTop: 9 }}>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => openStory(b.source)}
+              style={{ flex: 1, gap: 4, padding: SPACE.md, paddingTop: 20, borderWidth: 1, borderColor: colors.inkFaint, borderRadius: 8, backgroundColor: colors.surface }}
+            >
+              <View style={{ position: "absolute", top: -9, left: 12, backgroundColor: colors.inkSoft, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 3 }}>
+                <Text variant="label" style={{ fontSize: 9, color: colors.surface }}>
+                  {b.kicker}
+                </Text>
+              </View>
+              <Text style={{ fontFamily: FONT.serifBold, fontSize: 15, lineHeight: 19, color: colors.ink }}>{b.headline}</Text>
+              <Text style={{ fontFamily: FONT.serif, fontSize: 13, lineHeight: 18, color: colors.inkSoft }} numberOfLines={4}>{b.text}</Text>
+              <Text variant="meta" color="inkFaint" style={{ fontSize: 10.5 }}>{`${outletName(b.source.outlet)} ›`}</Text>
+            </Pressable>
+          </View>
         )}
       />
     </View>

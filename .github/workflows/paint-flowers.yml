@@ -5,6 +5,10 @@ name: Paint flowers
 
 on:
   workflow_dispatch:
+    inputs:
+      set:
+        description: "Which flowers: nitnem (Gurbani page) or punjab (Today page's Hukamnama box)"
+        default: nitnem
 
 permissions:
   contents: read
@@ -21,7 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Paint the flowers
-        run: npx tsx scripts/paint-flowers.ts flowers
+        run: npx tsx scripts/paint-flowers.ts flowers "${{ inputs.set }}"
         env:
           OPENAI_API_KEY: ${{ secrets.OPEN_AI_KEY || secrets.OPENAI_API_KEY }}
       - uses: actions/upload-artifact@v4

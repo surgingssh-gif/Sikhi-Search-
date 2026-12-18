@@ -3,7 +3,8 @@
  * flower for each bani, on a transparent background. Run by hand from
  * .github/workflows/paint-flowers.yml, which keeps them as a download; they
  * are then saved in apps/sikhe/assets/flowers. Costs about 40 cents.
- * Usage: tsx scripts/paint-flowers.ts <output folder>   (needs OPENAI_API_KEY)
+ * Usage: tsx scripts/paint-flowers.ts <output folder> [nitnem|punjab]   (needs OPENAI_API_KEY)
+ * "punjab" paints the flowers of the Today page's Hukamnama box instead.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 
@@ -17,7 +18,7 @@ const STYLE =
   "soft transparent washes with light pencil outlines and subtle colour blooms, painted on nothing: the background is fully transparent. " +
   "The flower fills the upper part of the frame and the stem runs down and out of the bottom edge. No vase, no ground, no shadow, no text, no signature, no frame.";
 
-const FLOWERS: Record<string, string> = {
+const NITNEM: Record<string, string> = {
   japji: "A white and pale yellow frangipani (plumeria) blossom with five rounded petals and a sunny yellow centre.",
   jaap: "A full, ruffled orange marigold with deep orange centre and fine feathery green leaves.",
   savaiye: "A small spray of white jasmine flowers and closed buds with glossy green leaves.",
@@ -26,6 +27,15 @@ const FLOWERS: Record<string, string> = {
   rehras: "A pink lotus flower in bloom, its petals fading from white to rose, on a tall stem with a curled leaf.",
   sohila: "A blue-violet iris with soft lavender falls and a touch of yellow.",
 };
+
+const PUNJAB: Record<string, string> = {
+  sarson: "A sprig of mustard (sarson) in flower: clusters of small four-petalled bright yellow blossoms and a few slim seed pods.",
+  cotton: "A single creamy-white cotton flower, its five soft petals just blushing pink at the base, with a broad lobed leaf.",
+  "morning-glory": "A blue morning glory: one open sky-blue trumpet flower with a pale centre, a curling tendril and a heart-shaped leaf.",
+  bougainvillea: "A small cluster of papery magenta-purple bougainvillea bracts with tiny white flowers inside, on a woody stem with oval leaves.",
+};
+
+const FLOWERS = process.argv[3] === "punjab" ? PUNJAB : NITNEM;
 
 async function paint(name: string, flower: string) {
   const res = await fetch("https://api.openai.com/v1/images/generations", {

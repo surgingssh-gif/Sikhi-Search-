@@ -1,38 +1,49 @@
 /**
- * Paints one scene in several candidate art styles, to compare before
- * changing the paper's house style. Run by .github/workflows/art-samples.yml,
- * which keeps the pictures as a download on the run's page.
- * Usage: tsx scripts/art-samples.ts <output folder>   (needs OPENAI_API_KEY)
+ * Test-paints the paper's illustrations before changing how they are made.
+ * Run by .github/workflows/art-samples.yml, which keeps the pictures as a
+ * download on the run's page.
+ *
+ * Usage: tsx scripts/art-samples.ts <output folder>
+ * Paints the six newest illustrated stories on the live site exactly as the
+ * daily build would (Claude briefs and checks each, the image model paints),
+ * so the result shows what new issues will look like.
+ * Needs ANTHROPIC_API_KEY and OPENAI_API_KEY.
  */
 import { mkdir, writeFile } from "node:fs/promises";
-import { HOUSE_STYLES, OpenAiImages } from "@ask-sikhi/core/art";
+import { AnthropicJsonLlm, type Edition, type LlmUsage } from "@ask-sikhi/core";
+import { illustrate, OpenAiImages } from "@ask-sikhi/core/art";
 
 const out = process.argv[2] ?? "art-samples";
 const key = process.env.OPENAI_API_KEY;
 if (!key) throw new Error("OPENAI_API_KEY is not set");
+if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not set");
 await mkdir(out, { recursive: true });
 
-const NEVER = "No text, letters, numbers, signs, logos, flags or watermarks anywhere. No religious symbols. Not a photograph, not photorealistic, no 3D rendering. No faces in detail.";
-const SCENE =
-  "Scene: a small white gurdwara on a quiet street in the early evening, marigold garlands framing its doorway, shoes lined neatly at the entrance, a lit window, two small distant figures in dastaars walking toward it, trees and a wide sky.";
-const STYLES: Record<string, string> = {
-  graphite:
-    "A highly detailed, realistic graphite pencil drawing in the manner of a courtroom or reportage artist: accurate perspective and proportions, true-to-life light and shadow, fine shading and texture, on off-white paper. Clearly a hand drawing, not a photograph.",
-  charcoal:
-    "A realistic charcoal drawing with rich tonal range: lifelike architecture and natural light, soft smudged shadows and crisp highlights, observed from life, on textured paper. Clearly drawn by hand, not a photograph.",
-  painting:
-    "A realistic oil painting in a documentary, naturalistic style: true-to-life colours, light and proportions, visible but restrained brushwork, like a contemporary realist painter's view of an ordinary street. Clearly a painting, not a photograph.",
-};
+const SITE = "https://surgingssh-gif.github.io/Sikhi-Search-/data/editions/";
+const index = (await (await fetch(`${SITE}index.json`)).json()) as { date: string }[];
+const stories = [];
+for (const { date } of index.slice(0, 3)) {
+  const edition = (await (await fetch(`${SITE}${date}.json`)).json()) as Edition;
+  stories.push(...edition.articles);
+}
 
+const llm = new AnthropicJsonLlm({});
 const images = new OpenAiImages(key);
-await Promise.all(
-  Object.entries(STYLES).map(async ([name, style]) => {
-    try {
-      const picture = await images.paint(`${style}\n\n${SCENE}\n\n${NEVER}`);
-      await writeFile(`${out}/${name}.webp`, picture.data);
-      console.log(`Painted ${name}.`);
-    } catch (err) {
-      console.error(`Couldn't paint ${name}: ${String(err).slice(0, 300)}`);
+const usages: LlmUsage[] = [];
+const taken: string[] = [];
+let n = 0;
+for (const article of stories.slice(0, 6)) {
+  n++;
+  try {
+    const made = await illustrate(article, images, llm, usages, console.log, taken);
+    if (!made) {
+      console.log(`${n}. No picture passed the check for "${article.headline}".`);
+      continue;
     }
-  }),
-);
+    await writeFile(`${out}/${n}-${article.slug.slice(0, 40)}.webp`, made.picture.data);
+    taken.push(made.alt);
+    console.log(`${n}. Painted "${article.headline}": ${made.alt}`);
+  } catch (err) {
+    console.error(`${n}. Couldn't paint "${article.headline}": ${String(err).slice(0, 300)}`);
+  }
+}

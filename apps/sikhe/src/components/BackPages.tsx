@@ -24,6 +24,8 @@ const DAY = 86_400_000;
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / DAY);
 /** Sized by its content, for stacked layouts where a box must not stretch or collapse. */
 const AUTO = { flexGrow: 0, flexShrink: 0, flexBasis: "auto" } as const;
+const GLORY = require("../../assets/flowers/morning-glory.png");
+const COTTON = require("../../assets/flowers/cotton.png");
 const RIPPLES_LIGHT = require("../../assets/patterns/ripples-light.png");
 const RIPPLES_DARK = require("../../assets/patterns/ripples-dark.png");
 
@@ -65,6 +67,9 @@ function HukamnamaCard({ fill }: { fill: boolean }) {
         <View style={[styles.top, styles.center, { flex: fill ? 1 : undefined, minHeight: 140, padding: SPACE.lg, backgroundColor: colors.sunken }]}>
           {/* Soft ripples, like the water of the sarovar. */}
           <RNImage source={dark ? RIPPLES_DARK : RIPPLES_LIGHT} resizeMode="repeat" style={styles.pattern} accessible={false} />
+          {/* A blue morning glory and a white cotton flower, low in the corners. */}
+          <Image source={GLORY} style={[styles.flower, { left: -2, bottom: -26, transform: [{ rotate: "-10deg" }] }]} contentFit="contain" accessible={false} />
+          <Image source={COTTON} style={[styles.flower, { right: -2, bottom: -26, transform: [{ scaleX: -1 }, { rotate: "-10deg" }] }]} contentFit="contain" accessible={false} />
           <View style={[styles.tag, { backgroundColor: colors.bg }]}>
             <Text variant="label" style={{ fontSize: 9.5, color: colors.accentInk }}>
               Today&apos;s Hukamnama
@@ -222,7 +227,8 @@ const styles = StyleSheet.create({
   card: { flex: 1, borderRadius: 14, padding: 6, shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } },
   top: { width: "100%", borderRadius: 10, overflow: "hidden" },
   center: { alignItems: "center", justifyContent: "center" },
-  verse: { paddingHorizontal: SPACE.sm, marginTop: SPACE.lg },
+  verse: { paddingHorizontal: 18, marginTop: SPACE.lg },
+  flower: { position: "absolute", width: 56, height: 84 },
   pattern: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
   tag: { position: "absolute", top: SPACE.sm, left: SPACE.sm, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   body: { flex: 1, padding: SPACE.sm, paddingTop: SPACE.md, gap: 4 },

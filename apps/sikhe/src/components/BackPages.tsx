@@ -91,8 +91,8 @@ function punjabiOf(v: Verse): string {
   return v.translations.find((x) => x.language === "pu")?.text ?? "";
 }
 
-/** Today's Hukamnama as a long strip across the section: the line on the ripples, its meaning beside it. */
-function HukamnamaStrip({ wide }: { wide: boolean }) {
+/** Today's Hukamnama as a card like the others: the line on the ripples on top, its meaning beneath. */
+function HukamnamaCard({ fill, topHeight }: { fill: boolean; topHeight: number }) {
   const { colors, dark } = useTheme();
   const [english, setEnglish] = useState(false);
   const { data } = useHukamnama();
@@ -107,42 +107,41 @@ function HukamnamaStrip({ wide }: { wide: boolean }) {
       onPress={() => router.push("/gurbani")}
       onHoverIn={() => setEnglish(true)}
       onHoverOut={() => setEnglish(false)}
-      style={[styles.card, AUTO, { backgroundColor: colors.bg, shadowColor: colors.ink }]}
+      style={[styles.card, fill ? { flex: 1 } : AUTO, { backgroundColor: colors.bg, shadowColor: colors.ink }]}
     >
-      <View style={[styles.top, styles.strip, { backgroundColor: colors.sunken, flexDirection: wide ? "row" : "column", minHeight: 0, paddingHorizontal: wide ? 80 : SPACE.lg, paddingVertical: wide ? SPACE.sm : SPACE.lg, paddingBottom: wide ? SPACE.sm : 48 }]}>
-        {/* Soft ripples, like the water of the sarovar, with a morning glory and a cotton flower at either end. */}
+      <View style={[styles.top, styles.center, { height: topHeight, paddingHorizontal: SPACE.lg, backgroundColor: colors.sunken }]}>
+        {/* Soft ripples, like the water of the sarovar, with a morning glory and a cotton flower in the corners. */}
         <RNImage source={dark ? RIPPLES_DARK : RIPPLES_LIGHT} resizeMode="repeat" style={styles.pattern} accessible={false} />
-        <Image source={GLORY} style={[styles.flower, styles.flowerSmall, { left: 8, bottom: -14, transform: [{ rotate: "-10deg" }] }]} contentFit="contain" accessible={false} />
-        <Image source={COTTON} style={[styles.flower, styles.flowerSmall, { right: 8, bottom: -14, transform: [{ scaleX: -1 }, { rotate: "-10deg" }] }]} contentFit="contain" accessible={false} />
+        <Image source={GLORY} style={[styles.flower, { left: -2, bottom: -26, transform: [{ rotate: "-10deg" }] }]} contentFit="contain" accessible={false} />
+        <Image source={COTTON} style={[styles.flower, { right: -2, bottom: -26, transform: [{ scaleX: -1 }, { rotate: "-10deg" }] }]} contentFit="contain" accessible={false} />
         <View style={[styles.tag, { backgroundColor: colors.bg }]}>
-          <Text variant="label" style={{ fontSize: 9, color: colors.accentInk }}>
+          <Text variant="label" style={{ fontSize: 9.5, color: colors.accentInk }}>
             Today&apos;s Hukamnama
           </Text>
         </View>
-        <View style={[styles.stripHalf, wide && { flex: 1.1 }]}>
-          <Text variant="gurmukhi" style={{ fontSize: wide ? 19 : 18, lineHeight: wide ? 28 : 30, textAlign: "center", color: colors.ink }} numberOfLines={wide ? 2 : 4}>
-            {first?.gurmukhi ?? "ਹੁਕਮਨਾਮਾ"}
+        <Text variant="gurmukhi" style={{ fontSize: 21, lineHeight: 36, textAlign: "center", color: colors.ink, marginTop: SPACE.lg, paddingHorizontal: 18 }} numberOfLines={3}>
+          {first?.gurmukhi ?? "ਹੁਕਮਨਾਮਾ"}
+        </Text>
+      </View>
+      {/* Its meaning beneath: Punjabi, and English on hover. */}
+      <View style={[styles.body, !fill && AUTO]}>
+        <Text variant="label" style={{ fontSize: 9.5, color: colors.inkSoft }}>
+          {showEnglish ? "Meaning" : fill ? "ਅਰਥ · hover for English" : "ਅਰਥ · Meaning"}
+        </Text>
+        {showEnglish ? (
+          <Text style={{ fontFamily: FONT.displayItalic, fontSize: 15, lineHeight: 22, color: colors.ink }} numberOfLines={3}>
+            {first ? englishOf(first) : "From Sri Darbar Sahib, Amritsar."}
           </Text>
-        </View>
-        {wide && <View style={[styles.stripRule, { backgroundColor: colors.rule }]} />}
-        <View style={[styles.stripHalf, wide && { flex: 1 }, { gap: 1 }]}>
-          <Text variant="label" style={{ fontSize: 9.5, color: colors.inkSoft, textAlign: "center" }}>
-            {showEnglish ? "Meaning" : wide ? "ਅਰਥ · hover for English" : "ਅਰਥ · Meaning"}
+        ) : (
+          <Text variant="gurmukhi" style={{ fontSize: 15, lineHeight: 24, color: colors.ink }} numberOfLines={3}>
+            {punjabi}
           </Text>
-          {showEnglish ? (
-            <Text style={{ fontFamily: FONT.displayItalic, fontSize: 13.5, lineHeight: 19, color: colors.ink, textAlign: "center" }} numberOfLines={2}>
-              {first ? englishOf(first) : "From Sri Darbar Sahib, Amritsar."}
-            </Text>
-          ) : (
-            <Text variant="gurmukhi" style={{ fontSize: 13.5, lineHeight: 21, color: colors.ink, textAlign: "center" }} numberOfLines={2}>
-              {punjabi}
-            </Text>
-          )}
-          <Text variant="meta" color="inkFaint" style={{ textAlign: "center" }} numberOfLines={1}>
-            Sri Darbar Sahib{shabad ? ` · Ang ${shabad.ang}` : ""}
-            {shabad?.writer ? ` · ${shabad.writer.english}` : ""}
-          </Text>
-        </View>
+        )}
+        <View style={{ flex: 1 }} />
+        <Text variant="meta" color="inkFaint" numberOfLines={1}>
+          Sri Darbar Sahib{shabad ? ` · Ang ${shabad.ang}` : ""}
+          {shabad?.writer ? ` · ${shabad.writer.english}` : ""}
+        </Text>
       </View>
     </Pressable>
   );
@@ -247,7 +246,7 @@ export function SikhWeek({ today }: { today: string }) {
   const past = history?.events[0];
   const gap = compact ? SPACE.sm : SPACE.md;
 
-  const hukam = <HukamnamaStrip wide={!compact} />;
+  const hukam = <HukamnamaCard fill={wide} topHeight={topHeight} />;
   const dayCards = days.map((e) => (
     <View key={e.id} style={{ flex: 1 }}>
       <DayCard event={e} today={today} topHeight={topHeight} compact={compact} />
@@ -265,20 +264,19 @@ export function SikhWeek({ today }: { today: string }) {
           <More label="History" href="/history" />
         </View>
       </View>
-      <View style={{ gap }}>
-        {hukam}
-        {wide ? (
-          <View style={[styles.row, { gap }]}>
-            {dayCards}
-            {hist && <View style={{ flex: 1 }}>{hist}</View>}
-          </View>
-        ) : (
-          <>
-            {dayCards.length > 0 && <View style={[styles.row, { gap }]}>{dayCards}</View>}
-            {hist}
-          </>
-        )}
-      </View>
+      {wide ? (
+        <View style={[styles.row, { gap }]}>
+          <View style={{ flex: 1.35 }}>{hukam}</View>
+          {dayCards}
+          {hist && <View style={{ flex: 1.2 }}>{hist}</View>}
+        </View>
+      ) : (
+        <View style={{ gap }}>
+          {hukam}
+          {dayCards.length > 0 && <View style={[styles.row, { gap }]}>{dayCards}</View>}
+          {hist}
+        </View>
+      )}
       <Text variant="meta" color="inkFaint">
         Paintings of the coming days: classical Sikh art from Wikimedia Commons.
       </Text>
@@ -303,10 +301,6 @@ const styles = StyleSheet.create({
   card: { flex: 1, borderRadius: 14, padding: 6, shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } },
   top: { width: "100%", borderRadius: 10, overflow: "hidden" },
   center: { alignItems: "center", justifyContent: "center" },
-  strip: { alignItems: "center", paddingVertical: SPACE.lg, paddingHorizontal: 72, gap: SPACE.lg, minHeight: 120 },
-  stripHalf: { alignItems: "center", justifyContent: "center", paddingTop: 2 },
-  flowerSmall: { width: 42, height: 63 },
-  stripRule: { width: 1, alignSelf: "stretch", marginVertical: SPACE.sm, opacity: 0.6 },
   more: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 14, padding: SPACE.md, gap: SPACE.sm },
   flower: { position: "absolute", width: 56, height: 84 },
   pattern: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },

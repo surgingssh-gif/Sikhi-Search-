@@ -100,7 +100,6 @@ function HukamnamaStrip({ wide }: { wide: boolean }) {
   const first = shabad ? openingLines(shabad.verses, 1)[0] : undefined;
   const punjabi = first ? punjabiOf(first) : "";
   const showEnglish = english || !punjabi;
-  const gold = dark ? "#C9A56A" : "#A9864B";
   return (
     <Pressable
       accessibilityRole="link"
@@ -110,35 +109,32 @@ function HukamnamaStrip({ wide }: { wide: boolean }) {
       onHoverOut={() => setEnglish(false)}
       style={[styles.card, AUTO, { backgroundColor: colors.bg, shadowColor: colors.ink }]}
     >
-      <View style={[styles.top, styles.strip, { backgroundColor: dark ? "#2A251C" : "#F6F1E6", flexDirection: wide ? "row" : "column", paddingHorizontal: wide ? 96 : SPACE.xl, paddingVertical: wide ? 30 : SPACE.xl, paddingBottom: wide ? 30 : 64 }]}>
+      <View style={[styles.top, styles.strip, { backgroundColor: colors.sunken, flexDirection: wide ? "row" : "column", minHeight: 0, paddingHorizontal: wide ? 80 : SPACE.lg, paddingVertical: wide ? SPACE.sm : SPACE.lg, paddingBottom: wide ? SPACE.sm : 48 }]}>
         {/* Soft ripples, like the water of the sarovar, with a morning glory and a cotton flower at either end. */}
         <RNImage source={dark ? RIPPLES_DARK : RIPPLES_LIGHT} resizeMode="repeat" style={styles.pattern} accessible={false} />
-        {/* A fine gold double frame, like a printed panel. */}
-        <View pointerEvents="none" style={[styles.frame, { inset: 6, borderColor: gold }]} />
-        <View pointerEvents="none" style={[styles.frame, { inset: 10, borderColor: gold, opacity: 0.7 }]} />
-        <Image source={GLORY} style={[styles.flower, { left: 12, bottom: -14, transform: [{ rotate: "-10deg" }] }]} contentFit="contain" accessible={false} />
-        <Image source={COTTON} style={[styles.flower, { right: 12, bottom: -14, transform: [{ scaleX: -1 }, { rotate: "-10deg" }] }]} contentFit="contain" accessible={false} />
-        <View style={[styles.tag, { top: 18, left: 18, backgroundColor: colors.bg }]}>
-          <Text variant="label" style={{ fontSize: 9.5, color: gold }}>
+        <Image source={GLORY} style={[styles.flower, styles.flowerSmall, { left: 8, bottom: -14, transform: [{ rotate: "-10deg" }] }]} contentFit="contain" accessible={false} />
+        <Image source={COTTON} style={[styles.flower, styles.flowerSmall, { right: 8, bottom: -14, transform: [{ scaleX: -1 }, { rotate: "-10deg" }] }]} contentFit="contain" accessible={false} />
+        <View style={[styles.tag, { backgroundColor: colors.bg }]}>
+          <Text variant="label" style={{ fontSize: 9, color: colors.accentInk }}>
             Today&apos;s Hukamnama
           </Text>
         </View>
         <View style={[styles.stripHalf, wide && { flex: 1.1 }]}>
-          <Text variant="gurmukhi" style={{ fontSize: wide ? 28 : 21, lineHeight: wide ? 46 : 36, textAlign: "center", color: colors.ink }} numberOfLines={wide ? 2 : 4}>
+          <Text variant="gurmukhi" style={{ fontSize: wide ? 19 : 18, lineHeight: wide ? 28 : 30, textAlign: "center", color: colors.ink }} numberOfLines={wide ? 2 : 4}>
             {first?.gurmukhi ?? "ਹੁਕਮਨਾਮਾ"}
           </Text>
         </View>
-        {wide && <View style={[styles.stripRule, { backgroundColor: gold }]} />}
-        <View style={[styles.stripHalf, wide && { flex: 1 }, { gap: 4 }]}>
+        {wide && <View style={[styles.stripRule, { backgroundColor: colors.rule }]} />}
+        <View style={[styles.stripHalf, wide && { flex: 1 }, { gap: 1 }]}>
           <Text variant="label" style={{ fontSize: 9.5, color: colors.inkSoft, textAlign: "center" }}>
             {showEnglish ? "Meaning" : wide ? "ਅਰਥ · hover for English" : "ਅਰਥ · Meaning"}
           </Text>
           {showEnglish ? (
-            <Text style={{ fontFamily: FONT.displayItalic, fontSize: 15, lineHeight: 22, color: colors.ink, textAlign: "center" }} numberOfLines={3}>
+            <Text style={{ fontFamily: FONT.displayItalic, fontSize: 13.5, lineHeight: 19, color: colors.ink, textAlign: "center" }} numberOfLines={2}>
               {first ? englishOf(first) : "From Sri Darbar Sahib, Amritsar."}
             </Text>
           ) : (
-            <Text variant="gurmukhi" style={{ fontSize: 15, lineHeight: 24, color: colors.ink, textAlign: "center" }} numberOfLines={3}>
+            <Text variant="gurmukhi" style={{ fontSize: 13.5, lineHeight: 21, color: colors.ink, textAlign: "center" }} numberOfLines={2}>
               {punjabi}
             </Text>
           )}
@@ -308,8 +304,8 @@ const styles = StyleSheet.create({
   top: { width: "100%", borderRadius: 10, overflow: "hidden" },
   center: { alignItems: "center", justifyContent: "center" },
   strip: { alignItems: "center", paddingVertical: SPACE.lg, paddingHorizontal: 72, gap: SPACE.lg, minHeight: 120 },
-  stripHalf: { alignItems: "center", justifyContent: "center", paddingTop: SPACE.md },
-  frame: { position: "absolute", borderWidth: 1, borderRadius: 6 },
+  stripHalf: { alignItems: "center", justifyContent: "center", paddingTop: 2 },
+  flowerSmall: { width: 42, height: 63 },
   stripRule: { width: 1, alignSelf: "stretch", marginVertical: SPACE.sm, opacity: 0.6 },
   more: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 14, padding: SPACE.md, gap: SPACE.sm },
   flower: { position: "absolute", width: 56, height: 84 },

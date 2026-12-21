@@ -1304,7 +1304,14 @@ export function Desk({ kind, edition }: { kind: DeskKind; edition: Edition }) {
   const shown = filter ? all.filter((p) => deskFilterOf(kind, p) === filter) : all;
   // The featured six: stories Sikhe wrote with a picture, newest first, so the grid's rows stay even; text-only stories fill in only when there aren't six.
   const written = shown.filter((p): p is Extract<Piece, { kind: "article" }> => p.kind === "article");
-  const pictured = written.filter((p) => p.image);
+  // A photograph appears once in the grid; another story with the same one runs in the list below.
+  const seenPictures = new Set<string>();
+  const pictured = written.filter((p) => {
+    const key = p.image && (p.image.kind === "photo" ? p.image.source ?? p.image.file : p.image.file);
+    if (!key || seenPictures.has(key)) return false;
+    seenPictures.add(key);
+    return true;
+  });
   const featured = [...pictured, ...written.filter((p) => !p.image)].slice(0, FEATURED).sort((a, b) => Number(!a.image) - Number(!b.image) || b.date.localeCompare(a.date));
   const rest = shown.filter((p) => !featured.includes(p as never));
   const pages = Math.max(1, Math.ceil(rest.length / DESK_PAGE));

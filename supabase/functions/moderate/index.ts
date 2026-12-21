@@ -18,7 +18,7 @@ const BATCH = 25;
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("POST only", { status: 405 });
   const secret = Deno.env.get("MODERATION_SECRET");
-  if (!secret || req.headers.get("x-moderation-secret") !== secret) return new Response("Forbidden", { status: 403 });
+  if (!secret || !sameSecret(req.headers.get("x-moderation-secret") ?? "", secret)) return new Response("Forbidden", { status: 403 });
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -115,3 +115,12 @@ Deno.serve(async (req) => {
 
   return Response.json({ screened: done, spent_today_usd: Number(spent.toFixed(4)), budget_usd: budget });
 });
+
+/** Compares two secrets in constant time, so the check doesn't leak how much of a guess was right. */
+function sameSecret(given: string, expected: string): boolean {
+  const a = new TextEncoder().encode(given);
+  const b = new TextEncoder().encode(expected);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ b[i]!;
+  return diff === 0;
+}

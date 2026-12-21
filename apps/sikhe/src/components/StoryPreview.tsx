@@ -82,6 +82,7 @@ function Sheet({ story, onClose }: { story: Story; onClose: () => void }) {
               transition={200}
               onError={() => setPhotoFailed(true)}
               accessibilityIgnoresInvertColors
+              accessible={false}
             />
           )}
 

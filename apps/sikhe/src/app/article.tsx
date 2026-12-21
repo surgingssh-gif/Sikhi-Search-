@@ -37,6 +37,7 @@ export default function ArticleScreen() {
               style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: RADIUS.md, backgroundColor: colors.sunken }}
               contentFit="contain"
               accessibilityIgnoresInvertColors
+              accessibilityLabel={`Image from the Wikipedia article ${article.title}`}
             />
           )}
           {article.sections.map((s, n) => (

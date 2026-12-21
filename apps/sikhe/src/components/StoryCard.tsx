@@ -152,6 +152,7 @@ export function Thumb({ item, width, height }: { item: NewsItem; width: number; 
       transition={200}
       onError={() => setFailed(true)}
       accessibilityIgnoresInvertColors
+      accessible={false}
     />
   );
 }

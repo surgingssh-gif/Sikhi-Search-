@@ -17,7 +17,7 @@ export function ArticleRow({ item }: { item: WikiSummary }) {
     <Link href={articleHref(item.title)} asChild>
       <Pressable accessibilityRole="link" style={styles.row}>
         {item.thumbnail ? (
-          <Image source={item.thumbnail} style={[styles.thumb, { backgroundColor: colors.sunken }]} contentFit="cover" />
+          <Image source={item.thumbnail} style={[styles.thumb, { backgroundColor: colors.sunken }]} contentFit="cover" accessible={false} />
         ) : (
           <View style={[styles.thumb, styles.noThumb, { backgroundColor: colors.sunken }]}>
             <Ionicons name="time-outline" size={22} color={colors.inkFaint} />
@@ -53,7 +53,7 @@ export function CollectionCarousel({ collection }: { collection: HistoryCollecti
           <Link key={item.title} href={articleHref(item.title)} asChild>
             <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.card, { backgroundColor: colors.surface, borderColor: colors.line }])}>
               {item.thumbnail ? (
-                <Image source={item.thumbnail} style={[styles.cardImage, { backgroundColor: colors.sunken }]} contentFit="cover" contentPosition="top" />
+                <Image source={item.thumbnail} style={[styles.cardImage, { backgroundColor: colors.sunken }]} contentFit="cover" contentPosition="top" accessible={false} />
               ) : (
                 <View style={[styles.cardImage, styles.noThumb, { backgroundColor: colors.accentWash }]}>
                   <Ionicons name="time-outline" size={28} color={colors.accentInk} />

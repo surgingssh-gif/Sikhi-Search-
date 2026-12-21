@@ -93,10 +93,13 @@ function columns<T extends { text: string }>(items: T[], n: number): T[][] {
 }
 
 /** Newspaper column text: justified and hyphenated on the web for the article page; ragged right on the front, which reads more easily in narrow columns. */
+/** Headlines wrap in even lines on the web, rather than leaving one word alone on the last. */
+const BALANCE = (Platform.OS === "web" ? { textWrap: "balance" } : {}) as TextStyle;
+
 function useColumnType(size: number, justify = true): TextStyle {
   const { colors } = useTheme();
   const web = Platform.OS === "web" ? ({ textAlign: justify ? "justify" : "left", hyphens: "auto", WebkitHyphens: "auto" } as TextStyle) : null;
-  return { fontFamily: FONT.serif, fontSize: size, lineHeight: Math.round(size * 1.5), color: colors.ink, ...web };
+  return { fontFamily: FONT.serif, fontSize: size, lineHeight: Math.round(size * 1.6), color: colors.ink, ...web };
 }
 
 /**
@@ -136,9 +139,9 @@ function Picture({ picture, compact = false, bare = false, aspect }: { picture: 
 function Kicker({ article, art, center }: { article: EditionArticle; art: Art; center?: boolean }) {
   const place = article.map?.caption?.toUpperCase() ?? datelineOf(article, art);
   return (
-    <Text variant="label" color={article.tone === "good" ? "accentInk" : "danger"} style={[{ fontSize: 9.5 }, center && { textAlign: "center" }]}>
+    <Text variant="label" color={article.tone === "good" ? "accentInk" : "danger"} style={[{ fontSize: 10, letterSpacing: 0.9 }, center && { textAlign: "center" }]}>
       {article.kicker}
-      {place ? <Text variant="label" color="inkFaint" style={{ fontSize: 9.5 }}>{`  ·  ${place}`}</Text> : null}
+      {place ? <Text variant="label" color="inkFaint" style={{ fontSize: 10, letterSpacing: 0.9 }}>{`  ·  ${place}`}</Text> : null}
     </Text>
   );
 }
@@ -273,7 +276,7 @@ function BriefsStrip({ briefs, perRow }: { briefs: EditionBrief[]; perRow: numbe
                   {b.kicker}
                 </Text>
               </View>
-              <Text style={{ fontFamily: FONT.serifBold, fontSize: 15, lineHeight: 19, color: colors.ink }}>{b.headline}</Text>
+              <Text style={[{ fontFamily: FONT.headline, fontSize: 15.5, lineHeight: 20, color: colors.ink }, BALANCE]}>{b.headline}</Text>
               <Text style={{ fontFamily: FONT.serif, fontSize: 13, lineHeight: 18, color: colors.inkSoft }} numberOfLines={4}>{b.text}</Text>
               <Text variant="meta" color="inkFaint" style={{ fontSize: 10.5 }}>{`${outletName(b.source.outlet)} ›`}</Text>
             </Pressable>
@@ -371,7 +374,7 @@ function StoryRow({ edition, article, art, wide }: { edition: Edition; article: 
         <Link href={articleHref(edition.date, article.slug)} asChild>
           <Pressable accessibilityRole="link">
             {(state) => (
-              <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: -0.2, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={2}>
+              <Text accessibilityRole="header" style={{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * 1.22), letterSpacing: -0.12, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={2}>
                 {article.headline}
               </Text>
             )}
@@ -417,7 +420,7 @@ function imageOf(article: EditionArticle): FrontImage {
 
 function FrontPicture({ image, aspect }: { image: NonNullable<FrontImage>; aspect: number }) {
   const { colors } = useTheme();
-  const credit: TextStyle = { fontFamily: FONT.sans, fontSize: 10, lineHeight: 13, color: colors.inkFaint };
+  const credit: TextStyle = { fontFamily: FONT.sans, fontSize: 10.5, lineHeight: 14, color: colors.inkFaint };
   return (
     <View style={{ gap: 5, marginBottom: 4 }}>
       <Image source={editionFileUrl(image.file)} style={{ width: "100%", aspectRatio: aspect, backgroundColor: colors.sunken }} contentFit="cover" transition={250} accessibilityLabel={image.alt} />
@@ -441,7 +444,7 @@ function Headline({ article, size, hovered, lines = 4 }: { article: EditionArtic
   const { colors } = useTheme();
   const big = size >= 30;
   return (
-    <Text accessibilityRole="header" numberOfLines={lines} style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * (big ? 1.08 : 1.18)), letterSpacing: big ? -0.04 * size : -0.2, color: colors.ink, textDecorationLine: hovered ? "underline" : "none" }}>
+    <Text accessibilityRole="header" numberOfLines={lines} style={[{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * (big ? 1.1 : 1.22)), letterSpacing: big ? -0.022 * size : -0.12, color: colors.ink, textDecorationLine: hovered ? "underline" : "none", textDecorationColor: colors.inkFaint }, BALANCE]}>
       {article.headline}
     </Text>
   );
@@ -450,7 +453,7 @@ function Headline({ article, size, hovered, lines = 4 }: { article: EditionArtic
 function Dek({ article, size, lines }: { article: EditionArticle; size: number; lines: number }) {
   const { colors } = useTheme();
   return (
-    <Text numberOfLines={lines} style={{ fontFamily: FONT.displayItalic, fontSize: size, lineHeight: Math.round(size * 1.42), color: colors.inkSoft }}>
+    <Text numberOfLines={lines} style={{ fontFamily: FONT.displayItalic, fontSize: size, lineHeight: Math.round(size * 1.48), color: colors.inkSoft }}>
       {article.dek}
     </Text>
   );
@@ -474,7 +477,7 @@ function Opening({ article, art, paragraph = 0, lines, dateline = true }: { arti
 function StoryLink({ story, children }: { story: FrontStory; children: (hovered: boolean) => ReactNode }) {
   return (
     <Link href={articleHref(story.edition.date, story.article.slug)} asChild>
-      <Pressable accessibilityRole="link" style={{ gap: 7 }}>
+      <Pressable accessibilityRole="link" style={{ gap: 8 }}>
         {(state) => children(!!(state as { hovered?: boolean }).hovered)}
       </Pressable>
     </Link>
@@ -482,13 +485,12 @@ function StoryLink({ story, children }: { story: FrontStory; children: (hovered:
 }
 
 /** The lead: led by its photograph when it has a good one, otherwise by its type. */
-function LeadStory({ story, art, wide, narrow }: { story: FrontStory; art: Art; wide: boolean; narrow: boolean }) {
+function LeadStory({ story, art, wide, narrow, image }: { story: FrontStory; art: Art; wide: boolean; narrow: boolean; image: FrontImage }) {
   const { colors } = useTheme();
   const { article, edition } = story;
-  const image = imageOf(article);
   if (image) {
     return (
-      <View style={{ gap: SPACE.sm }}>
+      <View style={{ gap: SPACE.md }}>
         <StoryLink story={story}>
           {(hovered) => (
             <>
@@ -511,7 +513,7 @@ function LeadStory({ story, art, wide, narrow }: { story: FrontStory; art: Art; 
         {(hovered) => (
           <>
             <Kicker article={article} art={art} />
-            <Headline article={article} size={narrow ? 30 : wide ? 46 : 38} hovered={hovered} lines={5} />
+            <Headline article={article} size={narrow ? 30 : wide ? 44 : 38} hovered={hovered} lines={5} />
             <Dek article={article} size={narrow ? 17 : 20} lines={4} />
           </>
         )}
@@ -521,15 +523,19 @@ function LeadStory({ story, art, wide, narrow }: { story: FrontStory; art: Art; 
         <Opening article={article} art={art} lines={6} />
       ) : (
         <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md }}>
-          <Columns gap={18}>
-            <View style={{ gap: SPACE.sm }}>
-              <Opening article={article} art={art} lines={8} />
-              <Opening article={article} art={art} paragraph={1} lines={6} dateline={false} />
-            </View>
-            <View style={{ gap: SPACE.sm }}>
-              <Opening article={article} art={art} paragraph={2} lines={7} dateline={false} />
-              <Opening article={article} art={art} paragraph={3} lines={7} dateline={false} />
-            </View>
+          <Columns gap={24}>
+            {[0, 1].map((col) => {
+              const shown = Math.min(article.paragraphs.length, 6);
+              const half = Math.ceil(shown / 2);
+              const range = col === 0 ? [0, half] : [half, shown];
+              return (
+                <View key={col} style={{ gap: SPACE.md }}>
+                  {Array.from({ length: range[1]! - range[0]! }, (_, n) => range[0]! + n).map((i) => (
+                    <Opening key={i} article={article} art={art} paragraph={i} lines={9} dateline={i === 0} />
+                  ))}
+                </View>
+              );
+            })}
           </Columns>
         </View>
       )}
@@ -541,17 +547,16 @@ function LeadStory({ story, art, wide, narrow }: { story: FrontStory; art: Art; 
 }
 
 /** A story beside the lead: a picture and headline, or a headline and summary. */
-function RailStory({ story, art }: { story: FrontStory; art: Art }) {
+function RailStory({ story, art, image }: { story: FrontStory; art: Art; image: FrontImage }) {
   const { article } = story;
-  const image = imageOf(article);
   return (
-    <View style={{ gap: SPACE.sm }}>
+    <View style={{ gap: SPACE.md }}>
       <StoryLink story={story}>
         {(hovered) => (
           <>
             {image && <FrontPicture image={image} aspect={3 / 2} />}
             <Kicker article={article} art={art} />
-            <Headline article={article} size={image ? 19 : 21} hovered={hovered} />
+            <Headline article={article} size={image ? 20 : 22} hovered={hovered} />
             <Dek article={article} size={14} lines={image ? 2 : 4} />
           </>
         )}
@@ -562,17 +567,16 @@ function RailStory({ story, art }: { story: FrontStory; art: Art }) {
 }
 
 /** A story in the row below. Without a picture it carries more of its text, so the row reads evenly. */
-function RowStory({ story, art, narrow, mixed }: { story: FrontStory; art: Art; narrow: boolean; mixed: boolean }) {
+function RowStory({ story, art, narrow, mixed, image }: { story: FrontStory; art: Art; narrow: boolean; mixed: boolean; image: FrontImage }) {
   const { article } = story;
-  const image = imageOf(article);
   return (
-    <View style={{ gap: SPACE.sm, flex: 1 }}>
+    <View style={{ gap: SPACE.md, flex: 1 }}>
       <StoryLink story={story}>
         {(hovered) => (
           <>
             {image && <FrontPicture image={image} aspect={3 / 2} />}
             <Kicker article={article} art={art} />
-            <Headline article={article} size={narrow ? 21 : image ? 17 : 20} hovered={hovered} />
+            <Headline article={article} size={narrow ? 22 : image ? 18 : 20} hovered={hovered} />
             <Dek article={article} size={13.5} lines={image ? 2 : 4} />
           </>
         )}
@@ -584,9 +588,8 @@ function RowStory({ story, art, narrow, mixed }: { story: FrontStory; art: Art; 
 }
 
 /** One story given the whole width: picture or opening beside the headline. */
-function WideStory({ story, art }: { story: FrontStory; art: Art }) {
+function WideStory({ story, art, image }: { story: FrontStory; art: Art; image: FrontImage }) {
   const { article } = story;
-  const image = imageOf(article);
   return (
     <Columns gap={18} weights={[1, 1]}>
       <StoryLink story={story}>
@@ -612,6 +615,18 @@ function WideStory({ story, art }: { story: FrontStory; art: Art }) {
 function AdaptiveFront({ front, art, wide, narrow }: { front: FrontStory[]; art: Art; wide: boolean; narrow: boolean }) {
   const { colors } = useTheme();
   const key = (f: FrontStory) => `${f.edition.date}/${f.article.slug}`;
+  // Photographs wherever a good one exists; at most one labelled illustration on the page, so they never repeat.
+  const pictures = new Map<FrontStory, FrontImage>();
+  let illustrated = false;
+  for (const f of front) {
+    const image = imageOf(f.article);
+    if (image?.kind === "concept" && illustrated) pictures.set(f, null);
+    else {
+      if (image?.kind === "concept") illustrated = true;
+      pictures.set(f, image);
+    }
+  }
+  const imageOf_ = (f: FrontStory) => pictures.get(f) ?? null;
   const [lead, ...others] = front;
   if (!lead) return null;
   const rule: ViewStyle = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl };
@@ -619,9 +634,9 @@ function AdaptiveFront({ front, art, wide, narrow }: { front: FrontStory[]; art:
   if (!wide) {
     return (
       <View style={{ gap: SPACE.xl }}>
-        <LeadStory story={lead} art={art} wide={false} narrow={narrow} />
+        <LeadStory story={lead} art={art} wide={false} narrow={narrow} image={imageOf_(lead)} />
         <View style={rule}>
-          <Grid items={others} perRow={narrow ? 1 : 2} keyOf={key} render={(f) => <RowStory story={f} art={art} narrow={narrow} mixed={!narrow} />} />
+          <Grid items={others} perRow={narrow ? 1 : 2} keyOf={key} render={(f) => <RowStory story={f} art={art} narrow={narrow} mixed={!narrow} image={imageOf_(f)} />} />
         </View>
       </View>
     );
@@ -631,20 +646,20 @@ function AdaptiveFront({ front, art, wide, narrow }: { front: FrontStory[]; art:
   // of them goes first (a photograph before an illustration) so the top of the page has one image,
   // and the other is a text story, so the column stays no taller than the lead.
   const candidates = others.slice(0, 3);
-  const kind = (f: FrontStory) => imageOf(f.article)?.kind;
+  const kind = (f: FrontStory) => imageOf_(f)?.kind;
   const pictured = candidates.find((f) => kind(f) === "photo") ?? candidates.find((f) => kind(f) === "concept");
-  const rail = !imageOf(lead.article) && pictured ? [pictured, candidates.find((f) => f !== pictured && !kind(f)) ?? candidates.find((f) => f !== pictured)!].filter(Boolean) : candidates.slice(0, 2);
+  const rail = !imageOf_(lead) && pictured ? [pictured, candidates.find((f) => f !== pictured && !kind(f)) ?? candidates.find((f) => f !== pictured)!].filter(Boolean) : candidates.slice(0, 2);
   const rest = others.filter((f) => !rail.includes(f));
-  const mixed = rest.some((f) => imageOf(f.article)) && rest.some((f) => !imageOf(f.article));
+  const mixed = rest.some((f) => imageOf_(f)) && rest.some((f) => !imageOf_(f));
 
   return (
     <View style={{ gap: SPACE.xl }}>
       <Columns gap={22} weights={[2, 1]}>
-        <LeadStory story={lead} art={art} wide narrow={false} />
+        <LeadStory story={lead} art={art} wide narrow={false} image={imageOf_(lead)} />
         <View style={{ gap: SPACE.lg }}>
           {rail.map((f, n) => (
             <View key={key(f)} style={n > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg } : undefined}>
-              <RailStory story={f} art={art} />
+              <RailStory story={f} art={art} image={imageOf_(f)} />
             </View>
           ))}
         </View>
@@ -652,9 +667,9 @@ function AdaptiveFront({ front, art, wide, narrow }: { front: FrontStory[]; art:
       {rest.length > 0 && (
         <View style={rule}>
           {rest.length === 1 ? (
-            <WideStory story={rest[0]!} art={art} />
+            <WideStory story={rest[0]!} art={art} image={imageOf_(rest[0]!)} />
           ) : (
-            <Grid items={rest} perRow={Math.min(rest.length, 4)} keyOf={key} render={(f) => <RowStory story={f} art={art} narrow={false} mixed={mixed} />} />
+            <Grid items={rest} perRow={Math.min(rest.length, 4)} keyOf={key} render={(f) => <RowStory story={f} art={art} narrow={false} mixed={mixed} image={imageOf_(f)} />} />
           )}
         </View>
       )}
@@ -684,7 +699,7 @@ function StoryCard({ edition, article, art, narrow, compact = false, variant }: 
                 </View>
               )}
               <Kicker article={article} art={art} />
-              <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * (lead ? 1.12 : 1.18)), letterSpacing: lead ? -0.6 : -0.2, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={3}>
+              <Text accessibilityRole="header" style={{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * (lead ? 1.12 : 1.22)), letterSpacing: lead ? -0.5 : -0.12, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={3}>
                 {article.headline}
               </Text>
               {(!side || !pictured) && (
@@ -750,7 +765,7 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
   const paragraph = (p: EditionParagraph, n: number) => (
     <View key={n}>
       {p.subhead ? (
-        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 21 : 23, lineHeight: narrow ? 27 : 30, color: colors.ink, marginTop: SPACE.lg, marginBottom: SPACE.md }}>
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.headline, fontSize: narrow ? 21 : 23, lineHeight: narrow ? 27 : 30, color: colors.ink, marginTop: SPACE.lg, marginBottom: SPACE.md }}>
           {p.subhead}
         </Text>
       ) : null}
@@ -795,7 +810,7 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
           <Text style={[label, { color: colors.inkFaint }]}>›</Text>
           <Text style={[label, { color: article.tone === "good" ? colors.accentInk : colors.danger }]}>{article.kicker}</Text>
         </View>
-        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.12), letterSpacing: narrow ? -0.3 : -0.7, color: colors.ink }}>
+        <Text accessibilityRole="header" style={[{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * 1.12), letterSpacing: narrow ? -0.3 : -0.8, color: colors.ink }, BALANCE]}>
           {article.headline}
         </Text>
         <Text style={{ fontFamily: FONT.serif, fontSize: narrow ? 18 : 20.5, lineHeight: narrow ? 26 : 29, color: colors.inkSoft }}>{article.dek}</Text>
@@ -855,7 +870,7 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
                 <>
                   <View style={{ flex: 1, gap: 6 }}>
                     <Text style={[label, { color: colors.accentInk }]}>Next story</Text>
-                    <Text style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 20 : 23, lineHeight: narrow ? 26 : 29, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>{next.headline}</Text>
+                    <Text style={{ fontFamily: FONT.headline, fontSize: narrow ? 20 : 23, lineHeight: narrow ? 26 : 29, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>{next.headline}</Text>
                   </View>
                   <Text style={{ fontFamily: FONT.serif, fontSize: 30, color: colors.inkFaint }}>›</Text>
                 </>
@@ -897,7 +912,7 @@ export function BackIssues({ current }: { current: string }) {
               <Link key={e.date} href={`/issue/${e.date}` as Href} asChild>
                 <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.entry, { borderBottomColor: colors.line }])}>
                   <Text variant="meta" style={{ fontSize: 10.5 }}>{`No. ${e.issue}  ·  ${dateLine(e.date)}`}</Text>
-                  <Text style={{ fontFamily: FONT.serifBold, fontSize: 15, lineHeight: 19, color: colors.ink }} numberOfLines={2}>{e.headline}</Text>
+                  <Text style={{ fontFamily: FONT.headline, fontSize: 15, lineHeight: 20, color: colors.ink }} numberOfLines={2}>{e.headline}</Text>
                 </Pressable>
               </Link>
             ))}

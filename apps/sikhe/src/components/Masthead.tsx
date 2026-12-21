@@ -171,14 +171,14 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
         {!narrow && (
           <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1 }}>
             <WorldClocks />
-            <View style={[styles.clock, { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line }]}>
+            {ears && <View style={[styles.clock, { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line }]}>
               <Text variant="meta" color="inkFaint" style={styles.clockCity}>
                 Sunrise, Amritsar
               </Text>
               <Text variant="meta" color="ink" style={{ fontFamily: FONT.sansBold }}>
                 {amritsarSunrise(now)}
               </Text>
-            </View>
+            </View>}
           </View>
         )}
         <View style={[styles.topbarRight, narrow && { flex: 1, justifyContent: "flex-end" }]}>
@@ -194,13 +194,13 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
             <HukamnamaEar />
           </View>
         )}
-        <View style={[{ alignItems: "center", gap: 6 }, narrow && { flex: 1 }]}>
+        <View style={[{ alignItems: "center", gap: 5 }, narrow && { flex: 1 }]}>
           <Link href="/" asChild>
             <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
-              <Wordmark size={narrow ? 34 : paper ? 46 : 40} />
+              <Wordmark size={narrow ? 42 : paper ? 58 : 50} />
             </Pressable>
           </Link>
-          <Text variant="meta" color="inkSoft" style={{ textAlign: "center", marginTop: 2 }}>
+          <Text variant="meta" color="inkSoft" style={{ textAlign: "center", marginTop: 1, letterSpacing: 0.2 }}>
             {date}
             {ns ? <Text variant="meta" color="inkFaint">{`  ·  ${ns.label}`}</Text> : null}
           </Text>
@@ -231,10 +231,18 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
           const active = s.match(path);
           return (
             <Link key={s.label} href={s.href} asChild>
-              <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} style={StyleSheet.flatten([styles.section, { borderBottomColor: active ? colors.ink : "transparent" }])}>
-                <Text variant="meta" color={active ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 12, letterSpacing: 0.3 }}>
-                  {s.label}
-                </Text>
+              <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} style={styles.section}>
+                {(state) => {
+                  // Active: ink and a 2-point rule under it. Hover: ink, and a hairline that hints at the rule.
+                  const hovered = !active && !!(state as { hovered?: boolean }).hovered;
+                  return (
+                    <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: active ? 7 : 8 }]}>
+                      <Text variant="meta" color={active || hovered ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: narrow ? 13 : 13.5, letterSpacing: 0.2 }}>
+                        {s.label}
+                      </Text>
+                    </View>
+                  );
+                }}
               </Pressable>
             </Link>
           );
@@ -264,17 +272,18 @@ const styles = StyleSheet.create({
   topbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.md, paddingBottom: SPACE.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   topbarRight: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
   clocks: { flexDirection: "row", alignItems: "center" },
-  plate: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: SPACE.lg },
+  plate: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.xl, paddingTop: 16, paddingBottom: 14 },
   ear: { flex: 1, maxWidth: 300 },
   earBox: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, alignSelf: "stretch", justifyContent: "center" },
   latest: { flexDirection: "row", alignItems: "center", gap: SPACE.md, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   latestTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 3 },
   clock: { flexDirection: "row", alignItems: "baseline", gap: 5, paddingHorizontal: 10 },
   clockCity: { fontFamily: FONT.sansBold, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase" },
-  pill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, height: 29 },
+  pill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, paddingHorizontal: 10, height: 27 },
   pillText: { fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.7, textTransform: "uppercase" },
   sectionsBar: { borderBottomWidth: StyleSheet.hairlineWidth, flexGrow: 0 },
-  sections: { flexDirection: "row", gap: 22, paddingVertical: 4 },
-  section: { paddingVertical: 6, borderBottomWidth: 2 },
+  sections: { flexDirection: "row", gap: 30, paddingHorizontal: 2 },
+  section: { paddingTop: 10 },
+  sectionInner: { minHeight: 0 },
   footer: { marginTop: SPACE.xxl },
 });

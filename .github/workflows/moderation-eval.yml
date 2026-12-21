@@ -1,0 +1,33 @@
+# Runs the Discussions moderation screen against labelled examples with the
+# real models, and keeps the report as a download. Publishes nothing.
+# Runs on a push to the moderation-eval branch, or by hand. Costs a few cents.
+name: Moderation eval
+
+on:
+  push:
+    branches: [moderation-eval]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Screen the examples
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.API_KEY }}
+        run: npx tsx scripts/moderation-eval.ts | tee moderation-report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moderation-eval
+          path: moderation-report.txt

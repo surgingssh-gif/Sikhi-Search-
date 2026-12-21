@@ -49,7 +49,7 @@ function Shell({ top, children, onPress, a11y, topHeight, more }: { top: ReactNo
       onPress={onPress}
       onHoverIn={() => setHover(true)}
       onHoverOut={() => setHover(false)}
-      style={[styles.card, { backgroundColor: colors.bg, shadowColor: colors.ink }]}
+      style={[styles.card, { backgroundColor: colors.bg, borderColor: colors.line }]}
     >
       <View style={[styles.top, { height: topHeight, backgroundColor: colors.sunken }]}>{top}</View>
       <View style={styles.body}>{children}</View>
@@ -107,7 +107,7 @@ function HukamnamaCard({ fill, topHeight }: { fill: boolean; topHeight: number }
       onPress={() => router.push("/gurbani")}
       onHoverIn={() => setEnglish(true)}
       onHoverOut={() => setEnglish(false)}
-      style={[styles.card, fill ? { flex: 1 } : AUTO, { backgroundColor: colors.bg, shadowColor: colors.ink }]}
+      style={[styles.card, fill ? { flex: 1 } : AUTO, { backgroundColor: colors.bg, borderColor: colors.line }]}
     >
       <View style={[styles.top, styles.center, { height: topHeight, paddingHorizontal: SPACE.lg, backgroundColor: colors.sunken }]}>
         {/* Soft ripples, like the water of the sarovar, with a morning glory and a cotton flower in the corners. */}
@@ -255,7 +255,7 @@ export function SikhWeek({ today }: { today: string }) {
   const hist = past ? <HistoryCard event={past} today={today} topHeight={topHeight} /> : null;
 
   return (
-    <View style={[styles.band, { borderColor: colors.rule, backgroundColor: colors.sunken }]}>
+    <View style={[styles.band, { borderColor: colors.rule, backgroundColor: colors.bg }]}>
       <View style={styles.headRow}>
         <Text variant="label">Also today</Text>
         <View style={{ flexDirection: "row", gap: SPACE.lg }}>
@@ -295,15 +295,15 @@ function More({ label, href }: { label: string; href: Href }) {
 }
 
 const styles = StyleSheet.create({
-  band: { borderTopWidth: 3, borderBottomWidth: 1, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, gap: SPACE.md },
+  band: { borderTopWidth: 2, paddingTop: SPACE.lg, gap: SPACE.md },
   headRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: SPACE.md },
   row: { flexDirection: "row", alignItems: "stretch" },
-  card: { flex: 1, borderRadius: 14, padding: 6, shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } },
-  top: { width: "100%", borderRadius: 10, overflow: "hidden" },
+  card: { flex: 1, borderRadius: 2, padding: 0, borderWidth: StyleSheet.hairlineWidth },
+  top: { width: "100%", borderRadius: 0, overflow: "hidden" },
   center: { alignItems: "center", justifyContent: "center" },
-  more: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 14, padding: SPACE.md, gap: SPACE.sm },
+  more: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 2, padding: SPACE.md, gap: SPACE.sm },
   flower: { position: "absolute", width: 56, height: 84 },
   pattern: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
-  tag: { position: "absolute", top: SPACE.sm, left: SPACE.sm, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  tag: { position: "absolute", top: SPACE.sm, left: SPACE.sm, borderRadius: 2, paddingHorizontal: 7, paddingVertical: 3 },
   body: { flex: 1, padding: SPACE.sm, paddingTop: SPACE.md, gap: 4 },
 });

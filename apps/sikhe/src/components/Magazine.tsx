@@ -3,6 +3,7 @@ import { Link, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextStyle, type ViewStyle } from "react-native";
 import { editionFileUrl, useCalendar, useEarlierEditions, useEditions, useNews, type Edition, type EditionArt, type EditionArticle, type EditionBrief, type EditionParagraph, type EditionSource } from "@/lib/api";
+import { mayIllustrate } from "@ask-sikhi/core/rules";
 import { openStory } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
@@ -35,8 +36,20 @@ function useSourceArt() {
 }
 type Art = ReturnType<typeof useSourceArt>;
 
-/** The article's picture: its illustration, or failing that its map. */
-const pictureOf = (article: EditionArticle) => (article.art ? { art: article.art, kind: "illustration" as const } : article.map ? { art: article.map, kind: "map" as const } : null);
+type PictureOf = { art: EditionArt; kind: "photo" | "illustration" | "map"; credit?: string };
+/**
+ * The article's picture: a licensed photograph of the place it names; for a
+ * good-news feature without one, a labelled AI illustration; or its map.
+ * News of events never carries an illustration.
+ */
+const pictureOf = (article: EditionArticle): PictureOf | null =>
+  article.photo
+    ? { art: article.photo, kind: "photo", credit: article.photo.credit }
+    : article.art && mayIllustrate(article)
+      ? { art: article.art, kind: "illustration" }
+      : article.map
+        ? { art: article.map, kind: "map" }
+        : null;
 
 /** "LAHORE": the first city a source is tagged with that the article itself names, so the dateline is never a guess. */
 function datelineOf(article: EditionArticle, art: Art) {
@@ -90,7 +103,7 @@ function useColumnType(size: number, justify = true): TextStyle {
  * An illustration or a map, with its caption and credit under a hairline,
  * as a newspaper prints them. Leaves itself out if the file won't load.
  */
-function Picture({ picture, compact = false, bare = false, aspect }: { picture: { art: EditionArt; kind: "illustration" | "map" } | null; compact?: boolean; bare?: boolean; aspect?: number }) {
+function Picture({ picture, compact = false, bare = false, aspect }: { picture: PictureOf | null; compact?: boolean; bare?: boolean; aspect?: number }) {
   const { colors } = useTheme();
   const [failed, setFailed] = useState(false);
   if (!picture || failed) return null;
@@ -100,14 +113,19 @@ function Picture({ picture, compact = false, bare = false, aspect }: { picture: 
       <View style={{ width: "100%", aspectRatio: aspect ?? (kind === "map" ? 1200 / 750 : 3 / 2), backgroundColor: colors.sunken, overflow: "hidden" }}>
         <Image source={editionFileUrl(art.file)} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={250} accessibilityLabel={art.alt} onError={() => setFailed(true)} />
       </View>
-      {!bare && <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: SPACE.md }}>
+      {!bare && kind === "photo" && (
+        <Text style={{ fontFamily: FONT.sans, fontSize: 11, lineHeight: 15, color: colors.inkFaint }}>
+          {compact ? picture.credit : `${art.caption} ${picture.credit}`}
+        </Text>
+      )}
+      {!bare && kind !== "photo" && <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: SPACE.md }}>
         {!compact && kind === "illustration" ? (
           <Text style={{ fontFamily: FONT.displayItalic, fontSize: 12.5, lineHeight: 17, color: colors.inkSoft, flex: 1 }}>{art.caption}</Text>
         ) : (
           <View style={{ flex: 1 }} />
         )}
         <Text variant="meta" color="inkFaint" style={{ fontSize: 9, letterSpacing: 0.4, textTransform: "uppercase" }}>
-          {kind === "map" ? "Map: Sikhe · Natural Earth" : "Illustration: AI, for Sikhe"}
+          {kind === "map" ? "Map: Sikhe · Natural Earth" : "Illustration: AI-generated for Sikhe"}
         </Text>
       </View>}
     </View>
@@ -248,9 +266,9 @@ function BriefsStrip({ briefs, perRow }: { briefs: EditionBrief[]; perRow: numbe
             <Pressable
               accessibilityRole="link"
               onPress={() => openStory(b.source)}
-              style={{ flex: 1, gap: 4, padding: SPACE.md, paddingTop: 20, borderWidth: 1, borderColor: colors.inkFaint, borderRadius: 8, backgroundColor: colors.surface }}
+              style={{ flex: 1, gap: 4, padding: SPACE.md, paddingTop: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.inkFaint, borderRadius: 2, backgroundColor: colors.surface }}
             >
-              <View style={{ position: "absolute", top: -9, left: 12, backgroundColor: colors.inkSoft, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 3 }}>
+              <View style={{ position: "absolute", top: -9, left: 12, backgroundColor: colors.ink, borderRadius: 1, paddingHorizontal: 6, paddingVertical: 3 }}>
                 <Text variant="label" style={{ fontSize: 9, color: colors.surface }}>
                   {b.kicker}
                 </Text>
@@ -267,7 +285,7 @@ function BriefsStrip({ briefs, perRow }: { briefs: EditionBrief[]; perRow: numbe
 }
 
 /** How many stories the front page shows. */
-const FRONT = 6;
+const FRONT = 7;
 
 /**
  * The front page's stories: the day's own, then, to make six, the latest from
@@ -280,7 +298,6 @@ export function frontStories(edition: Edition, earlier: Edition[]): { edition: E
   for (const e of [edition, ...earlier]) {
     for (const article of e.articles) {
       if (out.length >= FRONT) return out;
-      if (!article.art) continue;
       const ids = article.sources.map((s) => s.id);
       if (ids.some((id) => seen.has(id)) || out.some((o) => o.article.slug === article.slug)) continue;
       ids.forEach((id) => seen.add(id));
@@ -296,6 +313,7 @@ export function frontStories(edition: Edition, earlier: Edition[]): { edition: E
  * cards of one shape, and the briefs.
  */
 export function Magazine({ edition }: { edition: Edition }) {
+  const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const wide = width >= WIDE;
   const narrow = width < NARROW;
@@ -307,15 +325,10 @@ export function Magazine({ edition }: { edition: Edition }) {
 
   return (
     <View style={{ gap: SPACE.xl }}>
-      <Grid
-        items={front}
-        perRow={wide ? 3 : narrow ? 1 : 2}
-        keyOf={(f) => `${f.edition.date}/${f.article.slug}`}
-        render={(f) => <StoryCard edition={f.edition} article={f.article} art={art} narrow={false} compact />}
-      />
+      <AdaptiveFront front={front} art={art} wide={wide} narrow={narrow} />
       {edition.briefs.length > 0 && <BriefsStrip briefs={edition.briefs} perRow={narrow ? 1 : wide ? 4 : 2} />}
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
-        Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Illustrations are made by AI for Sikhe, and maps by Sikhe from Natural Earth.
+        Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Photographs are library photographs of the places named, from Wikimedia Commons, credited where they appear; never of the events themselves. The few illustrations are made by AI for features and labelled as such.
       </Text>
     </View>
   );
@@ -387,10 +400,276 @@ function StoryRow({ edition, article, art, wide }: { edition: Edition; article: 
  * section, headline and summary (three lines each at most), a short byline,
  * the opening in five lines, and the link, set along the card's foot.
  */
-function StoryCard({ edition, article, art, narrow, compact = false }: { edition: Edition; article: EditionArticle; art: Art; narrow: boolean; compact?: boolean }) {
+// ——— The adaptive front page ———
+// Each story is placed by its rank in the paper and by the picture it has:
+// a licensed photograph of the place the story names, a labelled AI
+// illustration (only for good-news features, never for news events), or none.
+
+type FrontImage = { kind: "photo"; file: string; alt: string; credit: string } | { kind: "concept"; file: string; alt: string } | null;
+type FrontStory = { edition: Edition; article: EditionArticle };
+
+/** A story's picture on the front page: its photograph, or for a feature a labelled illustration. Never a map. */
+function imageOf(article: EditionArticle): FrontImage {
+  if (article.photo) return { kind: "photo", file: article.photo.file, alt: article.photo.alt, credit: `${article.photo.caption} ${article.photo.credit}` };
+  if (article.art && mayIllustrate(article)) return { kind: "concept", file: article.art.file, alt: article.art.alt };
+  return null;
+}
+
+function FrontPicture({ image, aspect }: { image: NonNullable<FrontImage>; aspect: number }) {
+  const { colors } = useTheme();
+  const credit: TextStyle = { fontFamily: FONT.sans, fontSize: 10, lineHeight: 13, color: colors.inkFaint };
+  return (
+    <View style={{ gap: 5, marginBottom: 4 }}>
+      <Image source={editionFileUrl(image.file)} style={{ width: "100%", aspectRatio: aspect, backgroundColor: colors.sunken }} contentFit="cover" transition={250} accessibilityLabel={image.alt} />
+      <Text style={credit} numberOfLines={2}>
+        {image.kind === "photo" ? image.credit : "Illustration: AI-generated for Sikhe. Not a photograph."}
+      </Text>
+    </View>
+  );
+}
+
+/** The meta line under a headline. */
+function FrontByline({ article }: { article: EditionArticle }) {
+  return (
+    <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.6, textTransform: "uppercase" }}>
+      {`By Sikhe  ·  ${article.readMinutes} min read`}
+    </Text>
+  );
+}
+
+function Headline({ article, size, hovered, lines = 4 }: { article: EditionArticle; size: number; hovered: boolean; lines?: number }) {
+  const { colors } = useTheme();
+  const big = size >= 30;
+  return (
+    <Text accessibilityRole="header" numberOfLines={lines} style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * (big ? 1.08 : 1.18)), letterSpacing: big ? -0.04 * size : -0.2, color: colors.ink, textDecorationLine: hovered ? "underline" : "none" }}>
+      {article.headline}
+    </Text>
+  );
+}
+
+function Dek({ article, size, lines }: { article: EditionArticle; size: number; lines: number }) {
+  const { colors } = useTheme();
+  return (
+    <Text numberOfLines={lines} style={{ fontFamily: FONT.displayItalic, fontSize: size, lineHeight: Math.round(size * 1.42), color: colors.inkSoft }}>
+      {article.dek}
+    </Text>
+  );
+}
+
+/** The opening paragraph, with the dateline run in. */
+function Opening({ article, art, paragraph = 0, lines, dateline = true }: { article: EditionArticle; art: Art; paragraph?: number; lines: number; dateline?: boolean }) {
+  const type = useColumnType(14.5, false);
+  const p = article.paragraphs[paragraph];
+  if (!p) return null;
+  const place = dateline ? datelineOf(article, art) : null;
+  return (
+    <Text style={type} numberOfLines={lines}>
+      {place ? <Text style={[type, { fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.4 }]}>{`${place} — `}</Text> : null}
+      {p.text}
+    </Text>
+  );
+}
+
+/** A story's link wrapper, passing the hover state down. */
+function StoryLink({ story, children }: { story: FrontStory; children: (hovered: boolean) => ReactNode }) {
+  return (
+    <Link href={articleHref(story.edition.date, story.article.slug)} asChild>
+      <Pressable accessibilityRole="link" style={{ gap: 7 }}>
+        {(state) => children(!!(state as { hovered?: boolean }).hovered)}
+      </Pressable>
+    </Link>
+  );
+}
+
+/** The lead: led by its photograph when it has a good one, otherwise by its type. */
+function LeadStory({ story, art, wide, narrow }: { story: FrontStory; art: Art; wide: boolean; narrow: boolean }) {
+  const { colors } = useTheme();
+  const { article, edition } = story;
+  const image = imageOf(article);
+  if (image) {
+    return (
+      <View style={{ gap: SPACE.sm }}>
+        <StoryLink story={story}>
+          {(hovered) => (
+            <>
+              <FrontPicture image={image} aspect={16 / 9} />
+              <Kicker article={article} art={art} />
+              <Headline article={article} size={narrow ? 28 : 34} hovered={hovered} />
+              <Dek article={article} size={narrow ? 16 : 17} lines={3} />
+            </>
+          )}
+        </StoryLink>
+        <FrontByline article={article} />
+        {!narrow && <Opening article={article} art={art} lines={5} />}
+      </View>
+    );
+  }
+  // No photograph worth running: a bigger headline and the story's opening set in two columns carry the page.
+  return (
+    <View style={{ gap: SPACE.md }}>
+      <StoryLink story={story}>
+        {(hovered) => (
+          <>
+            <Kicker article={article} art={art} />
+            <Headline article={article} size={narrow ? 30 : wide ? 46 : 38} hovered={hovered} lines={5} />
+            <Dek article={article} size={narrow ? 17 : 20} lines={4} />
+          </>
+        )}
+      </StoryLink>
+      <FrontByline article={article} />
+      {narrow ? (
+        <Opening article={article} art={art} lines={6} />
+      ) : (
+        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md }}>
+          <Columns gap={18}>
+            <View style={{ gap: SPACE.sm }}>
+              <Opening article={article} art={art} lines={8} />
+              <Opening article={article} art={art} paragraph={1} lines={6} dateline={false} />
+            </View>
+            <View style={{ gap: SPACE.sm }}>
+              <Opening article={article} art={art} paragraph={2} lines={7} dateline={false} />
+              <Opening article={article} art={art} paragraph={3} lines={7} dateline={false} />
+            </View>
+          </Columns>
+        </View>
+      )}
+      <View style={{ paddingTop: 2 }}>
+        <Jump edition={edition} article={article} />
+      </View>
+    </View>
+  );
+}
+
+/** A story beside the lead: a picture and headline, or a headline and summary. */
+function RailStory({ story, art }: { story: FrontStory; art: Art }) {
+  const { article } = story;
+  const image = imageOf(article);
+  return (
+    <View style={{ gap: SPACE.sm }}>
+      <StoryLink story={story}>
+        {(hovered) => (
+          <>
+            {image && <FrontPicture image={image} aspect={3 / 2} />}
+            <Kicker article={article} art={art} />
+            <Headline article={article} size={image ? 19 : 21} hovered={hovered} />
+            <Dek article={article} size={14} lines={image ? 2 : 4} />
+          </>
+        )}
+      </StoryLink>
+      <FrontByline article={article} />
+    </View>
+  );
+}
+
+/** A story in the row below. Without a picture it carries more of its text, so the row reads evenly. */
+function RowStory({ story, art, narrow, mixed }: { story: FrontStory; art: Art; narrow: boolean; mixed: boolean }) {
+  const { article } = story;
+  const image = imageOf(article);
+  return (
+    <View style={{ gap: SPACE.sm, flex: 1 }}>
+      <StoryLink story={story}>
+        {(hovered) => (
+          <>
+            {image && <FrontPicture image={image} aspect={3 / 2} />}
+            <Kicker article={article} art={art} />
+            <Headline article={article} size={narrow ? 21 : image ? 17 : 20} hovered={hovered} />
+            <Dek article={article} size={13.5} lines={image ? 2 : 4} />
+          </>
+        )}
+      </StoryLink>
+      <FrontByline article={article} />
+      {!image && mixed && !narrow && <Opening article={article} art={art} lines={7} />}
+    </View>
+  );
+}
+
+/** One story given the whole width: picture or opening beside the headline. */
+function WideStory({ story, art }: { story: FrontStory; art: Art }) {
+  const { article } = story;
+  const image = imageOf(article);
+  return (
+    <Columns gap={18} weights={[1, 1]}>
+      <StoryLink story={story}>
+        {(hovered) => (
+          <>
+            <Kicker article={article} art={art} />
+            <Headline article={article} size={26} hovered={hovered} />
+            <Dek article={article} size={15} lines={3} />
+          </>
+        )}
+      </StoryLink>
+      {image ? <FrontPicture image={image} aspect={16 / 9} /> : <Opening article={article} art={art} lines={8} />}
+    </Columns>
+  );
+}
+
+/**
+ * The front page, arranged from what the day brings. The lead is the paper's
+ * first story; if it has no photograph, the next pictured story moves up
+ * beside it so the top of the page still has an image. The rest run in one
+ * row whose width follows how many there are.
+ */
+function AdaptiveFront({ front, art, wide, narrow }: { front: FrontStory[]; art: Art; wide: boolean; narrow: boolean }) {
+  const { colors } = useTheme();
+  const key = (f: FrontStory) => `${f.edition.date}/${f.article.slug}`;
+  const [lead, ...others] = front;
+  if (!lead) return null;
+  const rule: ViewStyle = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl };
+
+  if (!wide) {
+    return (
+      <View style={{ gap: SPACE.xl }}>
+        <LeadStory story={lead} art={art} wide={false} narrow={narrow} />
+        <View style={rule}>
+          <Grid items={others} perRow={narrow ? 1 : 2} keyOf={key} render={(f) => <RowStory story={f} art={art} narrow={narrow} mixed={!narrow} />} />
+        </View>
+      </View>
+    );
+  }
+
+  // Beside the lead: two of the next three stories. When the lead has no picture, the best-pictured
+  // of them goes first (a photograph before an illustration) so the top of the page has one image,
+  // and the other is a text story, so the column stays no taller than the lead.
+  const candidates = others.slice(0, 3);
+  const kind = (f: FrontStory) => imageOf(f.article)?.kind;
+  const pictured = candidates.find((f) => kind(f) === "photo") ?? candidates.find((f) => kind(f) === "concept");
+  const rail = !imageOf(lead.article) && pictured ? [pictured, candidates.find((f) => f !== pictured && !kind(f)) ?? candidates.find((f) => f !== pictured)!].filter(Boolean) : candidates.slice(0, 2);
+  const rest = others.filter((f) => !rail.includes(f));
+  const mixed = rest.some((f) => imageOf(f.article)) && rest.some((f) => !imageOf(f.article));
+
+  return (
+    <View style={{ gap: SPACE.xl }}>
+      <Columns gap={22} weights={[2, 1]}>
+        <LeadStory story={lead} art={art} wide narrow={false} />
+        <View style={{ gap: SPACE.lg }}>
+          {rail.map((f, n) => (
+            <View key={key(f)} style={n > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg } : undefined}>
+              <RailStory story={f} art={art} />
+            </View>
+          ))}
+        </View>
+      </Columns>
+      {rest.length > 0 && (
+        <View style={rule}>
+          {rest.length === 1 ? (
+            <WideStory story={rest[0]!} art={art} />
+          ) : (
+            <Grid items={rest} perRow={Math.min(rest.length, 4)} keyOf={key} render={(f) => <RowStory story={f} art={art} narrow={false} mixed={mixed} />} />
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function StoryCard({ edition, article, art, narrow, compact = false, variant }: { edition: Edition; article: EditionArticle; art: Art; narrow: boolean; compact?: boolean; variant?: "lead" | "side" }) {
   const { colors } = useTheme();
   const dateline = datelineOf(article, art);
-  const size = narrow ? 22 : compact ? 17 : 19;
+  const lead = variant === "lead";
+  const side = variant === "side";
+  const picture = pictureOf(article);
+  const pictured = !!picture;
+  const size = lead ? 31 : narrow ? 22 : compact ? 17 : 19;
   const text = narrow ? 16 : 14.5;
   const type = useColumnType(text, false);
   return (
@@ -399,16 +678,20 @@ function StoryCard({ edition, article, art, narrow, compact = false }: { edition
         <Pressable accessibilityRole="link" style={{ gap: 7 }}>
           {(state) => (
             <>
-              <View style={{ marginBottom: 4 }}>
-                <Picture picture={pictureOf(article)} compact bare aspect={2} />
-              </View>
+              {picture && (
+                <View style={{ marginBottom: 4 }}>
+                  <Picture picture={picture} compact aspect={lead ? 16 / 9 : 3 / 2} />
+                </View>
+              )}
               <Kicker article={article} art={art} />
-              <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: -0.2, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={3}>
+              <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * (lead ? 1.12 : 1.18)), letterSpacing: lead ? -0.6 : -0.2, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={3}>
                 {article.headline}
               </Text>
-              <Text style={{ fontFamily: FONT.displayItalic, fontSize: compact ? 13.5 : 14.5, lineHeight: compact ? 18.5 : 20, color: colors.inkSoft }} numberOfLines={compact ? 2 : 3}>
-                {article.dek}
-              </Text>
+              {(!side || !pictured) && (
+                <Text style={{ fontFamily: FONT.displayItalic, fontSize: lead ? 17 : compact ? 13.5 : 14.5, lineHeight: lead ? 25 : compact ? 18.5 : 20, color: colors.inkSoft }} numberOfLines={lead ? 3 : !pictured ? 4 : compact ? 2 : 3}>
+                  {article.dek}
+                </Text>
+              )}
             </>
           )}
         </Pressable>
@@ -416,8 +699,8 @@ function StoryCard({ edition, article, art, narrow, compact = false }: { edition
       <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.6, textTransform: "uppercase" }}>
         {`By Sikhe  ·  ${article.readMinutes} min read`}
       </Text>
-      {!narrow && !compact && article.paragraphs[0] && (
-        <Text style={type} numberOfLines={5}>
+      {!narrow && (!compact || (lead && !pictured)) && article.paragraphs[0] && (
+        <Text style={type} numberOfLines={lead && !pictured ? 7 : 5}>
           {dateline ? <Text style={[type, { fontFamily: FONT.sansBold, fontSize: text - 2.5, letterSpacing: 0.4 }]}>{`${dateline} — `}</Text> : null}
           {article.paragraphs[0].text}
         </Text>

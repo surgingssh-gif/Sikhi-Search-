@@ -1,6 +1,6 @@
 /**
- * Sikhe's design tokens, in the style of a financial broadsheet: warm paper,
- * black ink, hairline rules, serif headlines, small spaced sans-serif labels
+ * Sikhe's design tokens, in the style of a modern digital newspaper: white
+ * page, black ink, thin neutral rules, serif headlines, small spaced sans-serif labels
  * and one bright blue. The dark palette is soft enough to read Gurbani by at Amritvela.
  */
 
@@ -31,30 +31,30 @@ export interface Colors {
 }
 
 export const LIGHT: Colors = {
-  bg: "#FBFAF7",
-  surface: "#FBFAF7",
-  sunken: "#F3F1EC",
-  ink: "#121212",
-  inkSoft: "#45443F",
-  inkFaint: "#6B6A66",
-  line: "#DCDAD3",
-  rule: "#121212",
-  accent: "#2A78D6",
-  accentInk: "#2266BC",
-  accentWash: "#E9F0F9",
+  bg: "#FFFFFF",
+  surface: "#FFFFFF",
+  sunken: "#F5F5F4",
+  ink: "#111111",
+  inkSoft: "#424242",
+  inkFaint: "#6E6E6E",
+  line: "#E3E3E1",
+  rule: "#111111",
+  accent: "#1F6FD1",
+  accentInk: "#1A5FB4",
+  accentWash: "#EEF3FA",
   onAccent: "#FFFFFF",
   danger: "#C2383A",
 };
 
 export const DARK: Colors = {
-  bg: "#161615",
-  surface: "#161615",
-  sunken: "#1F1F1D",
-  ink: "#F2F1EC",
-  inkSoft: "#C3C2B7",
-  inkFaint: "#9A9890",
-  line: "#2E2E2B",
-  rule: "#F2F1EC",
+  bg: "#121212",
+  surface: "#121212",
+  sunken: "#1C1C1C",
+  ink: "#F1F1F0",
+  inkSoft: "#C2C2C0",
+  inkFaint: "#979795",
+  line: "#2C2C2C",
+  rule: "#F1F1F0",
   accent: "#3987E5",
   accentInk: "#6FA8EE",
   accentWash: "#1B2534",

@@ -2,7 +2,8 @@
 # works with your own computer off. Every hour it fetches the news, has the
 # model rate and summarise it, and republishes the site with the fresh news.
 # The first run after 5 a.m. New York time also writes the day's magazine,
-# with a map for each story and, given an OpenAI key, illustrations.
+# with a map for each story, licensed photographs from Wikimedia Commons where
+# a good one exists and, given an OpenAI key, labelled illustrations for features.
 # A push to main republishes it straight away.
 name: Sikhe site
 
@@ -29,6 +30,10 @@ on:
         default: false
       repaint:
         description: "Paint these stories' illustrations again (the start of each story's web address, comma-separated, or all)"
+        type: string
+        default: ""
+      rephoto:
+        description: "Look for these stories' photographs again (the start of each story's web address, comma-separated, or all)"
         type: string
         default: ""
 
@@ -104,6 +109,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPEN_AI_KEY || secrets.OPENAI_API_KEY }}
           FORCE_EDITION: ${{ inputs.new_issue && '1' || '' }}
           REPAINT: ${{ inputs.repaint }}
+          REPHOTO: ${{ inputs.rephoto }}
           REDRAW_MAPS: ${{ inputs.redraw_maps && '1' || '' }}
         run: |
           rm -rf apps/sikhe/dist/data

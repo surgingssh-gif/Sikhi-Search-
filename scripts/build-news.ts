@@ -146,6 +146,22 @@ const latest = await readJson<Edition>(path.join(editionsDir, "latest.json"));
 // REPAINT=slug,slug (or "all") paints those stories' illustrations again (from the Actions tab's "Run workflow").
 const repaint = (process.env.REPAINT ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 for (const a of latest?.articles ?? []) if (repaint.some((r) => r === "all" || a.slug.startsWith(r))) delete a.art;
+// REPHOTO=slug,slug (or "all") looks for those stories' photographs again.
+const rephoto = (process.env.REPHOTO ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+for (const a of latest?.articles ?? []) if (rephoto.some((r) => r === "all" || a.slug.startsWith(r))) delete a.photo;
+// Photographs first: a story with a good library photograph is never also illustrated.
+if (llm && latest?.articles.some((a) => a.photo === undefined)) {
+  const { photographEdition, CommonsSearch } = await import("@ask-sikhi/core/photos");
+  console.log("Looking for the issue's photographs on Wikimedia Commons.");
+  try {
+    const usages = await photographEdition(latest, { llm, commons: new CommonsSearch(), dir: editionsDir, log: (m) => console.log(m) });
+    await writeFile(path.join(editionsDir, "latest.json"), JSON.stringify(latest));
+    await writeFile(path.join(editionsDir, `${latest.date}.json`), JSON.stringify(latest));
+    console.log(`${latest.articles.filter((a) => a.photo).length} photographs; choosing and checking them cost $${usages.reduce((s, u) => s + u.costUsd, 0).toFixed(4)}.`);
+  } catch (err) {
+    console.error("The issue's photographs couldn't be found:", err);
+  }
+}
 // REDRAW_MAPS=1 draws the issue's maps again, after a change to how they're made.
 if (process.env.REDRAW_MAPS === "1") for (const a of latest?.articles ?? []) delete a.map;
 if (llm && latest?.articles.some((a) => a.map === undefined || (a.art === undefined && process.env.OPENAI_API_KEY))) {

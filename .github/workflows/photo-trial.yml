@@ -1,0 +1,39 @@
+# Tries the photo desk on the last few issues without publishing anything,
+# and keeps what it found (pictures and a report) as a download for review.
+# Runs on a push to the photo-trial branch, or by hand.
+name: Photo trial
+
+on:
+  push:
+    branches: [photo-trial]
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: "Issue dates, space-separated"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Look for photographs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.API_KEY }}
+          DATES: ${{ inputs.dates }}
+        run: npx tsx scripts/photo-trial.ts photo-trial ${DATES:-2026-12-20 2026-12-19 2026-12-18}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photo-trial
+          path: photo-trial

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { JsonLlm, LlmUsage } from "../ai/llm";
 import { isNews, type NewsItem } from "../news/news";
+export { FEATURE_KICKERS, mayIllustrate } from "./rules";
 
 /**
  * The daily magazine: once a day the model picks the day's stories and
@@ -65,6 +66,24 @@ export interface EditionArticle {
   art?: EditionArt | null;
   /** A map of where it happened: undefined until tried, null when there is none. */
   map?: EditionArt | null;
+  /** A licensed library photograph of the place the story names: undefined until tried, null when none is good enough. */
+  photo?: EditionPhoto | null;
+}
+
+/** A freely licensed photograph from Wikimedia Commons, credited as its licence asks. */
+export interface EditionPhoto {
+  /** Path within the editions folder, such as "2026-12-20/punjab-assembly-photo.jpg". */
+  file: string;
+  alt: string;
+  /** What the photograph shows: the place, never the day's event. */
+  caption: string;
+  /** "Photograph: <author> / Wikimedia Commons, <licence>". */
+  credit: string;
+  author: string;
+  license: string;
+  licenseUrl: string | null;
+  /** The file's page on Commons. */
+  sourceUrl: string;
 }
 
 export interface EditionBrief {

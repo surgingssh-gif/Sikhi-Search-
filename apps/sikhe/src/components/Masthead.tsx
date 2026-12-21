@@ -219,7 +219,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
       </View>
 
       {/* One double rule, then the sections. */}
-      <View style={{ height: 4, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.rule }} />
+      <View style={{ borderTopWidth: 2, borderColor: colors.rule }} />
       <ScrollView
         horizontal
         scrollEnabled={narrow}
@@ -249,7 +249,7 @@ export function Footer() {
   const { colors } = useTheme();
   return (
     <View style={[styles.footer, { borderTopColor: colors.rule }]}>
-      <View style={{ height: 4, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.rule, marginBottom: 14 }} />
+      <View style={{ borderTopWidth: 2, borderColor: colors.rule, marginBottom: 14 }} />
       <Text variant="small" color="ink" style={{ fontFamily: FONT.displayItalic, textAlign: "center" }}>
         Sikhe is a learning guide, not a Granthi or a religious authority.
       </Text>
@@ -266,14 +266,14 @@ const styles = StyleSheet.create({
   clocks: { flexDirection: "row", alignItems: "center" },
   plate: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: SPACE.lg },
   ear: { flex: 1, maxWidth: 300 },
-  earBox: { borderWidth: 1, borderRadius: 6, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, alignSelf: "stretch", justifyContent: "center" },
+  earBox: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, alignSelf: "stretch", justifyContent: "center" },
   latest: { flexDirection: "row", alignItems: "center", gap: SPACE.md, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   latestTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 3 },
   clock: { flexDirection: "row", alignItems: "baseline", gap: 5, paddingHorizontal: 10 },
   clockCity: { fontFamily: FONT.sansBold, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase" },
   pill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, height: 29 },
   pillText: { fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.7, textTransform: "uppercase" },
-  sectionsBar: { borderBottomWidth: 1, flexGrow: 0 },
+  sectionsBar: { borderBottomWidth: StyleSheet.hairlineWidth, flexGrow: 0 },
   sections: { flexDirection: "row", gap: 22, paddingVertical: 4 },
   section: { paddingVertical: 6, borderBottomWidth: 2 },
   footer: { marginTop: SPACE.xxl },

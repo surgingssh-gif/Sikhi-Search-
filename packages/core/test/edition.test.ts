@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternate, relatedReports, editionDate, paragraphProblems, writeEdition, type NewsItem } from "../src";
+import { alternate, relatedReports, editionCandidates, editionDate, headlineProblems, paragraphProblems, writeEdition, type NewsItem } from "../src";
 import { fakeLlm } from "./fakes";
 
 const source =
@@ -68,6 +68,7 @@ const item = (id: string, title: string, extra: Partial<NewsItem> = {}): NewsIte
   summary: null,
   event: null,
   america: true,
+  relevance: 3,
   rated: "model",
   ...extra,
 });
@@ -247,5 +248,27 @@ describe("writeEdition, nothing repeated from recent issues", () => {
     expect(edition.articles[0]!.headline).not.toBe("Gupta");
     expect(edition.articles[0]!.sources.map((s) => s.id)).not.toContain("p1");
     expect(edition.articles.filter((a) => a.headline === "Gupta")).toHaveLength(1);
+  });
+});
+
+describe("headlineProblems", () => {
+  it("accepts a plain headline of one development", () => {
+    expect(headlineProblems("National Investigation Agency Visits Site of Amritsar Shop Collapse")).toEqual([]);
+    expect(headlineProblems("SGPC Releases Book on Guru Tegh Bahadur Ji")).toEqual([]);
+  });
+  it("flags semicolons, length and strings of acronyms", () => {
+    expect(headlineProblems("Amritsar Shop Collapse Raises Blast Fears; NIA Visits Site as Two Brothers Detained")).toEqual(["13 words, more than 12", "a semicolon"]);
+    expect(headlineProblems("One two three four five six seven eight nine ten eleven twelve thirteen")).toEqual(["13 words, more than 12"]);
+    expect(headlineProblems("BSP and SAD Form Alliance in Punjab")).toEqual(["unfamiliar acronyms (BSP, SAD)"]);
+    expect(headlineProblems("Sikhs Win Again!")).toEqual(["an exclamation or question mark"]);
+  });
+});
+
+describe("editionCandidates", () => {
+  it("puts stories squarely about Sikhs ahead of local news that only happens in Punjab", () => {
+    const collapse = item("c", "Amritsar shop collapse: two brothers detained", { relevance: 0, appeal: 3, interest: 1, beat: "punjab", kind: null, publishedAt: new Date(now).toISOString() });
+    const akal = item("a", "Akal Takht summons Punjab minister", { relevance: 3, appeal: 2, interest: 2, beat: "punjab", kind: null, publishedAt: new Date(now).toISOString() });
+    const loose = item("l", "Punjab budget debated", { relevance: 1, appeal: 2, interest: 1, beat: "punjab", kind: null, publishedAt: new Date(now).toISOString() });
+    expect(editionCandidates([collapse, loose, akal], now).map((i) => i.id)).toEqual(["a", "l"]);
   });
 });

@@ -1,0 +1,39 @@
+# Tries the editorial desk on past days without publishing anything,
+# and keeps the issues it wrote and a report as a download for review.
+# Runs on a push to the edition-trial branch, or by hand.
+name: Edition trial
+
+on:
+  push:
+    branches: [edition-trial]
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: "Issue dates, space-separated"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Write the trial issues
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.API_KEY }}
+          DATES: ${{ inputs.dates }}
+        run: npx tsx scripts/edition-trial.ts edition-trial ${DATES:-2026-12-18 2026-12-19 2026-12-20}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: edition-trial
+          path: edition-trial

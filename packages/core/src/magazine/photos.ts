@@ -184,6 +184,7 @@ const PickSchema = z.object({
 const PICK_SYSTEM = `You choose photographs for Sikhe, a daily newspaper of the Sikh kaum. You are shown numbered library photographs from Wikimedia Commons and the place the story needs. Pick the one a good newspaper photo desk would run, or none.
 Reject any photograph that:
 - Does not plainly show the named place. A different building, a different gurdwara, a generic street or a look-alike is a reject, however good.
+- Shows a vehicle, train, aircraft, object or event that merely shares the place's name (a locomotive called "Spirit of Windsor" is not Windsor), or a place the story only passes through (an airport, a station) rather than where it happens.
 - Is badly made: blurred, dark, tilted, cut off, cluttered, dominated by power lines, cars or scaffolding, or a snapshot with no clear subject.
 - Has a watermark, caption, border or text added over it.
 - Has a recognisable person as its subject, or shows a crowd, protest, ceremony or incident that could be read as coverage of the story's event.

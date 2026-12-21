@@ -58,6 +58,8 @@ export interface NewsItem {
   event: string | null;
   /** The story happens in the United States. */
   america: boolean;
+  /** 0-3: how directly the story is about Sikhs, not just set in Punjab or naming a Sikh. */
+  relevance: number;
   /** Whether interest and tone come from the model or a keyword guess. */
   rated: "model" | "guess";
 }
@@ -72,8 +74,13 @@ const MAX_PER_FEED = 25;
 /** Places that make a Sikh story a diaspora story. */
 const HOMELAND = new Set<PlaceRegion>(["Punjab", "India", "Pakistan"]);
 
-const googleNews = (q: string, edition: "US" | "CA" | "GB") =>
+const googleNews = (q: string, edition: "US" | "CA" | "GB" | "AU" | "IN") =>
   `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:14d`)}&hl=en-${edition}&gl=${edition}&ceid=${edition}:en`;
+/** Google News in Punjabi, from India: the Punjabi papers (Punjabi Tribune, Ajit, Jagbani, Punjabi Jagran). */
+const googleNewsPunjabi = (q: string) => `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:7d`)}&hl=pa&gl=IN&ceid=IN:pa`;
+
+/** Indian and Pakistani papers of record, searched by name, for Panthic and Punjab news. */
+export const SOUTH_ASIA_MAJOR = ["tribuneindia.com", "thehindu.com", "indianexpress.com", "hindustantimes.com", "dawn.com", "thewire.in", "scroll.in", "theprint.in"];
 
 /** National and big-city outlets in the United States, searched by name. */
 export const US_MAJOR = ["apnews.com", "nytimes.com", "washingtonpost.com", "nbcnews.com", "cbsnews.com", "abcnews.go.com", "npr.org", "cnn.com", "usatoday.com", "latimes.com", "sfchronicle.com", "reuters.com", "pbs.org", "time.com"];
@@ -101,6 +108,12 @@ export const DEFAULT_FEEDS: NewsFeed[] = [
   { id: "gnews-world-good", name: "Google News", url: googleNews(`Sikh (honoured OR award OR "first Sikh" OR langar OR seva OR volunteers OR celebrates OR "nagar kirtan" OR heritage)`, "GB"), language: "en", categories: ["panth"], aggregator: true, max: 30 },
   { id: "gnews-ca-good", name: "Google News", url: googleNews(`Sikh (honoured OR award OR "first Sikh" OR langar OR seva OR volunteers OR celebrates OR "nagar kirtan")`, "CA"), language: "en", categories: ["panth"], aggregator: true, max: 20 },
   { id: "gnews-gb", name: "Google News", url: googleNews("Sikh", "GB"), language: "en", categories: ["panth"], aggregator: true, max: 30 },
+  // Further afield: Australia and New Zealand, continental Europe, and the papers of record in India and Pakistan.
+  { id: "gnews-au", name: "Google News", url: googleNews(`Sikh OR gurdwara`, "AU"), language: "en", categories: ["panth", "diaspora"], aggregator: true, max: 30 },
+  { id: "gnews-europe", name: "Google News", url: googleNews(`(Sikh OR gurdwara) (Italy OR Germany OR France OR Netherlands OR Belgium OR Spain OR Norway OR Austria OR Portugal OR Greece OR Ireland)`, "GB"), language: "en", categories: ["panth", "diaspora"], aggregator: true, max: 25 },
+  { id: "gnews-panth-india", name: "Google News", url: googleNews(`(Sikh OR SGPC OR "Akal Takht" OR jathedar OR gurdwara OR Akali) (${SOUTH_ASIA_MAJOR.map((d) => `site:${d}`).join(" OR ")})`, "IN"), language: "en", categories: ["panth"], aggregator: true, max: 50 },
+  // Punjabi-language papers, for the News page and to see which events Punjab's own press covers.
+  { id: "gnews-punjabi", name: "Google News", url: googleNewsPunjabi("ਸਿੱਖ OR ਗੁਰਦੁਆਰਾ OR ਸ਼੍ਰੋਮਣੀ OR ਅਕਾਲ ਤਖ਼ਤ"), language: "pa", categories: ["panth", "punjab"], aggregator: true, max: 40 },
   // The hard news our readers follow: the movement, India's actions against Sikhs abroad, rights and justice.
   { id: "gnews-khalistan", name: "Google News", url: googleNews(`Khalistan OR "Khalistan referendum" OR "Sikhs for Justice"`, "US"), language: "en", categories: ["panth", "diaspora"], aggregator: true, max: 40 },
   { id: "gnews-khalistan-ca", name: "Google News", url: googleNews(`Khalistan OR Nijjar OR "Sikh activist" OR "Sikh separatist"`, "CA"), language: "en", categories: ["panth", "diaspora"], aggregator: true, max: 30 },
@@ -291,8 +304,8 @@ export class NewsService {
     this.now = options.now ?? Date.now;
     const m = options.memory;
     if (m) {
-      // Ratings from before the hard-news beats are rated again.
-      for (const [k, v] of m.ratings ?? []) if (v && "beat" in v) this.ratings.set(k, v);
+      // Ratings from before the relevance score are rated again.
+      for (const [k, v] of m.ratings ?? []) if (v && "relevance" in v) this.ratings.set(k, v);
       for (const [k, v] of m.summaries ?? []) this.summaries.set(k, v);
       for (const [k, v] of m.resolved ?? []) this.resolved.set(k, v);
       for (const [k, v] of m.previewImages ?? []) this.previewImages.set(k, v);
@@ -386,7 +399,7 @@ export class NewsService {
     const ids = new Set(items.map((i) => i.id));
     for (const item of items) {
       const r = this.ratings.get(item.id);
-      if (r) Object.assign(item, { interest: r.interest, tone: r.tone, kind: r.kind, appeal: r.appeal, beat: r.beat, america: r.america, rated: "model" });
+      if (r) Object.assign(item, { interest: r.interest, tone: r.tone, kind: r.kind, appeal: r.appeal, beat: r.beat, america: r.america, relevance: r.relevance, rated: "model" });
     }
     const dropped = new Set<string>();
     for (const item of items) {
@@ -463,7 +476,8 @@ export class NewsService {
     if (!llm || this.options.maxSummaries === 0) return;
     const todo = items
       .filter((i) => i.language === "en" && isNews(i) && !this.summaries.has(i.id))
-      .sort((a, b) => b.appeal - a.appeal || b.interest - a.interest)
+      // The stories most squarely about Sikhs first, then the most important.
+      .sort((a, b) => b.relevance + b.appeal - (a.relevance + a.appeal) || b.interest - a.interest)
       .slice(0, this.options.maxSummaries ?? 120);
     if (!todo.length) return;
     const written = await summarizeStories(

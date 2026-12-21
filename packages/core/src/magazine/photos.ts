@@ -11,7 +11,7 @@
  * 3. Claude looks at the best few and picks one only if it plainly shows the
  *    place and is well made; otherwise the story runs without a picture.
  *
- * The chosen file is saved with the issue at Commons' 1600-pixel size,
+ * The chosen file is saved with the issue at Commons' 1920-pixel size,
  * unaltered, with its author and licence, which the page prints under it.
  */
 import { mkdir, writeFile } from "node:fs/promises";
@@ -23,12 +23,15 @@ import type { Edition, EditionArticle, EditionPhoto } from "./edition";
 const API = "https://commons.wikimedia.org/w/api.php";
 /** Wikimedia asks automated clients to say who they are. */
 const USER_AGENT = "SikheNews/1.0 (https://surgingssh-gif.github.io/Sikhi-Search-/; daily photo search)";
-const WIDTH = 1600;
+/** Wikimedia serves thumbnails only at its standard widths (500, 960, 1280, 1920...). */
+const WIDTH = 1920;
+/** The smallest original worth printing. */
+const MIN_WIDTH = 1600;
 
 /** A file on Commons that could run, before anyone has looked at it. */
 export interface PhotoCandidate {
   title: string;
-  /** The 1600-pixel copy. */
+  /** The copy saved with the issue, 1920 pixels wide. */
   url: string;
   width: number;
   height: number;
@@ -80,7 +83,7 @@ export function candidatesFrom(body: { query?: { pages?: RawPage[] | Record<stri
     // Personality rights, trademarks and the like: leave those to a person.
     if (value("Restrictions")) continue;
     if (info.mime !== "image/jpeg") continue;
-    if (info.width < WIDTH || info.width < info.height * 1.2) continue;
+    if (info.width < MIN_WIDTH || info.width < info.height * 1.2) continue;
     const author = value("Artist").replace(/^(own work|unknown)\b.*$/i, "").slice(0, 80) || "Unknown photographer";
     out.push({
       title: page.title,
@@ -123,15 +126,23 @@ export class CommonsSearch {
       formatversion: "2",
       generator: "search",
       gsrnamespace: "6",
-      gsrsearch: `${query} filetype:bitmap`,
+      // A file-type filter makes Commons' search too slow to answer; the mime type is checked instead.
+      gsrsearch: query,
       gsrlimit: String(limit),
       prop: "imageinfo",
       iiprop: "url|size|mime|extmetadata",
       iiurlwidth: String(WIDTH),
       iiextmetadatafilter: "LicenseShortName|LicenseUrl|Artist|Restrictions|ImageDescription",
     });
-    const res = await this.get(`${API}?${params}`);
-    return candidatesFrom((await res.json()) as Parameters<typeof candidatesFrom>[0]);
+    // Commons' search is often briefly too busy: wait and ask again, then give up with an
+    // error, so the story is tried again on the next run rather than run without a photograph.
+    for (let attempt = 1; ; attempt++) {
+      const res = await this.get(`${API}?${params}`);
+      const body = (await res.json()) as Parameters<typeof candidatesFrom>[0] & { error?: { code?: string; info?: string } };
+      if (!body.error) return candidatesFrom(body);
+      if (attempt >= 4 || !/busy|ratelimit|maxlag/i.test(body.error.code ?? "")) throw new Error(`Commons: ${body.error.code ?? "error"}: ${body.error.info ?? ""}`);
+      await pause(this.gapMs * 4 * attempt);
+    }
   }
 
   /** A file's bytes, at the size of the URL given. */
@@ -141,8 +152,8 @@ export class CommonsSearch {
   }
 }
 
-/** A smaller copy of a Commons thumbnail, for looking at. */
-export const smaller = (url: string, width = 640) => url.replace(/\/\d+px-([^/]+)$/, `/${width}px-$1`);
+/** A smaller copy of a Commons thumbnail, for looking at (500 is one of Wikimedia's standard widths). */
+export const smaller = (url: string, width = 500) => url.replace(/\/\d+px-/, `/${width}px-`);
 
 const BriefSchema = z.object({
   photograph: z.boolean().describe("Whether a library photograph of a specific place would genuinely add to this story"),

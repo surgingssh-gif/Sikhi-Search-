@@ -10,8 +10,8 @@ const page = (title: string, extra: { license?: string; width?: number; height?:
   title,
   imageinfo: [
     {
-      thumburl: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${encodeURIComponent(title)}/1600px-${encodeURIComponent(title)}`,
-      thumbwidth: 1600,
+      thumburl: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${encodeURIComponent(title)}/1920px-${encodeURIComponent(title)}`,
+      thumbwidth: 1920,
       thumbheight: 1000,
       width: extra.width ?? 4000,
       height: extra.height ?? 2500,
@@ -50,7 +50,7 @@ describe("candidatesFrom", () => {
   });
 
   it("makes a smaller copy's address from a thumbnail's", () => {
-    expect(smaller("https://upload.wikimedia.org/x/1600px-A.jpg")).toBe("https://upload.wikimedia.org/x/640px-A.jpg");
+    expect(smaller("https://upload.wikimedia.org/x/1920px-A.jpg?utm_source=x")).toBe("https://upload.wikimedia.org/x/500px-A.jpg?utm_source=x");
   });
 });
 
@@ -108,7 +108,7 @@ describe("photographEdition", () => {
     expect((await readFile(path.join(dir, "2026-12-19/sgpc-book-photo.jpg"))).length).toBe(3);
     // The pick was made by looking at small copies of both.
     expect(calls.find((c) => c.step === "edition-photo-pick")?.images).toHaveLength(2);
-    expect(urls.some((u) => u.includes("640px-"))).toBe(true);
+    expect(urls.some((u) => u.includes("500px-"))).toBe(true);
   });
 
   it("runs no photograph when none is good enough, and never tries a story twice", async () => {

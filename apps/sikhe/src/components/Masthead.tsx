@@ -13,13 +13,19 @@ import { Wordmark } from "./Wordmark";
 /** The sections, in the order the masthead lists them. */
 export const SECTIONS: { href: Href; label: string; match: (path: string) => boolean }[] = [
   { href: "/", label: "Today", match: (p) => p === "/" },
-  { href: "/news", label: "News", match: (p) => p.startsWith("/news") },
-  { href: "/gurbani", label: "Gurbani", match: (p) => p.startsWith("/gurbani") },
+  { href: "/punjab", label: "Punjab", match: (p) => p.startsWith("/punjab") },
+  { href: "/diaspora", label: "Diaspora", match: (p) => p.startsWith("/diaspora") },
   ...(discussionsEnabled ? [{ href: "/discussions" as Href, label: "Discussions", match: (p: string) => p.startsWith("/discussions") }] : []),
   { href: "/history", label: "History", match: (p) => p.startsWith("/history") },
-  { href: "/ask", label: "Ask", match: (p) => p.startsWith("/ask") },
+  { href: "/gurbani", label: "Gurbani", match: (p) => p.startsWith("/gurbani") },
   { href: "/calendar", label: "Calendar", match: (p) => p.startsWith("/calendar") },
-  { href: "/map", label: "Story Map", match: (p) => p.startsWith("/map") },
+];
+
+/** Pages reached from the foot of every page rather than the main row: the live news feed, Ask and the story map. */
+export const MORE: { href: Href; label: string }[] = [
+  { href: "/news", label: "All news" },
+  { href: "/ask", label: "Ask" },
+  { href: "/map", label: "Story map" },
 ];
 
 /** Today's sunrise in Amritsar (31.63°N, 74.87°E, UTC+5:30), from the standard solar equations; good to a minute or two. */
@@ -266,6 +272,15 @@ export function Footer() {
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", marginTop: 6 }}>
         News of the Sikh kaum · Gurbani from BaniDB by Khalis Foundation · History from Wikipedia (CC BY-SA) · News from its publishers
       </Text>
+      <View style={{ flexDirection: "row", justifyContent: "center", gap: SPACE.lg, marginTop: SPACE.md, flexWrap: "wrap" }}>
+        {MORE.map((m) => (
+          <Link key={m.label} href={m.href} asChild>
+            <Pressable accessibilityRole="link">
+              <Text variant="meta" color="inkSoft" style={{ fontFamily: FONT.sansMedium, textDecorationLine: "underline" }}>{m.label}</Text>
+            </Pressable>
+          </Link>
+        ))}
+      </View>
     </View>
   );
 }

@@ -8,7 +8,8 @@ import { openStory } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
 import { outletName } from "./StoryCard";
-import { ArticleDiscussion, MostDiscussed } from "./Discussions";
+import { ArticleDiscussion, MostDiscussed, TextAction } from "./Discussions";
+import { DIASPORA_REGIONS, diasporaRegionOf, PUNJAB_TOPICS, punjabTopicOf } from "@/lib/desks";
 import { Text } from "./Text";
 
 /**
@@ -1218,3 +1219,111 @@ const styles = StyleSheet.create({
   pull: { borderLeftWidth: 4, paddingLeft: SPACE.xl, paddingVertical: SPACE.sm, marginVertical: SPACE.md, marginBottom: SPACE.xl },
   entry: { gap: 2, paddingVertical: SPACE.sm, borderBottomWidth: StyleSheet.hairlineWidth },
 });
+
+// ——— The Punjab and Diaspora pages ———
+// Each is its own front: six featured stories in the Today page's grid, then
+// the rest of the month's reporting for that page as a paged list, with a row
+// of filters by region or subject. Every story keeps the day it was published.
+
+/** How many stories each page of the list under the featured six shows. */
+const DESK_PAGE = 12;
+
+export type DeskKind = "punjab" | "diaspora";
+
+/** All the reporting of the last month for one page, newest first, each story once. */
+export function deskPieces(kind: DeskKind, issues: Edition[]): Piece[] {
+  const seen = new Set<string>();
+  const heads: string[] = [];
+  const out: Piece[] = [];
+  const keep = (ids: string[], headline: string) => {
+    if (ids.some((id) => seen.has(id)) || heads.some((h) => sameStory(h, headline))) return false;
+    ids.forEach((id) => seen.add(id));
+    heads.push(headline);
+    return true;
+  };
+  const belongs = (text: string) => (kind === "diaspora" ? diasporaRegionOf(text) !== null : diasporaRegionOf(text) === null);
+  // Newest issue first, so the newest telling of a story wins.
+  for (const e of [...issues].sort((a, b) => b.date.localeCompare(a.date))) {
+    for (const a of e.articles) {
+      if (!belongs(articleText(a))) continue;
+      if (!keep(a.sources.map((s) => s.id), a.headline)) continue;
+      out.push({ kind: "article", story: { edition: e, article: a }, image: imageOf(a), date: e.date, place: a.sources[0]?.place ?? null, kicker: a.kicker, headline: a.headline });
+    }
+    for (const b of e.briefs) {
+      if (!belongs(`${b.source.place ?? ""} ${b.headline} ${b.text}`)) continue;
+      if (!keep([b.source.id], b.headline)) continue;
+      const at = b.source.publishedAt ?? `${e.date}T12:00:00Z`;
+      const day = isoDay(new Date(at));
+      out.push({ kind: "brief", brief: b, date: day > e.date ? e.date : day, at, place: b.source.place ?? null, kicker: b.kicker, headline: b.headline });
+    }
+  }
+  return out;
+}
+
+const pieceText = (p: Piece) => (p.kind === "article" ? articleText(p.story.article) : `${p.place ?? ""} ${p.headline} ${p.brief.text}`);
+/** The filter a piece falls under on its page. */
+export function deskFilterOf(kind: DeskKind, p: Piece): string {
+  return kind === "diaspora" ? (diasporaRegionOf(pieceText(p)) ?? "world") : punjabTopicOf(p.kicker, pieceText(p));
+}
+
+/** A Punjab or Diaspora page. */
+export function Desk({ kind, edition }: { kind: DeskKind; edition: Edition }) {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE;
+  const narrow = width < NARROW;
+  const art = useSourceArt();
+  const earlier = useEarlierEditions(edition.date, 30);
+  const [filter, setFilter] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const all = deskPieces(kind, [edition, ...earlier]);
+  const filters: readonly { key: string; label: string }[] = kind === "diaspora" ? DIASPORA_REGIONS : PUNJAB_TOPICS;
+  const counts = new Map<string, number>();
+  for (const p of all) counts.set(deskFilterOf(kind, p), (counts.get(deskFilterOf(kind, p)) ?? 0) + 1);
+  const shown = filter ? all.filter((p) => deskFilterOf(kind, p) === filter) : all;
+  // The featured six: stories Sikhe wrote with a picture, newest first, so the grid's rows stay even; text-only stories fill in only when there aren't six.
+  const written = shown.filter((p): p is Extract<Piece, { kind: "article" }> => p.kind === "article");
+  const pictured = written.filter((p) => p.image);
+  const featured = [...pictured, ...written.filter((p) => !p.image)].slice(0, FEATURED).sort((a, b) => Number(!a.image) - Number(!b.image) || b.date.localeCompare(a.date));
+  const rest = shown.filter((p) => !featured.includes(p as never));
+  const pages = Math.max(1, Math.ceil(rest.length / DESK_PAGE));
+  const at = Math.min(page, pages - 1);
+  const list = rest.slice(at * DESK_PAGE, at * DESK_PAGE + DESK_PAGE);
+  const half = Math.ceil(list.length / 2);
+
+  return (
+    <View style={{ gap: SPACE.xl }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: narrow ? SPACE.md : SPACE.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingBottom: SPACE.sm }} accessibilityRole="tablist">
+        <TextAction label={`All · ${all.length}`} active={filter === null} onPress={() => { setFilter(null); setPage(0); }} />
+        {filters.map((f) => (
+          <TextAction key={f.key} label={`${f.label}${counts.get(f.key) ? ` · ${counts.get(f.key)}` : ""}`} active={filter === f.key} disabled={!counts.get(f.key)} onPress={() => { setFilter(f.key); setPage(0); }} />
+        ))}
+      </View>
+      {featured.length > 0 ? (
+        <Featured stories={featured.map((p) => p.story)} art={art} wide={wide} narrow={narrow} />
+      ) : (
+        <Text variant="small" color="inkFaint">No stories here in the last month.</Text>
+      )}
+      {list.length > 0 && (
+        <View style={{ gap: SPACE.md }}>
+          <SectionHead title={kind === "diaspora" ? "More from the diaspora" : "More from Punjab"} note="Newest first, with the day each was published" />
+          {narrow ? (
+            <Ruled items={list} render={(p) => <DiasporaItem piece={p} />} />
+          ) : (
+            <Columns gap={28}>
+              {[<Ruled key="a" items={list.slice(0, half)} render={(p) => <DiasporaItem piece={p} />} />, <Ruled key="b" items={list.slice(half)} render={(p) => <DiasporaItem piece={p} />} />]}
+            </Columns>
+          )}
+          {pages > 1 && (
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md }}>
+              <TextAction label="‹ Newer" disabled={at === 0} onPress={() => setPage(at - 1)} />
+              <Text variant="meta" color="inkFaint">Page {at + 1} of {pages}</Text>
+              <TextAction label="Older ›" disabled={at + 1 >= pages} onPress={() => setPage(at + 1)} />
+            </View>
+          )}
+        </View>
+      )}
+      <MostDiscussed />
+    </View>
+  );
+}

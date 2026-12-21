@@ -55,6 +55,11 @@ jobs:
       # The site is served from https://<user>.github.io/<repo>/.
       EXPO_PUBLIC_BASE_URL: /${{ github.event.repository.name }}
       EXPO_PUBLIC_STATIC: "1"
+      # Discussions: public values only. They stay hidden until all three are set
+      # (see docs/discussions-setup.md). Never put the service-role key here.
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_DISCUSSIONS: ${{ vars.EXPO_PUBLIC_DISCUSSIONS }}
     steps:
       - name: Download the code
         uses: actions/checkout@v4

@@ -5,7 +5,7 @@
  *
  *   npx tsx scripts/photo-trial.ts out-dir 2026-12-20 2026-12-19 2026-12-18
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AnthropicJsonLlm, type Edition } from "@ask-sikhi/core";
 import { CommonsSearch, photographEdition } from "@ask-sikhi/core/photos";
@@ -19,8 +19,10 @@ await mkdir(out, { recursive: true });
 const report: string[] = [];
 let cost = 0;
 for (const date of dates) {
-  const edition = (await (await fetch(`${SITE}/${date}.json`)).json()) as Edition;
-  for (const a of edition.articles) a.photo = undefined;
+  // A trial issue kept in trial-issues/ is used in place of the live one; a live issue keeps any photographs it has.
+  const local = await readFile(path.join("trial-issues", `${date}.json`), "utf8").catch(() => null);
+  const edition = (local ? JSON.parse(local) : await (await fetch(`${SITE}/${date}.json`)).json()) as Edition;
+  for (const a of edition.articles) if (a.photo === null) a.photo = undefined;
   const usages = await photographEdition(edition, { llm, commons, dir: out, log: (m) => (console.log(m), report.push(`${date}  ${m}`)) });
   cost += usages.reduce((s, u) => s + u.costUsd, 0);
   await writeFile(path.join(out, `${date}.json`), JSON.stringify(edition, null, 1));

@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import { BetaNote, DiscussionList, DiscussionsClosed, Head, PrimaryAction, TextAction } from "@/components/Discussions";
+import { BetaNote, DiscussionList, Head, PrimaryAction, TextAction } from "@/components/Discussions";
 import { Screen } from "@/components/Screen";
 import { SearchBox, useDebounced } from "@/components/SearchBox";
 import { Text } from "@/components/Text";
@@ -21,13 +21,46 @@ const LISTINGS: { key: Listing; label: string; needsSignIn?: boolean }[] = [
 
 /** The Discussions front page: pinned conversations, then the chosen listing, with search and categories beside it. */
 export default function DiscussionsScreen() {
-  if (!discussionsEnabled)
-    return (
-      <Screen masthead title="Discussions">
-        <DiscussionsClosed />
-      </Screen>
-    );
-  return <Discussions />;
+  return discussionsEnabled ? <Discussions /> : <OpeningSoon />;
+}
+
+const GUIDELINES = "Disagree with ideas, not people. Political, historical and religious debate is welcome from every perspective. Threats, hatred toward any community, harassment and personal information are not.";
+
+/** The page before Supabase is connected: what is coming, with nothing on it that can't work yet. */
+function OpeningSoon() {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= 900;
+  return (
+    <Screen masthead title="Discussions" kicker="Conversations from the Sikh community, alongside the paper's reporting">
+      <View style={{ flexDirection: wide ? "row" : "column", gap: wide ? SPACE.xxl : SPACE.xl, alignItems: "flex-start" }}>
+        <View style={{ flex: wide ? 3 : undefined, width: wide ? undefined : "100%", gap: SPACE.xl }}>
+          <View style={{ gap: SPACE.md, maxWidth: 620 }}>
+            <Text style={{ fontFamily: FONT.display, fontSize: 24 }} accessibilityRole="header">Discussions open soon</Text>
+            <Text variant="body" color="inkSoft">
+              A place for thoughtful conversation about Sikhi, Punjab and Sikh life around the world. You will be able to start a discussion, reply to others, and talk about any story in the paper.
+            </Text>
+            <PrimaryAction label="Start a discussion: opening soon" disabled onPress={() => {}} />
+          </View>
+          <View style={{ gap: SPACE.sm }}>
+            <Head title="What we'll talk about" />
+            <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+              {CATEGORIES.map((c) => (
+                <View key={c.slug} style={{ width: wide ? "33.33%" : "50%", paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }}>
+                  <Text style={{ fontFamily: FONT.display, fontSize: 16 }}>{c.name}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
+        <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : "100%", gap: 6, borderLeftWidth: wide ? StyleSheet.hairlineWidth : 0, borderLeftColor: colors.line, paddingLeft: wide ? SPACE.xl : 0 }}>
+          <Text variant="label">Guidelines</Text>
+          <Text variant="small">{GUIDELINES}</Text>
+          <Text variant="small" color="inkSoft">Every post will be checked against these before it appears.</Text>
+        </View>
+      </View>
+    </Screen>
+  );
 }
 
 function Discussions() {
@@ -61,7 +94,7 @@ function Discussions() {
       <View style={{ gap: 6 }}>
         <Text variant="label">Guidelines</Text>
         <Text variant="small">
-          Disagree with ideas, not people. Political, historical and religious debate is welcome from every perspective. Threats, hatred toward any community, harassment and personal information are not.
+          {GUIDELINES}
         </Text>
       </View>
     </View>

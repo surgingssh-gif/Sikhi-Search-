@@ -4,11 +4,16 @@
  */
 import type { EditionArticle } from "./edition";
 
-/** Sections whose good-news features may carry a conceptual AI illustration. */
-export const FEATURE_KICKERS = ["Heritage", "Seva", "Education", "Achievement", "Achievements", "Celebration", "Community"];
+/**
+ * Whether the art desk may make AI artwork for a story: only once the photo
+ * desk has looked and found no photograph worth running. A photograph of the
+ * real place always wins.
+ */
+export const mayIllustrate = (article: Pick<EditionArticle, "photo">) => article.photo === null;
 
 /**
- * Whether a story may carry a conceptual AI illustration: only good-news
- * features, never news of events, and never when it has a photograph.
+ * Whether a story's AI artwork is shown: only art made by the art desk (it
+ * records its medium and label), and never beside a photograph. The paintings
+ * made before the art desk stay in the old issues' files but are not shown.
  */
-export const mayIllustrate = (article: Pick<EditionArticle, "tone" | "kicker" | "photo">) => article.tone === "good" && FEATURE_KICKERS.includes(article.kicker) && !article.photo;
+export const showsArt = (article: Pick<EditionArticle, "photo" | "art">) => !!article.art?.medium && !!article.art.label && !article.photo;

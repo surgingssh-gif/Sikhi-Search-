@@ -2,7 +2,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { mayIllustrate, type Edition, type EditionArticle } from "../src";
+import { mayIllustrate, showsArt, type Edition, type EditionArticle } from "../src";
 import { candidatesFrom, CommonsSearch, photographEdition, smaller } from "../src/magazine/photos";
 import { fakeLlm } from "./fakes";
 
@@ -86,10 +86,10 @@ describe("photographEdition", () => {
     const { commons, urls } = fakeCommons([page("File:Sis Ganj 1.jpg"), page("File:Sis Ganj 2.jpg")]);
     const { llm, calls } = fakeLlm({
       "edition-photo-brief": [
-        { photograph: true, subject: "Gurdwara Sis Ganj Sahib, Delhi", searches: ["Gurdwara Sis Ganj Sahib"] },
-        { photograph: false, subject: "", searches: [] },
+        { photograph: true, archival: false, subject: "Gurdwara Sis Ganj Sahib, Delhi", searches: ["Gurdwara Sis Ganj Sahib"] },
+        { photograph: false, archival: false, subject: "", searches: [] },
       ],
-      "edition-photo-pick": [{ choice: 2, alt: "A gurdwara with gold domes.", caption: "Gurdwara Sis Ganj Sahib in Delhi.", reason: "Clear and level." }],
+      "edition-photo-pick": [{ choice: 2, alt: "A gurdwara with gold domes.", caption: "Gurdwara Sis Ganj Sahib in Delhi.", year: "", reason: "Clear and level." }],
     });
     const issue = edition([article(), article({ slug: "statement", headline: "A statement" })]);
     await photographEdition(issue, { llm, commons, dir });
@@ -115,8 +115,8 @@ describe("photographEdition", () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "photos-"));
     const { commons } = fakeCommons([page("File:Blurry.jpg")]);
     const { llm, calls } = fakeLlm({
-      "edition-photo-brief": [{ photograph: true, subject: "Somewhere", searches: ["Somewhere"] }],
-      "edition-photo-pick": [{ choice: null, alt: "", caption: "", reason: "Blurred." }],
+      "edition-photo-brief": [{ photograph: true, archival: false, subject: "Somewhere", searches: ["Somewhere"] }],
+      "edition-photo-pick": [{ choice: null, alt: "", caption: "", year: "", reason: "Blurred." }],
     });
     const issue = edition([article()]);
     await photographEdition(issue, { llm, commons, dir });
@@ -126,11 +126,35 @@ describe("photographEdition", () => {
   });
 });
 
-describe("mayIllustrate", () => {
-  it("allows illustrations only for good-news features without a photograph", () => {
-    expect(mayIllustrate({ tone: "good", kicker: "Heritage", photo: null })).toBe(true);
-    expect(mayIllustrate({ tone: "hard", kicker: "Heritage", photo: null })).toBe(false);
-    expect(mayIllustrate({ tone: "good", kicker: "Justice", photo: null })).toBe(false);
-    expect(mayIllustrate({ tone: "good", kicker: "Seva", photo: { file: "", alt: "", caption: "", credit: "", author: "", license: "", licenseUrl: null, sourceUrl: "" } })).toBe(false);
+describe("archival photographs", () => {
+  it("keeps smaller, upright old prints only when looking for archival photographs, and credits them with their date", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "sikhe-photo-"));
+    const old = page("File:Akal Takht 1858.jpg", { width: 1200, height: 1440 });
+    expect(candidatesFrom({ query: { pages: [old] } })).toHaveLength(0);
+    expect(candidatesFrom({ query: { pages: [old] } }, { archival: true })).toHaveLength(1);
+    const { commons } = fakeCommons([old]);
+    const { llm, calls } = fakeLlm({
+      "edition-photo-brief": [{ photograph: true, archival: true, subject: "Akal Takht, Amritsar", searches: ["Akal Takht 19th century photograph"] }],
+      "edition-photo-pick": [{ choice: 1, alt: "The Akal Takht in an old photograph.", caption: "The Akal Takht in Amritsar, about 1858.", year: "about 1858", reason: "A clean old print." }],
+    });
+    const issue: Edition = { date: "2026-12-19", issue: 1, generatedAt: "", articles: [article()], briefs: [], costUsd: 0 };
+    await photographEdition(issue, { llm, commons, dir });
+    expect(issue.articles[0]!.photo).toMatchObject({ archival: true, year: "about 1858", credit: "Archival photograph: Pinakpani, about 1858. CC BY-SA 4.0, via Wikimedia Commons" });
+    expect(String(calls.find((c) => c.step === "edition-photo-pick")?.messages[0]!.content)).toContain("Archival photograph wanted: yes");
+  });
+});
+
+describe("mayIllustrate and showsArt", () => {
+  const photo = { file: "", alt: "", caption: "", credit: "", author: "", license: "", licenseUrl: null, sourceUrl: "" };
+  it("makes artwork only once the photo desk has found nothing", () => {
+    expect(mayIllustrate({ photo: null })).toBe(true);
+    expect(mayIllustrate({})).toBe(false);
+    expect(mayIllustrate({ photo })).toBe(false);
+  });
+  it("shows only labelled art-desk artwork, and never beside a photograph", () => {
+    const art = { file: "a.webp", alt: "", caption: "", medium: "collage", label: "Photographic collage: AI-generated for Sikhe." };
+    expect(showsArt({ photo: null, art })).toBe(true);
+    expect(showsArt({ photo, art })).toBe(false);
+    expect(showsArt({ photo: null, art: { file: "old.webp", alt: "", caption: "" } })).toBe(false);
   });
 });

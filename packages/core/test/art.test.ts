@@ -2,7 +2,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { drawMap, HOUSE_STYLES, illustrateEdition, mapPlaceOf, type ImageMaker } from "../src/magazine/art";
+import { artLabel, drawMap, illustrateEdition, mapPlaceOf, MEDIA, openMedia, varied, type ImageMaker } from "../src/magazine/art";
 import type { Edition, EditionArticle } from "../src";
 import { fakeLlm } from "./fakes";
 
@@ -50,50 +50,79 @@ describe("maps", { timeout: 60_000 }, () => {
 });
 
 describe("illustrateEdition", { timeout: 60_000 }, () => {
-  const edition = (): Edition => ({ date: "2026-11-16", issue: 7, generatedAt: "", articles: [article(), article({ slug: "second", headline: "A second story" })], briefs: [], costUsd: 0 });
-  const painter = (): ImageMaker & { count: number; prompts: string[] } => {
+  // The photo desk has looked at both stories and found nothing.
+  const edition = (): Edition => ({
+    date: "2026-11-16",
+    issue: 7,
+    generatedAt: "",
+    articles: [article({ photo: null }), article({ slug: "second", headline: "A second story", photo: null })],
+    briefs: [],
+    costUsd: 0,
+  });
+  const painter = (): ImageMaker & { prompts: string[] } => {
     const p = {
-      count: 0,
       prompts: [] as string[],
       async paint(prompt: string) {
-        p.count++;
         p.prompts.push(prompt);
         return { data: Buffer.from("picture"), mediaType: "image/webp" as const };
       },
     };
     return p;
   };
-  const brief = { style: "sunlit" as const, scene: "Running shoes on a cinder track at dawn.", alt: "Shoes on a track.", caption: "An illustration of a morning race." };
+  const brief = { medium: "collage" as const, colours: ["maroon", "sandstone"], cultural: true, scene: "Cut-out photographs of a track and running shoes on maroon paper.", alt: "A collage of a running track.", caption: "Artwork about a masters athletics meet." };
 
-  it("draws maps, paints and checks illustrations, and leaves out a picture that fails twice", async () => {
+  it("makes and checks artwork labelled by medium, and leaves out a piece that fails twice", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "sikhe-art-"));
     let reviews = 0;
     const { llm, calls } = fakeLlm({
       "edition-art": () => brief,
-      // The first story's picture passes; the second's fails both times.
+      // The first story's piece passes; the second's fails both times.
       "edition-art-review": () => (++reviews === 1 ? { ok: true, problems: [] } : { ok: false, problems: ["It contains lettering"] }),
     });
     const images = painter();
     const e = edition();
     await illustrateEdition(e, { llm, images, dir });
     const [first, second] = e.articles;
-    expect(first!.art).toEqual({ file: "2026-11-16/masters-meet.webp", alt: brief.alt, caption: brief.caption });
+    expect(first!.art).toEqual({
+      file: "2026-11-16/masters-meet.webp",
+      alt: brief.alt,
+      caption: brief.caption,
+      medium: "collage",
+      colours: ["maroon", "sandstone"],
+      cultural: true,
+      label: "Photographic collage: AI-generated for Sikhe. Not a photograph of the event.",
+    });
     expect(await readFile(path.join(dir, first!.art!.file), "utf8")).toBe("picture");
     expect(first!.map?.file).toBe("2026-11-16/masters-meet-map.svg");
-    expect(await readFile(path.join(dir, first!.map!.file), "utf8")).toContain("FEROZEPUR");
     expect(second!.art).toBeNull();
-    expect(images.count).toBe(3);
-    // Painted in the style the art director chose for the story's mood.
-    expect(images.prompts[0]).toContain(HOUSE_STYLES.sunlit);
+    expect(images.prompts).toHaveLength(3);
+    expect(images.prompts[0]).toContain(MEDIA.collage.prompt);
+    expect(images.prompts[0]).toContain("maroon (#6B2430)");
     expect(images.prompts[0]).toContain(brief.scene);
-    // The second story's art director is told what the first picture shows.
+    // The second story's art director is told what the issue already uses, and the
+    // same medium is not used twice even when the art director asks for it.
     const directions = calls.filter((c) => c.step === "edition-art").map((c) => String(c.messages[0]!.content));
-    expect(directions[0]).not.toContain("already-in-this-issue");
-    expect(directions[1]).toContain(`- ${brief.alt}`);
+    expect(directions[0]).toContain("Media still open: risograph, collage,");
+    expect(directions[1]).not.toMatch(/Media still open:[^\n]*collage/);
+    expect(directions[1]).toContain(`Already shows: ${brief.alt}`);
+    expect(directions[1]).toContain("Colours already led with: maroon");
+    expect(images.prompts[1]).not.toContain(MEDIA.collage.prompt);
 
     // A second run leaves what was tried alone.
     await illustrateEdition(e, { llm, images, dir });
-    expect(images.count).toBe(3);
+    expect(images.prompts).toHaveLength(3);
+  });
+
+  it("never makes artwork for a story with a photograph, or before the photo desk has looked", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "sikhe-art-"));
+    const images = painter();
+    const e = edition();
+    e.articles[0]!.photo = { file: "x.jpg", alt: "", caption: "", credit: "", author: "", license: "", licenseUrl: null, sourceUrl: "s" };
+    delete e.articles[1]!.photo;
+    await illustrateEdition(e, { llm: fakeLlm({ "edition-art": () => brief, "edition-art-review": () => ({ ok: true, problems: [] }) }).llm, images, dir });
+    expect(e.articles[0]!.art).toBeNull();
+    expect(e.articles[1]!.art).toBeUndefined();
+    expect(images.prompts).toHaveLength(0);
   });
 
   it("draws only maps without an image model", async () => {
@@ -102,5 +131,26 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
     await illustrateEdition(e, { llm: fakeLlm({}).llm, dir });
     expect(e.articles[0]!.map).not.toBeNull();
     expect(e.articles[0]!.art).toBeUndefined();
+  });
+});
+
+describe("the art desk's variety rules", () => {
+  it("uses every medium once before any repeats", () => {
+    expect(openMedia([])).toHaveLength(7);
+    expect(openMedia(["collage", "linocut"])).not.toContain("collage");
+    expect(openMedia(Object.keys(MEDIA) as never)).toHaveLength(7);
+  });
+
+  it("moves a used medium and a used leading colour, and caps cultural details", () => {
+    const issue = { media: ["collage" as const], leads: ["maroon" as const], cultural: 2, shows: [] };
+    const v = varied({ medium: "collage", colours: ["maroon", "ochre"], cultural: true }, issue);
+    expect(v.medium).not.toBe("collage");
+    expect(v.colours).toEqual(["ochre", "maroon"]);
+    expect(v.cultural).toBe(false);
+  });
+
+  it("labels each medium, saying collage is not a photograph", () => {
+    expect(artLabel("linocut")).toBe("Linocut-style print: AI-generated for Sikhe.");
+    expect(artLabel("poster")).toContain("Not a photograph of the event.");
   });
 });

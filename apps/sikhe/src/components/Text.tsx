@@ -1,4 +1,4 @@
-import { Text as RNText, type TextProps, type TextStyle } from "react-native";
+import { Platform, StyleSheet, Text as RNText, useWindowDimensions, type TextProps, type TextStyle } from "react-native";
 import { useTheme } from "@/theme/theme";
 import { FONT } from "@/theme/tokens";
 import type { Colors } from "@/theme/tokens";
@@ -51,10 +51,22 @@ export function Text({
   ...props
 }: TextProps & { variant?: TextVariant; color?: keyof Colors }) {
   const { colors } = useTheme();
-  return (
-    <RNText
-      {...props}
-      style={[VARIANTS[variant], { color: colors[color ?? DEFAULT_COLOR[variant]] }, style]}
-    />
-  );
+  const scale = useTypeScale();
+  const base = [VARIANTS[variant], { color: colors[color ?? DEFAULT_COLOR[variant]] }, style];
+  return <RNText {...props} style={scale === 1 ? base : scaled(StyleSheet.flatten(base) ?? {}, scale)} />;
+}
+
+/**
+ * On a laptop-sized screen the web site sets its type a size smaller, so more
+ * fits on screen; phones keep the full size. Layout and pictures keep their
+ * own sizes: only the type changes.
+ */
+export function useTypeScale() {
+  const { width } = useWindowDimensions();
+  return Platform.OS === "web" && width >= 900 ? 0.85 : 1;
+}
+
+function scaled(style: TextStyle, scale: number): TextStyle {
+  const by = (v: unknown) => (typeof v === "number" ? v * scale : v) as number | undefined;
+  return { ...style, fontSize: by(style.fontSize), lineHeight: by(style.lineHeight), letterSpacing: by(style.letterSpacing) };
 }

@@ -162,6 +162,27 @@ if (llm && latest?.articles.some((a) => a.photo === undefined)) {
     console.error("The issue's photographs couldn't be found:", err);
   }
 }
+// The front page draws on the last week's issues, so those get photographs too: issues from before the photo desk,
+// two a run so a run stays short, until every one of the last seven has been looked at.
+if (llm) {
+  const { photographEdition, CommonsSearch } = await import("@ask-sikhi/core/photos");
+  const dates = ((await readJson<EditionSummary[]>(path.join(editionsDir, "index.json"))) ?? []).map((e) => e.date).filter((d) => d !== latest?.date).slice(0, 7);
+  let done = 0;
+  for (const date of dates) {
+    if (done >= 2) break;
+    const file = path.join(editionsDir, `${date}.json`);
+    const issue = await readJson<Edition>(file);
+    if (!issue?.articles.some((a) => a.photo === undefined)) continue;
+    done++;
+    try {
+      const usages = await photographEdition(issue, { llm, commons: new CommonsSearch(), dir: editionsDir, log: (m) => console.log(`${date}: ${m}`) });
+      await writeFile(file, JSON.stringify(issue));
+      console.log(`${date}: ${issue.articles.filter((a) => a.photo).length} photographs, for $${usages.reduce((s, u) => s + u.costUsd, 0).toFixed(4)}.`);
+    } catch (err) {
+      console.error(`${date}: the photographs couldn't be found:`, err);
+    }
+  }
+}
 // REDRAW_MAPS=1 draws the issue's maps again, after a change to how they're made.
 if (process.env.REDRAW_MAPS === "1") for (const a of latest?.articles ?? []) delete a.map;
 if (llm && latest?.articles.some((a) => a.map === undefined || (a.art === undefined && process.env.OPENAI_API_KEY))) {

@@ -129,7 +129,7 @@ describe("parseFeed old articles", () => {
 describe("NewsService memory", () => {
   it("carries what one run worked out into the next", () => {
     const memory = {
-      ratings: [["a", { interest: 3, tone: "uplifting", kind: "achievement", appeal: 3, beat: null, america: true, duplicateOf: null }]],
+      ratings: [["a", { interest: 3, tone: "uplifting", kind: "achievement", appeal: 3, beat: null, america: true, relevance: 3, duplicateOf: null }]],
       summaries: [["a", { summary: "A first.", event: "a-first" }]],
       resolved: [],
       previewImages: [],
@@ -145,7 +145,7 @@ describe("NewsService memory", () => {
 describe("guessRating", () => {
   const sikh = { panthic: true, sikhOutlet: false };
   it("rates good news about Sikhs in America highest", () => {
-    expect(guessRating("Gold domes now welcome worshippers at new Sikh temple", { ...sikh, region: "United States" })).toEqual({ interest: 3, tone: "uplifting", kind: "community", appeal: 1, beat: null, america: true });
+    expect(guessRating("Gold domes now welcome worshippers at new Sikh temple", { ...sikh, region: "United States" })).toEqual({ interest: 3, tone: "uplifting", kind: "community", appeal: 1, beat: null, america: true, relevance: 2 });
   });
   it("marks crime and violence negative and lowers its interest", () => {
     expect(guessRating("Firing outside gurdwara in Ludhiana's Jagraon, masked man leaves threat letter", { ...sikh, region: "Punjab" })).toEqual({
@@ -155,6 +155,7 @@ describe("guessRating", () => {
       appeal: 0,
       beat: null,
       america: false,
+      relevance: 1,
     });
   });
   it("guesses the beat of hard news about Sikhs", () => {
@@ -194,9 +195,9 @@ describe("NewsService ratings", () => {
         // Oldest first: parade, festival, langar.
         return {
           ratings: [
-            { id: ids[0], interest: 3, tone: "uplifting", kind: "celebration", appeal: 3, beat: null, america: true, duplicateOf: null },
-            { id: ids[1], interest: 3, tone: "uplifting", kind: "celebration", appeal: 2, beat: null, america: true, duplicateOf: ids[0] },
-            { id: ids[2], interest: 2, tone: "neutral", kind: "seva", appeal: 1, beat: null, america: true, duplicateOf: null },
+            { id: ids[0], interest: 3, tone: "uplifting", kind: "celebration", appeal: 3, beat: null, america: true, relevance: 3, duplicateOf: null },
+            { id: ids[1], interest: 3, tone: "uplifting", kind: "celebration", appeal: 2, beat: null, america: true, relevance: 3, duplicateOf: ids[0] },
+            { id: ids[2], interest: 2, tone: "neutral", kind: "seva", appeal: 1, beat: null, america: true, relevance: 3, duplicateOf: null },
           ],
         };
       },
@@ -222,7 +223,7 @@ describe("NewsService ratings", () => {
     const { llm } = fakeLlm({
       "news-rating": (req) => {
         const id = /\[(\w+)\]/.exec(String(req.messages[0]!.content))![1]!;
-        return { ratings: [{ id, interest: 3, tone: "uplifting", kind: "seva", appeal: 2, beat: null, america: true, duplicateOf: null }] };
+        return { ratings: [{ id, interest: 3, tone: "uplifting", kind: "seva", appeal: 2, beat: null, america: true, relevance: 3, duplicateOf: null }] };
       },
       "news-summary": (req) => {
         const id = /\[(\w+)\]/.exec(String(req.messages[0]!.content))![1]!;

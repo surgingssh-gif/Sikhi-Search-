@@ -31,19 +31,20 @@ export interface Colors {
 }
 
 export const LIGHT: Colors = {
-  bg: "#FFFFFF",
-  surface: "#FFFFFF",
-  sunken: "#F5F5F4",
-  ink: "#111111",
-  inkSoft: "#424242",
-  inkFaint: "#6E6E6E",
-  line: "#E3E3E1",
-  rule: "#111111",
-  accent: "#1F6FD1",
-  accentInk: "#1A5FB4",
-  accentWash: "#EEF3FA",
+  // A warm white page, near-black ink and a deep navy accent.
+  bg: "#FDFCF9",
+  surface: "#FDFCF9",
+  sunken: "#F3F1EC",
+  ink: "#20201E",
+  inkSoft: "#4A4843",
+  inkFaint: "#716F69",
+  line: "#E2E0DA",
+  rule: "#20201E",
+  accent: "#25466B",
+  accentInk: "#25466B",
+  accentWash: "#EDF0F4",
   onAccent: "#FFFFFF",
-  danger: "#C2383A",
+  danger: "#A8322F",
 };
 
 export const DARK: Colors = {

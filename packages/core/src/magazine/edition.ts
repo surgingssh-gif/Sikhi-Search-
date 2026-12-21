@@ -65,6 +65,33 @@ export interface EditionArticle {
   art?: EditionArt | null;
   /** A map of where it happened: undefined until tried, null when there is none. */
   map?: EditionArt | null;
+  /** A licensed library photograph of the place the story names: undefined until tried, null when none is good enough. */
+  photo?: EditionPhoto | null;
+}
+
+/** Sections whose good-news features may carry a conceptual AI illustration. */
+export const FEATURE_KICKERS = ["Heritage", "Seva", "Education", "Achievement", "Achievements", "Celebration", "Community"];
+
+/**
+ * Whether a story may carry a conceptual AI illustration: only good-news
+ * features, never news of events, and never when it has a photograph.
+ */
+export const mayIllustrate = (article: Pick<EditionArticle, "tone" | "kicker" | "photo">) => article.tone === "good" && FEATURE_KICKERS.includes(article.kicker) && !article.photo;
+
+/** A freely licensed photograph from Wikimedia Commons, credited as its licence asks. */
+export interface EditionPhoto {
+  /** Path within the editions folder, such as "2026-12-20/punjab-assembly-photo.jpg". */
+  file: string;
+  alt: string;
+  /** What the photograph shows: the place, never the day's event. */
+  caption: string;
+  /** "Photograph: <author> / Wikimedia Commons, <licence>". */
+  credit: string;
+  author: string;
+  license: string;
+  licenseUrl: string | null;
+  /** The file's page on Commons. */
+  sourceUrl: string;
 }
 
 export interface EditionBrief {

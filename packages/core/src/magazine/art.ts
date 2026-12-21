@@ -24,7 +24,7 @@ import type { GeometryCollection, Topology } from "topojson-specification";
 import { z } from "zod";
 import type { JsonLlm, LlmUsage } from "../ai/llm";
 import { PLACES } from "../news/places";
-import type { Edition, EditionArt, EditionArticle } from "./edition";
+import { mayIllustrate, type Edition, type EditionArt, type EditionArticle } from "./edition";
 
 // ---------------------------------------------------------------- maps
 
@@ -375,6 +375,8 @@ export async function illustrateEdition(edition: Edition, { llm, images, dir, lo
         article.map = { file, alt: `A map showing where ${place.name} is.`, caption: place.name };
       } else article.map = null;
     }
+    // Illustrations only for good-news features without a photograph; never for news of events.
+    if (article.art === undefined && images && !mayIllustrate(article)) article.art = null;
     if (article.art === undefined && images) {
       try {
         const made = await illustrate(article, images, llm, usages, log, taken);

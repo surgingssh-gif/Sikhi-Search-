@@ -29,6 +29,7 @@ import {
   type LibraryEntry,
   type Stage,
 } from "@ask-sikhi/core";
+import { jantriIcs } from "@ask-sikhi/core/calendar";
 import type { LibraryStoreLike } from "./library-store";
 import type { NewsService } from "./news";
 import { rateLimit } from "./rate-limit";
@@ -234,6 +235,12 @@ export function createApp({ banidb, llm, library, news, wikipedia, editions, all
       coversUntil: jantriCoversUntil(),
       attribution: JANTRI_ATTRIBUTION,
     });
+  });
+
+  app.get("/v1/calendar.ics", (c) => {
+    c.header("content-type", "text/calendar; charset=utf-8");
+    c.header("cache-control", "public, max-age=86400");
+    return c.body(jantriIcs());
   });
 
   app.get("/v1/library", async (c) => {

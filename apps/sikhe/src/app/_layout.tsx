@@ -92,7 +92,8 @@ function Root() {
       <StatusBar style={dark ? "light" : "dark"} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="calendar" />
+        <Stack.Screen name="calendar/index" />
+        <Stack.Screen name="calendar/history/[id]" />
         <Stack.Screen name="hukamnama" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="map" />

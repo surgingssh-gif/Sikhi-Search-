@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { calendarPath, getJson, localDate, type CalendarResponse } from "./api";
+import { loadSaved, nextOccurrence } from "./saved-dates";
 
 /**
  * Reminders live on the phone: a daily nudge to read the Hukamnama and a
@@ -16,9 +17,11 @@ export interface ReminderPrefs {
   minute: number;
   /** A note at the same time on the morning of each Gurpurab and major day. */
   gurpurabs: boolean;
+  /** A note on the morning of each date saved in the calendar. */
+  saved: boolean;
 }
 
-export const DEFAULT_PREFS: ReminderPrefs = { hukamnama: false, hour: 6, minute: 0, gurpurabs: false };
+export const DEFAULT_PREFS: ReminderPrefs = { hukamnama: false, hour: 6, minute: 0, gurpurabs: false, saved: false };
 
 export const remindersSupported = Platform.OS !== "web";
 
@@ -55,7 +58,7 @@ export async function allowNotifications(): Promise<boolean> {
 export async function scheduleReminders(prefs: ReminderPrefs, now = new Date()): Promise<void> {
   if (!remindersSupported) return;
   await Notifications.cancelAllScheduledNotificationsAsync();
-  if (!prefs.hukamnama && !prefs.gurpurabs) return;
+  if (!prefs.hukamnama && !prefs.gurpurabs && !prefs.saved) return;
   if (!(await Notifications.getPermissionsAsync()).granted) return;
 
   if (prefs.hukamnama) {
@@ -75,6 +78,21 @@ export async function scheduleReminders(prefs: ReminderPrefs, now = new Date()):
       if (at <= now) continue;
       await Notifications.scheduleNotificationAsync({
         content: { title: names[0]!, body: names.length > 1 ? `Also today: ${names.slice(1).join("; ")}` : "Today in the Sikh calendar.", data: { url: "/calendar" } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
+      });
+    }
+  }
+
+  if (prefs.saved) {
+    const today = localDate(now);
+    for (const item of await loadSaved()) {
+      const on = nextOccurrence(item, today);
+      if (!on || on > localDate(new Date(now.getTime() + GURPURAB_DAYS * 86_400_000))) continue;
+      const [y, m, d] = on.split("-").map(Number);
+      const at = new Date(y!, m! - 1, d!, prefs.hour, prefs.minute);
+      if (at <= now) continue;
+      await Notifications.scheduleNotificationAsync({
+        content: { title: item.title, body: item.kind === "history" ? "An anniversary you saved in the Sikh calendar." : "A day you saved in the Sikh calendar.", data: { url: "/calendar" } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
       });
     }

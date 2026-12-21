@@ -1,0 +1,23 @@
+name: History dates
+
+# Every dated event in Sikh history must be found in its cited source.
+on:
+  pull_request:
+    paths:
+      - packages/core/src/history/events.ts
+      - scripts/check-history-dates.mjs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Find each date in its cited article
+        run: node scripts/check-history-dates.mjs

@@ -14,6 +14,7 @@
  * FORCE_EDITION=1 writes today's issue now, replacing one already written.
  */
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { jantriIcs } from "@ask-sikhi/core/calendar";
 import path from "node:path";
 import {
   AnthropicJsonLlm,
@@ -95,6 +96,8 @@ await Promise.all(
 console.log(`Opening paragraphs for ${found} of ${good.length} stories.`);
 
 await writeFile(memoryFile, JSON.stringify(news.memory()));
+// The Sikh calendar as a feed calendar apps can subscribe to (webcal://…/data/sikh-calendar.ics); it grows when a new Jantri is added.
+await writeFile(path.join(outDir, "sikh-calendar.ics"), jantriIcs());
 console.log(`Saved the news to ${outDir}.`);
 
 // The magazine: today's issue, once, from 5 a.m. in New York.

@@ -95,7 +95,14 @@ export default function SettingsScreen() {
               value={prefs.gurpurabs}
               onChange={(gurpurabs) => update({ ...prefs, gurpurabs })}
             />
-            {(prefs.hukamnama || prefs.gurpurabs) && (
+            <Divider />
+            <Row
+              title="Saved dates"
+              body="A note on the morning of each day or anniversary you save in the calendar."
+              value={prefs.saved}
+              onChange={(saved) => update({ ...prefs, saved })}
+            />
+            {(prefs.hukamnama || prefs.gurpurabs || prefs.saved) && (
               <>
                 <Divider />
                 <Text variant="meta">Remind me at</Text>

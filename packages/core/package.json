@@ -10,7 +10,8 @@
     "./wikipedia": "./src/history/wikipedia.ts",
     "./art": "./src/magazine/art.ts",
     "./photos": "./src/magazine/photos.ts",
-    "./rules": "./src/magazine/rules.ts"
+    "./rules": "./src/magazine/rules.ts",
+    "./calendar": "./src/calendar/explorer.ts"
   },
   "scripts": {
     "test": "vitest run",

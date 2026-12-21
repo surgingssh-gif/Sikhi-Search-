@@ -6,7 +6,7 @@
  * lunar calendar and move from year to year, so they aren't listed here.
  */
 
-export type HistoryTag = "gurus" | "shaheedi" | "battle" | "raj" | "panth" | "punjab" | "diaspora" | "1984";
+export type HistoryTag = "gurus" | "shaheedi" | "battle" | "raj" | "panth" | "punjab" | "diaspora" | "1984" | "empire" | "institutions" | "rights" | "literature";
 
 export interface HistoryEvent {
   id: string;
@@ -17,6 +17,14 @@ export interface HistoryEvent {
   /** Wikipedia article title, used as the source link. */
   wiki: string;
   tags: HistoryTag[];
+  /** Why it matters, in a sentence, where the summary doesn't already say. */
+  significance?: string;
+  /** People at the centre of it, by the names the article uses. */
+  people?: string[];
+  /** Where it happened. */
+  places?: string[];
+  /** Ids of closely connected events. */
+  related?: string[];
 }
 
 export const HISTORY_EVENTS: HistoryEvent[] = [
@@ -419,6 +427,38 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     wiki: "Killing of Hardeep Singh Nijjar",
     tags: ["diaspora", "shaheedi"],
   },
+
+  // ——— Added with the calendar explorer. Each date was confirmed in its cited article by scripts/check-history-dates.mjs. ———
+  { id: "guru-nanak-born", date: "1469-04-15", title: "Birth of Guru Nanak Dev Ji", summary: "Guru Nanak Dev Ji, the founder of Sikhi, was born at Rai Bhoi di Talwandi, now Nankana Sahib in Pakistan. The date given here is the historical one; Sikhs mark his Gurpurab on Katak Puranmashi, so it moves each year.", wiki: "Guru Nanak", tags: ["gurus"], people: ["Guru Nanak Dev Ji"], places: ["Nankana Sahib"], significance: "The beginning of the line of ten Gurus.", related: ["guru-nanak-jyoti-jot"] },
+  { id: "guru-nanak-jyoti-jot", date: "1539-09-22", title: "Guru Nanak Dev Ji leaves the world", summary: "Guru Nanak Dev Ji passed away at Kartarpur, the town he founded on the Ravi, having named Bhai Lehna, Guru Angad Dev Ji, as his successor.", wiki: "Guru Nanak", tags: ["gurus"], people: ["Guru Nanak Dev Ji", "Guru Angad Dev Ji"], places: ["Kartarpur"], related: ["guru-nanak-born", "kartarpur-corridor"] },
+  { id: "guru-angad-born", date: "1504-03-31", title: "Birth of Guru Angad Dev Ji", summary: "Bhai Lehna, who became the second Guru, was born in the village of Matte di Sarai near Muktsar. He is remembered for developing the Gurmukhi script.", wiki: "Guru Angad", tags: ["gurus"], people: ["Guru Angad Dev Ji"], places: ["Muktsar"] },
+  { id: "guru-amar-das-born", date: "1479-05-05", title: "Birth of Guru Amar Das Ji", summary: "The third Guru was born at Basarke near Amritsar. He organised the manji system and made langar, shared by all regardless of caste, a condition of meeting him.", wiki: "Guru Amar Das", tags: ["gurus"], people: ["Guru Amar Das Ji"], places: ["Basarke"] },
+  { id: "guru-ram-das-born", date: "1534-09-24", title: "Birth of Guru Ram Das Ji", summary: "The fourth Guru, who founded the town that became Amritsar, was born in Lahore.", wiki: "Guru Ram Das", tags: ["gurus"], people: ["Guru Ram Das Ji"], places: ["Lahore", "Amritsar"] },
+  { id: "guru-arjan-born", date: "1563-04-15", title: "Birth of Guru Arjan Dev Ji", summary: "The fifth Guru, who compiled the Adi Granth and completed Sri Harmandir Sahib, was born at Goindwal.", wiki: "Guru Arjan", tags: ["gurus"], people: ["Guru Arjan Dev Ji"], places: ["Goindwal"], related: ["guru-arjan-shaheedi", "adi-granth-installed"] },
+  { id: "adi-granth-installed", date: "1604-09-01", title: "The Adi Granth is installed at Harmandir Sahib", summary: "Guru Arjan Dev Ji installed the newly compiled Adi Granth at Sri Harmandir Sahib in Amritsar, with Baba Buddha Ji as its first granthi.", wiki: "Guru Granth Sahib", tags: ["gurus", "panth", "literature"], people: ["Guru Arjan Dev Ji", "Baba Buddha Ji"], places: ["Amritsar"] },
+  { id: "guru-hargobind-born", date: "1595-06-19", title: "Birth of Guru Hargobind Sahib Ji", summary: "The sixth Guru, who wore the two swords of miri and piri and built the Akal Takht, was born at Guru ki Wadali near Amritsar.", wiki: "Guru Hargobind", tags: ["gurus"], people: ["Guru Hargobind Sahib Ji"], places: ["Amritsar"] },
+  { id: "guru-tegh-bahadur-born", date: "1621-04-01", title: "Birth of Guru Tegh Bahadur Ji", summary: "The ninth Guru was born in Amritsar, the youngest son of Guru Hargobind Sahib Ji.", wiki: "Guru Tegh Bahadur", tags: ["gurus"], people: ["Guru Tegh Bahadur Ji"], places: ["Amritsar"], related: ["guru-tegh-bahadur-shaheedi"] },
+  { id: "guru-har-rai-born", date: "1630-01-16", title: "Birth of Guru Har Rai Ji", summary: "The seventh Guru was born at Kiratpur Sahib. He kept a large herbal dispensary and a cavalry, and is remembered for his gentleness.", wiki: "Guru Har Rai", tags: ["gurus"], people: ["Guru Har Rai Ji"], places: ["Kiratpur Sahib"] },
+  { id: "guru-har-krishan-born", date: "1656-07-07", title: "Birth of Guru Har Krishan Ji", summary: "The eighth Guru, who became Guru at five, was born at Kiratpur Sahib.", wiki: "Guru Har Krishan", tags: ["gurus"], people: ["Guru Har Krishan Ji"], places: ["Kiratpur Sahib", "Delhi"], related: ["guru-har-krishan-jyoti-jot"] },
+  { id: "guru-har-krishan-jyoti-jot", date: "1664-03-30", title: "Guru Har Krishan Ji leaves the world", summary: "The eighth Guru died of smallpox in Delhi, aged seven, after tending the sick during an epidemic. Gurdwara Bangla Sahib stands where he stayed.", wiki: "Guru Har Krishan", tags: ["gurus"], people: ["Guru Har Krishan Ji"], places: ["Delhi"] },
+  { id: "guru-gobind-singh-born", date: "1666-12-22", title: "Birth of Guru Gobind Singh Ji", summary: "The tenth Guru was born in Patna, where Takht Sri Patna Sahib now stands. Sikhs mark his Gurpurab on the lunar date, Poh Sudi 7, so it moves each year.", wiki: "Guru Gobind Singh", tags: ["gurus"], people: ["Guru Gobind Singh Ji"], places: ["Patna"], related: ["khalsa-1699", "guru-gobind-singh-jyoti-jot"] },
+  { id: "battle-of-chamkaur", date: "1704-12-22", title: "Battle of Chamkaur", summary: "After leaving Anandpur, Guru Gobind Singh Ji and a small band of Sikhs held out in a mud fort at Chamkaur against a far larger Mughal force. The elder Sahibzade, Baba Ajit Singh and Baba Jujhar Singh, were killed in the battle.", wiki: "Battle of Chamkaur", tags: ["battle", "shaheedi", "gurus"], people: ["Guru Gobind Singh Ji", "Baba Ajit Singh", "Baba Jujhar Singh"], places: ["Chamkaur Sahib"], related: ["chhote-sahibzade"] },
+  { id: "duleep-singh-born", date: "1838-09-06", title: "Birth of Maharaja Duleep Singh", summary: "The last Maharaja of the Sikh Empire was born in Lahore. He came to the throne at five and was exiled to Britain after the annexation of Punjab.", wiki: "Duleep Singh", tags: ["empire"], people: ["Maharaja Duleep Singh"], places: ["Lahore"] },
+  { id: "khalsa-college", date: "1892-03-05", title: "Foundation stone of Khalsa College, Amritsar", summary: "The foundation stone was laid for Khalsa College, one of the Singh Sabha movement's main institutions.", wiki: "Khalsa College, Amritsar", tags: ["institutions"], places: ["Amritsar"] },
+  { id: "chief-khalsa-diwan", date: "1902-10-30", title: "The Chief Khalsa Diwan is founded", summary: "The Chief Khalsa Diwan was founded in Amritsar to bring the Singh Sabhas together and represent Sikhs.", wiki: "Chief Khalsa Diwan", tags: ["institutions"], places: ["Amritsar"] },
+  { id: "thind-case", date: "1923-02-19", title: "The US Supreme Court rules against Bhagat Singh Thind", summary: "The court held that Bhagat Singh Thind, a Sikh US Army veteran, could not become an American citizen because he was not 'white', and Indian immigrants' naturalisations were later revoked.", wiki: "United States v. Bhagat Singh Thind", tags: ["diaspora", "rights"], people: ["Bhagat Singh Thind"], places: ["United States"] },
+  { id: "punjabi-university", date: "1962-04-30", title: "Punjabi University is founded in Patiala", summary: "Punjabi University was established at Patiala, the second university in the world named after a language.", wiki: "Punjabi University", tags: ["institutions", "literature"], places: ["Patiala"] },
+  { id: "dharam-yudh-morcha", date: "1982-08-04", title: "The Dharam Yudh Morcha begins", summary: "The Akali Dal launched a campaign of civil disobedience for the Anandpur Sahib Resolution's demands on Punjab's rivers, territory and autonomy.", wiki: "Dharam Yudh Morcha", tags: ["punjab", "panth"], places: ["Amritsar"] },
+  { id: "air-india-182", date: "1985-06-23", title: "Bombing of Air India Flight 182", summary: "A bomb destroyed Air India Flight 182 off the coast of Ireland, killing all 329 people on board, most of them Canadians. It remains the deadliest terrorist attack in Canadian history; a Canadian inquiry later criticised the investigation's failures.", wiki: "Air India Flight 182", tags: ["diaspora"], places: ["Canada", "Ireland"] },
+  { id: "rajiv-longowal-accord", date: "1985-07-24", title: "The Rajiv–Longowal Accord is signed", summary: "Prime Minister Rajiv Gandhi and Akali leader Harchand Singh Longowal signed an accord on Punjab's demands; most of it was never carried out.", wiki: "Rajiv–Longowal Accord", tags: ["punjab"], people: ["Harchand Singh Longowal", "Rajiv Gandhi"], related: ["longowal-killed"] },
+  { id: "longowal-killed", date: "1985-08-20", title: "Harchand Singh Longowal is assassinated", summary: "The Akali Dal president was shot dead at a gurdwara near Sangrur, less than a month after signing the accord.", wiki: "Harchand Singh Longowal", tags: ["punjab"], people: ["Harchand Singh Longowal"], places: ["Sangrur"], related: ["rajiv-longowal-accord"] },
+  { id: "black-thunder-2", date: "1988-05-09", title: "Operation Black Thunder II begins", summary: "Indian security forces began a siege of militants inside the Darbar Sahib complex, which ended with their surrender ten days later.", wiki: "Operation Black Thunder", tags: ["punjab", "1984"], places: ["Amritsar"] },
+  { id: "khabra-elected", date: "1992-04-09", title: "Piara Khabra is elected to Parliament", summary: "Piara Singh Khabra won Ealing Southall, becoming the first Sikh MP in the British House of Commons.", wiki: "Piara Khabra", tags: ["diaspora"], people: ["Piara Khabra"], places: ["Southall"] },
+  { id: "beant-singh-killed", date: "1995-08-31", title: "Chief Minister Beant Singh is assassinated", summary: "Punjab's chief minister was killed by a suicide bomb outside the Punjab and Haryana Secretariat in Chandigarh.", wiki: "Beant Singh (politician)", tags: ["punjab"], people: ["Beant Singh"], places: ["Chandigarh"] },
+  { id: "balbir-singh-sodhi", date: "2001-09-15", title: "Balbir Singh Sodhi is killed in Arizona", summary: "Four days after the September 11 attacks, a gas station owner in Mesa, Arizona, was shot dead by a man who mistook him for a Muslim because of his turban; it was among the first of many hate crimes against Sikhs that followed.", wiki: "Balbir Singh Sodhi", tags: ["diaspora", "rights"], people: ["Balbir Singh Sodhi"], places: ["Mesa, Arizona"], related: ["oak-creek"] },
+  { id: "multani-ruling", date: "2006-03-02", title: "Canada's Supreme Court upholds a student's right to wear a kirpan", summary: "In Multani, the Supreme Court of Canada ruled that a Montreal school's total ban on Gurbaj Singh Multani's kirpan violated his religious freedom.", wiki: "Multani v Commission scolaire Marguerite‑Bourgeoys", tags: ["diaspora", "rights"], people: ["Gurbaj Singh Multani"], places: ["Montreal"] },
+  { id: "sajjan-defence", date: "2015-11-04", title: "Harjit Sajjan becomes Canada's Minister of National Defence", summary: "Harjit Singh Sajjan, a former Vancouver police detective and army officer, became the first Sikh to lead Canada's defence ministry.", wiki: "Harjit Sajjan", tags: ["diaspora"], people: ["Harjit Sajjan"], places: ["Ottawa"] },
+  { id: "jagmeet-ndp", date: "2017-10-01", title: "Jagmeet Singh is elected leader of the NDP", summary: "Jagmeet Singh became the first Sikh, and the first person of colour, to lead a major Canadian federal party.", wiki: "Jagmeet Singh", tags: ["diaspora"], people: ["Jagmeet Singh"], places: ["Canada"] },
 ];
 
 export interface DatedHistoryEvent extends HistoryEvent {

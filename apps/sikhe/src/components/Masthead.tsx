@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Link, usePathname, type Href } from "expo-router";
+import { discussionsEnabled } from "@/lib/supabase";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { localDate, useCalendar, useHukamnama } from "@/lib/api";
@@ -14,6 +15,7 @@ export const SECTIONS: { href: Href; label: string; match: (path: string) => boo
   { href: "/", label: "Today", match: (p) => p === "/" },
   { href: "/news", label: "News", match: (p) => p.startsWith("/news") },
   { href: "/gurbani", label: "Gurbani", match: (p) => p.startsWith("/gurbani") },
+  ...(discussionsEnabled ? [{ href: "/discussions" as Href, label: "Discussions", match: (p: string) => p.startsWith("/discussions") }] : []),
   { href: "/history", label: "History", match: (p) => p.startsWith("/history") },
   { href: "/ask", label: "Ask", match: (p) => p.startsWith("/ask") },
   { href: "/calendar", label: "Calendar", match: (p) => p.startsWith("/calendar") },

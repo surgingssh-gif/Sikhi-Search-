@@ -104,6 +104,11 @@ function Root() {
         <Stack.Screen name="issue/[date]/index" />
         <Stack.Screen name="issue/[date]/[slug]" />
         <Stack.Screen name="chat/[id]" />
+        <Stack.Screen name="discussions/index" />
+        <Stack.Screen name="discussions/new" />
+        <Stack.Screen name="discussions/[id]" />
+        <Stack.Screen name="account" />
+        <Stack.Screen name="admin" />
       </Stack>
     </>
   );

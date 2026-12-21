@@ -8,6 +8,7 @@ import { openStory } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
 import { outletName } from "./StoryCard";
+import { ArticleDiscussion, MostDiscussed } from "./Discussions";
 import { Text } from "./Text";
 
 /**
@@ -291,6 +292,7 @@ export function Magazine({ edition }: { edition: Edition }) {
   return (
     <View style={{ gap: SPACE.xl }}>
       <Featured stories={home.featured} art={art} wide={wide} narrow={narrow} />
+      <MostDiscussed />
       <Below home={home} wide={wide} narrow={narrow} />
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
         Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Photographs are library and archival photographs of the places named, from Wikimedia Commons, credited where they appear; never of the events themselves. Artwork is made with AI for stories without a suitable photograph, and labelled as such.
@@ -1142,6 +1144,8 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
             Sikhe wrote this story with AI from the reporting above. A checker removes any sentence whose numbers or quotations aren&apos;t in its sources.
           </Text>
         </View>
+
+        <ArticleDiscussion date={edition.date} slug={article.slug} headline={article.headline} kicker={article.kicker} image={picture?.art.file ?? null} published={edition.date} />
 
         {next && (
           <Link href={articleHref(edition.date, next.slug)} asChild>

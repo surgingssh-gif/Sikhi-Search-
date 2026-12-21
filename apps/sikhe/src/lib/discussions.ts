@@ -1,0 +1,376 @@
+/**
+ * Discussions: reading and writing through Supabase. Reads go to tables and
+ * views protected by row-level security; every write is a call to one of the
+ * database's functions, which check permissions, limits, locks and slow mode
+ * on the server. The app never decides who may do what.
+ */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Session } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
+import { supabase } from "./supabase";
+
+export const CATEGORIES = [
+  { slug: "sikhi", name: "Sikhi" },
+  { slug: "punjab", name: "Punjab" },
+  { slug: "diaspora", name: "Diaspora" },
+  { slug: "politics", name: "Politics" },
+  { slug: "history", name: "History" },
+  { slug: "philosophy", name: "Philosophy" },
+  { slug: "culture", name: "Culture" },
+  { slug: "community", name: "Community" },
+  { slug: "general", name: "General" },
+] as const;
+export type CategorySlug = (typeof CATEGORIES)[number]["slug"];
+export const categoryName = (slug: string) => CATEGORIES.find((c) => c.slug === slug)?.name ?? "General";
+
+export type Status = "pending" | "approved" | "review" | "blocked" | "removed";
+
+export interface ArticleSnapshot {
+  headline: string;
+  kicker: string | null;
+  image: string | null;
+  published: string;
+  url: string;
+}
+
+export interface DiscussionSummary {
+  id: string;
+  category: string;
+  title: string;
+  excerpt: string;
+  article_key: string | null;
+  article: ArticleSnapshot | null;
+  status: Status;
+  pinned: boolean;
+  locked: boolean;
+  reply_count: number;
+  score: number;
+  last_activity_at: string;
+  created_at: string;
+  author_id: string | null;
+  replies_48h: number;
+  replies_7d: number;
+}
+
+export interface Discussion extends Omit<DiscussionSummary, "excerpt" | "replies_48h" | "replies_7d"> {
+  body: string;
+  status_reason: string | null;
+  slow_mode_seconds: number;
+  edited_at: string | null;
+}
+
+export interface Reply {
+  id: string;
+  discussion_id: string;
+  parent_id: string | null;
+  depth: number;
+  author_id: string | null;
+  body: string;
+  status: Status;
+  status_reason: string | null;
+  score: number;
+  created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
+}
+
+export interface PublicProfile {
+  id: string;
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  is_moderator: boolean;
+  public_history: boolean;
+  created_at: string;
+}
+
+export interface Profile extends Omit<PublicProfile, "is_moderator"> {
+  role: "member" | "moderator" | "admin";
+  is_beta: boolean;
+  is_minor: boolean;
+  notify_replies: boolean;
+  notify_followed: boolean;
+  moderation_status: Status;
+  deleted_at: string | null;
+}
+
+export type Listing = "latest" | "trending" | "most" | "following" | "bookmarks";
+
+/** At least this much real activity before "Most discussed" is shown anywhere, so it never looks busier than it is. */
+export const MOST_DISCUSSED_MIN = { discussions: 3, replies: 2 };
+
+const PAGE = 20;
+
+function client() {
+  const sb = supabase();
+  if (!sb) throw new Error("Discussions are not set up.");
+  return sb;
+}
+
+/** Turns a database error into the sentence it carries (the functions raise readable messages). */
+export function messageOf(err: unknown): string {
+  const m = (err as { message?: string })?.message ?? String(err);
+  if (/JWT|session/i.test(m)) return "Please sign in again.";
+  if (/network|fetch/i.test(m)) return "Couldn't reach Discussions. Check your connection.";
+  return m.replace(/^.*?: /, "");
+}
+
+// ——— session and profile ———
+
+export function useSession() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const sb = supabase();
+    if (!sb) {
+      setReady(true);
+      return;
+    }
+    sb.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setReady(true);
+    });
+    const { data } = sb.auth.onAuthStateChange((_event, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  return { session, ready, uid: session?.user.id ?? null, verified: !!session?.user.email_confirmed_at };
+}
+
+export function useMyProfile(uid: string | null) {
+  return useQuery({
+    queryKey: ["profile", uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await client().from("profiles").select("*").eq("id", uid!).maybeSingle();
+      if (error) throw error;
+      return data as Profile | null;
+    },
+  });
+}
+
+/** Public names for a set of authors, for bylines. */
+export function useAuthors(ids: (string | null)[]) {
+  const wanted = [...new Set(ids.filter((i): i is string => !!i))].sort();
+  return useQuery({
+    queryKey: ["authors", wanted],
+    enabled: wanted.length > 0,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await client().from("public_profiles").select("*").in("id", wanted);
+      if (error) throw error;
+      return new Map((data as PublicProfile[]).map((p) => [p.id, p]));
+    },
+  });
+}
+
+export const authorName = (p: PublicProfile | undefined, id: string | null) => (!id ? "[deleted]" : p ? p.display_name || p.username : "member");
+
+export function usePostingMode() {
+  return useQuery({
+    queryKey: ["posting-mode"],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await client().from("app_settings").select("value").eq("key", "posting_mode").maybeSingle();
+      if (error) throw error;
+      return ((data?.value as string) ?? "off") as "off" | "beta" | "open";
+    },
+  });
+}
+
+// ——— listings ———
+
+export function useDiscussionList({ listing, category, search, page = 0, uid }: { listing: Listing; category: string | null; search: string; page?: number; uid: string | null }) {
+  return useQuery({
+    queryKey: ["discussions", listing, category, search, page, uid],
+    queryFn: async () => {
+      const sb = client();
+      let q = sb.from("discussion_list").select("*", { count: "exact" }).eq("status", "approved");
+      if (category) q = q.eq("category", category);
+      if (search.trim()) q = q.textSearch("search", search.trim(), { type: "websearch", config: "simple" });
+      if (listing === "following" || listing === "bookmarks") {
+        if (!uid) return { items: [] as DiscussionSummary[], total: 0 };
+        const { data: rows, error } = await sb.from(listing === "following" ? "follows" : "bookmarks").select("discussion_id").eq("user_id", uid);
+        if (error) throw error;
+        const ids = (rows ?? []).map((r) => r.discussion_id as string);
+        if (!ids.length) return { items: [], total: 0 };
+        q = q.in("id", ids);
+      }
+      if (listing === "trending") q = q.gt("replies_48h", 0).order("replies_48h", { ascending: false });
+      if (listing === "most") q = q.gt("replies_7d", 0).order("replies_7d", { ascending: false });
+      q = q.order("last_activity_at", { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
+      const { data, error, count } = await q;
+      if (error) throw error;
+      return { items: (data ?? []) as DiscussionSummary[], total: count ?? 0 };
+    },
+  });
+}
+
+export function usePinned() {
+  return useQuery({
+    queryKey: ["discussions", "pinned"],
+    queryFn: async () => {
+      const { data, error } = await client().from("discussion_list").select("*").eq("status", "approved").eq("pinned", true).order("last_activity_at", { ascending: false }).limit(4);
+      if (error) throw error;
+      return (data ?? []) as DiscussionSummary[];
+    },
+  });
+}
+
+/** The most discussed of the last week, only once there is enough real activity to call anything "most discussed". */
+export function useMostDiscussed(limit = 4) {
+  return useQuery({
+    queryKey: ["discussions", "most-discussed", limit],
+    enabled: !!supabase(),
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await client().from("discussion_list").select("*").eq("status", "approved").gte("replies_7d", MOST_DISCUSSED_MIN.replies).order("replies_7d", { ascending: false }).limit(limit);
+      if (error) throw error;
+      const items = (data ?? []) as DiscussionSummary[];
+      return items.length >= MOST_DISCUSSED_MIN.discussions ? items : [];
+    },
+  });
+}
+
+// ——— one discussion ———
+
+export function useDiscussion(id: string | undefined) {
+  return useQuery({
+    queryKey: ["discussion", id],
+    enabled: !!id,
+    queryFn: async () => {
+      const { data, error } = await client().from("discussions").select("id, category, title, body, article_key, article, status, status_reason, pinned, locked, slow_mode_seconds, reply_count, score, last_activity_at, created_at, edited_at, author_id").eq("id", id!).maybeSingle();
+      if (error) throw error;
+      return data as Discussion | null;
+    },
+  });
+}
+
+export function useReplies(discussionId: string | undefined) {
+  return useQuery({
+    queryKey: ["replies", discussionId],
+    enabled: !!discussionId,
+    queryFn: async () => {
+      const { data, error } = await client().from("replies").select("*").eq("discussion_id", discussionId!).order("created_at", { ascending: true }).limit(500);
+      if (error) throw error;
+      return (data ?? []) as Reply[];
+    },
+  });
+}
+
+/** The signed-in user's own marks on a discussion: whether they follow and bookmarked it, and what they upvoted. */
+export function useMyMarks(discussionId: string | undefined, uid: string | null) {
+  return useQuery({
+    queryKey: ["marks", discussionId, uid],
+    enabled: !!discussionId && !!uid,
+    queryFn: async () => {
+      const sb = client();
+      const [f, b, v] = await Promise.all([
+        sb.from("follows").select("discussion_id").eq("discussion_id", discussionId!).eq("user_id", uid!),
+        sb.from("bookmarks").select("discussion_id").eq("discussion_id", discussionId!).eq("user_id", uid!),
+        sb.from("votes").select("target_type, target_id").eq("user_id", uid!),
+      ]);
+      for (const r of [f, b, v]) if (r.error) throw r.error;
+      return { following: !!f.data?.length, bookmarked: !!b.data?.length, voted: new Set((v.data ?? []).map((x) => `${x.target_type}:${x.target_id}`)) };
+    },
+  });
+}
+
+/** The related discussions: the same category, most recently active. */
+export function useRelated(d: Discussion | null | undefined) {
+  return useQuery({
+    queryKey: ["related", d?.id],
+    enabled: !!d,
+    queryFn: async () => {
+      const { data, error } = await client().from("discussion_list").select("*").eq("status", "approved").eq("category", d!.category).neq("id", d!.id).order("last_activity_at", { ascending: false }).limit(4);
+      if (error) throw error;
+      return (data ?? []) as DiscussionSummary[];
+    },
+  });
+}
+
+/** The canonical discussion for an article, if one has been started. */
+export function useArticleDiscussion(articleKey: string, enabled = true) {
+  return useQuery({
+    queryKey: ["article-discussion", articleKey],
+    enabled: enabled && !!supabase(),
+    queryFn: async () => {
+      const { data, error } = await client().from("discussion_list").select("id, reply_count, status").eq("article_key", articleKey).maybeSingle();
+      if (error) throw error;
+      return data as Pick<DiscussionSummary, "id" | "reply_count" | "status"> | null;
+    },
+  });
+}
+
+// ——— writes: every one a database function ———
+
+async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await client().rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+export function useDiscussionActions() {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries();
+  const m = <A,>(fn: (a: A) => Promise<unknown>) => useMutation({ mutationFn: fn, onSuccess: refresh });
+  return {
+    start: m((a: { category: string; title: string; body: string }) => rpc<string>("start_discussion", { p_category: a.category, p_title: a.title, p_body: a.body })),
+    startForArticle: m((a: { articleKey: string; article: ArticleSnapshot; category: string; body: string }) =>
+      rpc<string>("start_article_discussion", { p_article_key: a.articleKey, p_article: a.article, p_category: a.category, p_body: a.body }),
+    ),
+    reply: m((a: { discussion: string; parent: string | null; body: string }) => rpc<string>("post_reply", { p_discussion: a.discussion, p_parent: a.parent, p_body: a.body })),
+    edit: m((a: { type: "discussion" | "reply"; id: string; title?: string; body: string }) => rpc("edit_post", { p_type: a.type, p_id: a.id, p_title: a.title ?? null, p_body: a.body })),
+    remove: m((a: { type: "discussion" | "reply"; id: string }) => rpc("delete_post", { p_type: a.type, p_id: a.id })),
+    vote: m((a: { type: "discussion" | "reply"; id: string }) => rpc<boolean>("toggle_vote", { p_type: a.type, p_id: a.id })),
+    follow: m((a: { id: string; on: boolean }) => rpc("set_follow", { p_discussion: a.id, p_on: a.on })),
+    bookmark: m((a: { id: string; on: boolean }) => rpc("set_bookmark", { p_discussion: a.id, p_on: a.on })),
+    report: m((a: { type: "discussion" | "reply" | "profile"; id: string; reason: string; note: string }) => rpc("report", { p_type: a.type, p_id: a.id, p_reason: a.reason, p_note: a.note || null })),
+  };
+}
+
+export const REPORT_REASONS = [
+  { value: "harassment", label: "Harassment or a personal attack" },
+  { value: "hate", label: "Hatred toward a religion or community" },
+  { value: "threats", label: "Threats or incitement to violence" },
+  { value: "extremism", label: "Violent extremist propaganda or recruitment" },
+  { value: "doxxing", label: "Someone's private information" },
+  { value: "minors", label: "Inappropriate content involving a minor" },
+  { value: "graphic", label: "Graphic violence" },
+  { value: "impersonation", label: "Impersonation" },
+  { value: "spam", label: "Spam or a scam" },
+  { value: "other", label: "Something else" },
+] as const;
+
+/** "3 hours ago", "Dec 18". */
+export function ago(iso: string, now = Date.now()) {
+  const s = Math.max(0, (now - Date.parse(iso)) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)} d ago`;
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: new Date(iso).getFullYear() === new Date(now).getFullYear() ? undefined : "numeric" });
+}
+
+/** Splits a post into text and links, so links can be shown as links without ever rendering HTML. */
+export function linkify(text: string): { text: string; href?: string }[] {
+  const out: { text: string; href?: string }[] = [];
+  const re = /\bhttps?:\/\/[^\s<>"')\]]+/g;
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    if (m.index! > last) out.push({ text: text.slice(last, m.index) });
+    const href = m[0].replace(/[.,;:!?]+$/, "");
+    out.push({ text: href, href });
+    last = m.index! + href.length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out;
+}
+
+/** Arranges replies into threads: each reply with the replies to it, oldest first. */
+export function thread(replies: Reply[]): { reply: Reply; children: ReturnType<typeof thread> }[] {
+  const byParent = new Map<string | null, Reply[]>();
+  for (const r of replies) byParent.set(r.parent_id, [...(byParent.get(r.parent_id) ?? []), r]);
+  const build = (parent: string | null): ReturnType<typeof thread> => (byParent.get(parent) ?? []).map((reply) => ({ reply, children: build(reply.id) }));
+  return build(null);
+}

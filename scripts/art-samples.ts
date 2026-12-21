@@ -5,7 +5,7 @@
  * Usage: tsx scripts/art-samples.ts <output folder>   (needs OPENAI_API_KEY)
  */
 import { mkdir, writeFile } from "node:fs/promises";
-import { HOUSE_STYLES, OpenAiImages } from "@ask-sikhi/core/art";
+import { OpenAiImages } from "@ask-sikhi/core/art";
 
 const out = process.argv[2] ?? "art-samples";
 const key = process.env.OPENAI_API_KEY;

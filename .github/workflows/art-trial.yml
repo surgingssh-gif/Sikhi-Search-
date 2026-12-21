@@ -1,0 +1,40 @@
+# Tries the art desk on the last few issues without publishing anything,
+# and keeps what it made (pictures, issues and a report) as a download for review.
+# Runs on a push to the art-trial branch, or by hand.
+name: Art trial
+
+on:
+  push:
+    branches: [art-trial]
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: "Issue dates, space-separated"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Find photographs and make artwork
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPEN_AI_KEY || secrets.OPENAI_API_KEY }}
+          DATES: ${{ inputs.dates }}
+        run: npx tsx scripts/art-trial.ts art-trial ${DATES:-2026-12-20 2026-12-19 2026-12-18}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: art-trial
+          path: art-trial

@@ -461,10 +461,31 @@ function homePlan(plan: ReturnType<typeof frontPlan>) {
   const [cover, ...others] = plan.main;
   const regionRank = (f: FrontStory) => REGION_WEIGHT[regionOf(f.article.kicker, articleText(f.article))];
   const ordered = cover ? [cover, ...[...others].sort((a, b) => regionRank(a) - regionRank(b))] : [];
-  const featured = ordered.slice(0, FEATURED);
-  const spare = ordered.slice(FEATURED).map((f): Piece => ({ kind: "article", story: f, image: imageOf(f.article), date: f.edition.date, place: f.article.sources[0]?.place ?? null, kicker: f.article.kicker, headline: f.article.headline }));
+  // Six stories, six different pictures: the lead keeps its place, then the stories whose picture isn't already in
+  // the grid, first from the day's main stories and then from the sections; one without a picture only fills a gap.
+  const pictureKey = (image: FrontImage) => (image ? (image.kind === "photo" ? image.source ?? image.file : image.file) : null);
+  const used = new Set<string>();
+  const featured: FrontStory[] = [];
+  const feature = (f: FrontStory) => {
+    const key = pictureKey(imageOf(f.article));
+    if (key) used.add(key);
+    featured.push(f);
+  };
+  if (cover) feature(cover);
+  const inSections = plan.sections.flatMap((s) => s.items).flatMap((p) => (p.kind === "article" ? [p.story] : []));
+  const candidates = [...ordered.slice(1), ...inSections.sort((a, b) => b.edition.date.localeCompare(a.edition.date) || regionRank(a) - regionRank(b))];
+  for (const f of candidates) {
+    const key = pictureKey(imageOf(f.article));
+    if (featured.length < FEATURED && key && !used.has(key) && !featured.some((o) => sameStory(o.article.headline, f.article.headline))) feature(f);
+  }
+  for (const f of ordered) if (featured.length < FEATURED && !featured.includes(f)) feature(f);
+  const isFeatured = (p: Piece) => p.kind === "article" && featured.some((f) => f.article.slug === p.story.article.slug && f.edition.date === p.story.edition.date);
+  const spare = ordered.filter((f) => !featured.includes(f)).map((f): Piece => ({ kind: "article", story: f, image: imageOf(f.article), date: f.edition.date, place: f.article.sources[0]?.place ?? null, kicker: f.article.kicker, headline: f.article.headline }));
   const atOf = (p: Piece) => (p.kind === "brief" ? p.at : `${p.date}T12:00:00Z`);
-  let pool = [...spare, ...plan.sections.flatMap((s) => s.items), ...plan.latest];
+  // Under the grid, a photograph the grid already shows isn't shown again.
+  let pool = [...spare, ...plan.sections.flatMap((s) => s.items), ...plan.latest]
+    .filter((p) => !isFeatured(p))
+    .map((p): Piece => (p.kind === "article" && p.image && used.has(pictureKey(p.image)!) ? { ...p, image: null } : p));
   const takeFrom = (test: (p: Piece) => boolean, max: number, order?: (a: Piece, b: Piece) => number) => {
     const picked = pool.filter(test).sort(order ?? (() => 0)).slice(0, max);
     pool = pool.filter((p) => !picked.includes(p));

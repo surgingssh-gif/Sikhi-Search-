@@ -340,8 +340,8 @@ export function editorialScore(i: NewsItem, now = Date.now()): number {
 }
 
 /** The day's candidates: news from the last three days about Sikhs, most important first. */
-export function editionCandidates(items: NewsItem[], now = Date.now(), max = 80): NewsItem[] {
-  const recent = (i: NewsItem) => !i.publishedAt || now - new Date(i.publishedAt).getTime() < 3 * 86_400_000;
+export function editionCandidates(items: NewsItem[], now = Date.now(), max = 80, days = 3): NewsItem[] {
+  const recent = (i: NewsItem) => !i.publishedAt || now - new Date(i.publishedAt).getTime() < days * 86_400_000;
   return items
     .filter((i) => i.language === "en" && isNews(i) && i.interest >= 1 && relevanceOf(i) >= 1 && credibilityOf(i) > 0 && recent(i))
     .sort((a, b) => editorialScore(b, now) - editorialScore(a, now))
@@ -366,7 +366,7 @@ export function headlineProblems(headline: string, max = 12): string[] {
 const HeadlineSchema = z.object({ headline: z.string(), banner: z.string() });
 
 /** One rewrite of a headline that breaks the house rules, from the article's own dek and key points. */
-async function fixHeadline(llm: JsonLlm, data: { headline: string; dek: string; keyPoints?: { text: string }[] }, usages: LlmUsage[]): Promise<{ headline: string; banner: string } | null> {
+async function fixHeadline(llm: JsonLlm, data: { headline: string; dek: string; keyPoints?: { text: string }[] }, usages: LlmUsage[], log: (message: string) => void = () => {}): Promise<{ headline: string; banner: string } | null> {
   const problems = headlineProblems(data.headline);
   if (!problems.length) return null;
   try {
@@ -390,8 +390,11 @@ async function fixHeadline(llm: JsonLlm, data: { headline: string; dek: string; 
       maxTokens: 400,
     });
     usages.push(again.usage);
-    return headlineProblems(again.data.headline).length ? null : { headline: again.data.headline.trim(), banner: again.data.banner.trim() };
-  } catch {
+    if (!headlineProblems(again.data.headline).length) return { headline: again.data.headline.trim(), banner: again.data.banner.trim() };
+    log(`Couldn't fix the headline "${data.headline}": "${again.data.headline}" is still ${headlineProblems(again.data.headline).join("; ")}.`);
+    return null;
+  } catch (err) {
+    log(`Couldn't fix the headline "${data.headline}": ${String(err)}`);
     return null;
   }
 }
@@ -524,10 +527,11 @@ export async function writeEdition({ llm, items, fetchText, date, issue, now = D
     if (b.event) events.add(b.event);
     briefItems.push(b);
   }
-  // Too few briefs suggested: the day's next strong stories about events not already in the issue.
-  for (const c of candidates) {
-    if (briefItems.length >= 14) break;
-    if (relevanceOf(c) < 2 || editorialScore(c, now()) < 5) continue;
+  // Too few briefs suggested: the next strong stories of the last few days about events not already in the issue.
+  const briefPool = editionCandidates(items.filter((i) => !ran.ids.has(i.id)), now(), 150, 5);
+  for (const c of briefPool) {
+    if (briefItems.length >= 16) break;
+    if (relevanceOf(c) < 2 || editorialScore(c, now()) < 4.5) continue;
     if (used.has(c.id) || ranBefore([c]) || (c.event && events.has(c.event)) || briefItems.some((x) => samePiece([x], [c]))) continue;
     used.add(c.id);
     if (c.event) events.add(c.event);
@@ -570,6 +574,19 @@ export async function writeEdition({ llm, items, fetchText, date, issue, now = D
     }
   }
   if (!articles.length) throw new Error("No article survived the checks");
+  // The lead is the written piece of most editorial weight: its strongest report, plus a little for how widely it was
+  // reported, plus a little for being the editor's choice, so a pleasant local story never outranks a major Panthic one.
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  const weight = (a: EditionArticle, n: number) => {
+    const reports = a.sources.map((s) => itemById.get(s.id)).filter((i): i is NewsItem => !!i);
+    const best = reports.length ? Math.max(...reports.map((i) => editorialScore(i, now()))) : 0;
+    return best + Math.min(reports.length - 1, 3) * 0.3 + (n === 0 ? 0.8 : 0);
+  };
+  const lead = articles.reduce((b, a, n) => (weight(a, n) > weight(articles[b]!, b) ? n : b), 0);
+  if (lead > 0) {
+    log(`"${articles[lead]!.headline}" leads: it carries more editorial weight than "${articles[0]!.headline}".`);
+    articles.unshift(...articles.splice(lead, 1));
+  }
   // Slugs must be unique within an issue.
   const seen = new Set<string>();
   for (const a of articles) {
@@ -686,10 +703,13 @@ async function writeArticle(llm: JsonLlm, stories: NewsItem[], kind: "cover" | "
   const paragraphs = checked.filter((c) => !c.problems.length && c.p.text).map((c) => c.p);
   if (paragraphs.length < 2) return null;
 
-  const fixed = await fixHeadline(llm, data, usages);
+  const fixed = await fixHeadline(llm, data, usages, log);
   if (fixed) {
     log(`Headline "${data.headline}" became "${fixed.headline}".`);
     data = { ...data, ...fixed };
+  } else if (headlineProblems(data.headline).length && data.banner && data.banner.split(/\s+/).length >= 5 && !headlineProblems(data.banner).length) {
+    log(`Headline "${data.headline}" became its banner, "${data.banner}".`);
+    data = { ...data, headline: data.banner };
   }
   const keyToId = new Map(sources.map((s) => [s.key, s.story.id]));
   const body = paragraphs.map((p) => p.text).join(" ");

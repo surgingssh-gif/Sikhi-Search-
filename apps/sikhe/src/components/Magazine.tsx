@@ -165,13 +165,13 @@ function SectionHead({ title, note }: { title: string; note?: string }) {
 }
 
 /** Rows of `perRow` equal cells divided by hairlines; the last row is padded so cells keep their width. */
-function Grid<T>({ items, perRow, render, keyOf, boxed = false }: { items: T[]; perRow: number; render: (item: T) => ReactNode; keyOf: (item: T) => string; boxed?: boolean }) {
+function Grid<T>({ items, perRow, render, keyOf, boxed = false, gap, rowGap = SPACE.xl }: { items: T[]; perRow: number; render: (item: T) => ReactNode; keyOf: (item: T) => string; boxed?: boolean; gap?: number; rowGap?: number }) {
   const { colors } = useTheme();
   const rows = Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, r * perRow + perRow));
   return (
-    <View style={{ gap: boxed ? 14 : SPACE.xl }}>
+    <View style={{ gap: boxed ? 14 : rowGap }}>
       {rows.map((row, r) => (
-        <Columns key={r} rules={!boxed} gap={boxed ? 16 : perRow > 1 ? 18 : 14} style={r > 0 && !boxed ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl } : undefined}>
+        <Columns key={r} rules={!boxed} gap={gap ?? (boxed ? 16 : perRow > 1 ? 18 : 14)} style={r > 0 && !boxed ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: rowGap } : undefined}>
           {[...row.map((x) => <View key={keyOf(x)} style={{ flex: 1 }}>{render(x)}</View>), ...Array.from({ length: perRow - row.length }, (_, n) => <View key={`empty-${n}`} />)]}
         </Columns>
       ))}
@@ -387,12 +387,12 @@ function FrontPicture({ image, aspect, even = false }: { image: NonNullable<Fron
   const concept = image.kind === "art" && image.medium === "concept";
   return (
     <View style={{ gap: 4, marginBottom: 2 }}>
-      {/* Wide, shallow crops keep the upper part of a photograph, where a building's dome or roofline usually is; artwork is composed in the centre, and spare conceptual pieces are shown whole on their paper. */}
+      {/* Wide, shallow crops keep the upper part of a photograph, where a building's dome or roofline usually is; artwork keeps a little more of its top, and spare conceptual pieces are shown whole on their paper. */}
       <Image
         source={editionFileUrl(image.file)}
         style={{ width: "100%", aspectRatio: aspect, backgroundColor: concept ? CONCEPT_PAPER : colors.sunken }}
         contentFit={concept ? "contain" : "cover"}
-        contentPosition={image.kind === "art" ? "center" : { top: "30%", left: "50%" }}
+        contentPosition={{ top: image.kind === "art" ? "18%" : "30%", left: "50%" }}
         transition={250}
         accessibilityLabel={image.alt}
       />
@@ -514,9 +514,9 @@ function FeaturedStory({ story, art }: { story: FrontStory; art: Art }) {
       <StoryLink story={story}>
         {(hovered) => (
           <>
-            {image ? <FrontPicture image={image} aspect={1.85} even /> : null}
+            {image ? <FrontPicture image={image} aspect={2.4} even /> : null}
             <Kicker article={story.article} art={art} />
-            <Headline article={story.article} size={20} hovered={hovered} lines={3} />
+            <Headline article={story.article} size={17} hovered={hovered} lines={3} />
           </>
         )}
       </StoryLink>
@@ -541,7 +541,7 @@ function Featured({ stories, art, wide, narrow }: { stories: FrontStory[]; art: 
   }
   return (
     <View style={{ gap: SPACE.lg }}>
-      <Grid items={stories} perRow={wide ? 3 : 2} keyOf={(f) => `${f.edition.date}/${f.article.slug}`} render={(f) => <FeaturedStory story={f} art={art} />} />
+      <Grid items={stories} perRow={wide ? 3 : 2} gap={wide ? 40 : 26} rowGap={SPACE.lg} keyOf={(f) => `${f.edition.date}/${f.article.slug}`} render={(f) => <FeaturedStory story={f} art={art} />} />
     </View>
   );
 }

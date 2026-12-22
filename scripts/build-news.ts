@@ -13,6 +13,7 @@
  * Needs ANTHROPIC_API_KEY; without it the stories keep their keyword guesses and no issue is written.
  * FORCE_EDITION=1 writes today's issue now, replacing one already written.
  */
+import { adoptArt } from "./adopt-art";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { jantriIcs } from "@ask-sikhi/core/calendar";
 import path from "node:path";
@@ -142,6 +143,14 @@ if (llm && due) {
     // Yesterday's issue stays up; the next run tries again.
     console.error("The issue couldn't be written:", err);
   }
+}
+
+// Artwork approved in a trial goes in as it is.
+try {
+  const adopted = await adoptArt(path.join(import.meta.dirname, "approved-art"), editionsDir);
+  if (adopted) console.log(`${adopted} approved pieces of artwork added.`);
+} catch (err) {
+  console.error("The approved artwork couldn't be added:", err);
 }
 
 // The latest issue's maps and illustrations: anything not yet tried, so a failed picture is retried next hour.

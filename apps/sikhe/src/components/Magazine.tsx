@@ -453,9 +453,8 @@ function GridDate({ story }: { story: FrontStory }) {
 
 /** How many stories the featured grid shows. */
 const FEATURED = 6;
-/** The grid mixes photographs with artwork: at least this many pieces of artwork when the news has them, and at most this many. */
-const ART_MIN = 2;
-const ART_MAX = 3;
+/** The grid mixes photographs with artwork: this many of the six are artwork, or fewer when the news has fewer. */
+const FEATURED_ART = 3;
 
 const pieceRegion = (p: Piece): Region => regionOf(p.kicker, p.kind === "article" ? articleText(p.story.article) : `${p.place ?? ""} ${p.headline}`);
 
@@ -479,13 +478,13 @@ function homePlan(plan: ReturnType<typeof frontPlan>) {
   const candidates = [...ordered.slice(1), ...inSections.sort((a, b) => b.edition.date.localeCompare(a.edition.date) || regionRank(a) - regionRank(b))];
   const isArt = (f: FrontStory) => imageOf(f.article)?.kind === "art";
   const shown = (kind: "art" | "photo") => featured.filter((f) => imageOf(f.article)?.kind === kind).length;
-  // Room is kept for artwork, up to ART_MIN, when there is some; a second pass drops the limits rather than leave a gap.
-  const photoMax = FEATURED - Math.min(ART_MIN, [...new Set([cover, ...candidates])].filter((f) => f && isArt(f)).length);
+  // Room is kept for up to FEATURED_ART pieces of artwork; a second pass drops the limits rather than leave a gap.
+  const photoMax = FEATURED - Math.min(FEATURED_ART, [...new Set([cover, ...candidates])].filter((f) => f && isArt(f)).length);
   for (const mixed of [true, false])
     for (const f of candidates) {
       const key = pictureKey(imageOf(f.article));
       if (featured.length >= FEATURED || !key || used.has(key) || featured.some((o) => sameStory(o.article.headline, f.article.headline))) continue;
-      if (mixed && (isArt(f) ? shown("art") >= ART_MAX : shown("photo") >= photoMax)) continue;
+      if (mixed && (isArt(f) ? shown("art") >= FEATURED_ART : shown("photo") >= photoMax)) continue;
       feature(f);
     }
   for (const f of ordered) if (featured.length < FEATURED && !featured.includes(f)) feature(f);
@@ -856,7 +855,7 @@ export function frontPlan(edition: Edition, earlier: Edition[]) {
     .filter((p) => !mainSlugs.has(pieceKey(p)))
     // News stays a week; a feature (good news in Community or Culture) may stay two.
     .filter((p) => p.kind === "article" && (ageOf(p.date) <= 7 || (p.story.article.tone === "good" && ["Community", "Culture"].includes(sectionOf(p.kicker, p.headline, p.place)))));
-  const rank = (p: Piece) => (p.kind === "article" ? (p.image?.kind === "photo" ? 0 : p.image ? 1 : 2) : 3);
+  const rank = (p: Piece) => (p.kind === "article" ? (p.image ? 0 : 1) : 2);
   // North America first among equals, then the wider diaspora.
   const weigh = (p: Piece) => REGION_WEIGHT[regionOf(p.kicker, `${p.place ?? ""} ${p.headline}`)];
   const pool = [...articles.sort((a, b) => rank(a) - rank(b) || b.date.localeCompare(a.date) || weigh(a) - weigh(b)), ...briefs.sort((a, b) => b.date.localeCompare(a.date) || weigh(a) - weigh(b))];

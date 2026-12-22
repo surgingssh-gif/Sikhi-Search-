@@ -94,21 +94,16 @@ function Picture({ picture, compact = false, bare = false, aspect }: { picture: 
       <View style={{ width: "100%", aspectRatio: aspect ?? (kind === "map" ? 1200 / 750 : 3 / 2), backgroundColor: colors.sunken, overflow: "hidden" }}>
         <Image source={editionFileUrl(art.file)} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={250} accessibilityLabel={art.alt} onError={() => setFailed(true)} />
       </View>
-      {!bare && kind === "photo" && (
+      {!bare && kind !== "map" && (
         <Text style={{ fontFamily: FONT.sans, fontSize: 11, lineHeight: 15, color: colors.inkFaint }}>
           {compact ? picture.credit : `${art.caption} ${picture.credit}`}
         </Text>
       )}
-      {!bare && kind !== "photo" && <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: SPACE.md }}>
-        {!compact && kind === "illustration" ? (
-          <Text style={{ fontFamily: FONT.displayItalic, fontSize: 12.5, lineHeight: 17, color: colors.inkSoft, flex: 1 }}>{art.caption}</Text>
-        ) : (
-          <View style={{ flex: 1 }} />
-        )}
-        <Text variant="meta" color="inkFaint" style={{ fontSize: 9, letterSpacing: 0.4, textTransform: "uppercase" }}>
-          {kind === "map" ? "Map: Sikhe · Natural Earth" : picture.credit}
+      {!bare && kind === "map" && (
+        <Text variant="meta" color="inkFaint" style={{ fontSize: 9, letterSpacing: 0.4, textTransform: "uppercase", textAlign: "right" }}>
+          Map: Sikhe · Natural Earth
         </Text>
-      </View>}
+      )}
     </View>
   );
 }

@@ -378,21 +378,18 @@ function imageOf(article: EditionArticle): FrontImage {
   return null;
 }
 
-/** The plain paper colour the minimal concept pieces are painted on, so they can sit whole in a wide frame. */
-const CONCEPT_PAPER = "#F2EDE2";
-
 function FrontPicture({ image, aspect, even = false }: { image: NonNullable<FrontImage>; aspect: number; even?: boolean }) {
   const { colors } = useTheme();
   const credit: TextStyle = { fontFamily: FONT.sans, fontSize: 10.5, lineHeight: 14, color: colors.inkFaint, minHeight: even ? 24 : undefined };
   const concept = image.kind === "art" && image.medium === "concept";
   return (
     <View style={{ gap: 4, marginBottom: 2 }}>
-      {/* Wide, shallow crops keep the upper part of a photograph, where a building's dome or roofline usually is; artwork keeps a little more of its top, and spare conceptual pieces are shown whole on their paper. */}
+      {/* Wide, shallow crops keep the upper part of a photograph, where a building's dome or roofline usually is; artwork keeps a little more of its top. Conceptual pieces set their objects low in the picture, so they keep more of the bottom. */}
       <Image
         source={editionFileUrl(image.file)}
-        style={{ width: "100%", aspectRatio: aspect, backgroundColor: concept ? CONCEPT_PAPER : colors.sunken }}
-        contentFit={concept ? "contain" : "cover"}
-        contentPosition={{ top: image.kind === "art" ? "18%" : "30%", left: "50%" }}
+        style={{ width: "100%", aspectRatio: aspect, backgroundColor: colors.sunken }}
+        contentFit="cover"
+        contentPosition={{ top: concept ? "60%" : image.kind === "art" ? "18%" : "30%", left: "50%" }}
         transition={250}
         accessibilityLabel={image.alt}
       />
@@ -726,13 +723,12 @@ function Below({ home, wide, narrow }: { home: ReturnType<typeof homePlan>; wide
 /** A small picture beside a compact story, labelled when it is an illustration. */
 function Thumb({ image, width, aspect }: { image: NonNullable<FrontImage>; width: number; aspect: number }) {
   const { colors } = useTheme();
-  const concept = image.kind === "art" && image.medium === "concept";
   return (
     <View style={{ width, gap: 3 }}>
       <Image
         source={editionFileUrl(image.file)}
-        style={{ width: "100%", aspectRatio: aspect, backgroundColor: concept ? CONCEPT_PAPER : colors.sunken }}
-        contentFit={concept ? "contain" : "cover"}
+        style={{ width: "100%", aspectRatio: aspect, backgroundColor: colors.sunken }}
+        contentFit="cover"
         transition={250}
         accessibilityLabel={image.alt}
       />

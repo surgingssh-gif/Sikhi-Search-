@@ -40,14 +40,14 @@ type Art = ReturnType<typeof useSourceArt>;
 
 type PictureOf = { art: EditionArt; kind: "photo" | "illustration" | "map"; credit?: string };
 /**
- * The article's picture: a licensed photograph of the place it names (or an
- * archival one of it); without one, the art desk's labelled artwork; or its map.
+ * The article's picture: the art desk's labelled artwork where it has some to
+ * show; a licensed or archival photograph of the place it names; or its map.
  */
 const pictureOf = (article: EditionArticle): PictureOf | null =>
-  article.photo
-    ? { art: article.photo, kind: "photo", credit: article.photo.credit }
-    : showsArt(article)
-      ? { art: article.art!, kind: "illustration", credit: article.art!.label }
+  showsArt(article)
+    ? { art: article.art!, kind: "illustration", credit: article.art!.label }
+    : article.photo
+      ? { art: article.photo, kind: "photo", credit: article.photo.credit }
       : article.map
         ? { art: article.map, kind: "map" }
         : null;
@@ -296,7 +296,7 @@ export function Magazine({ edition }: { edition: Edition }) {
       <MostDiscussed />
       <Below home={home} wide={wide} narrow={narrow} />
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
-        Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Photographs are library and archival photographs of the places named, from Wikimedia Commons, credited where they appear; never of the events themselves. Artwork is made with AI for stories without a suitable photograph, and labelled as such.
+        Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Photographs are library and archival photographs of the places named, from Wikimedia Commons, credited where they appear; never of the events themselves. Artwork is made with AI, never shows the event itself, and is labelled as such.
       </Text>
     </View>
   );
@@ -378,8 +378,8 @@ type FrontStory = { edition: Edition; article: EditionArticle };
 
 /** A story's picture on the front page: its photograph (or archival photograph), or the art desk's labelled artwork. Never a map. */
 function imageOf(article: EditionArticle): FrontImage {
-  if (article.photo) return { kind: "photo", file: article.photo.file, alt: article.photo.alt, credit: `${article.photo.caption} ${article.photo.credit}`, source: article.photo.sourceUrl };
   if (showsArt(article)) return { kind: "art", file: article.art!.file, alt: article.art!.alt, label: article.art!.label!, medium: article.art!.medium! };
+  if (article.photo) return { kind: "photo", file: article.photo.file, alt: article.photo.alt, credit: `${article.photo.caption} ${article.photo.credit}`, source: article.photo.sourceUrl };
   return null;
 }
 
@@ -453,6 +453,9 @@ function GridDate({ story }: { story: FrontStory }) {
 
 /** How many stories the featured grid shows. */
 const FEATURED = 6;
+/** The grid mixes photographs with artwork: at least this many pieces of artwork when the news has them, and at most this many. */
+const ART_MIN = 2;
+const ART_MAX = 3;
 
 const pieceRegion = (p: Piece): Region => regionOf(p.kicker, p.kind === "article" ? articleText(p.story.article) : `${p.place ?? ""} ${p.headline}`);
 
@@ -474,10 +477,17 @@ function homePlan(plan: ReturnType<typeof frontPlan>) {
   if (cover) feature(cover);
   const inSections = plan.sections.flatMap((s) => s.items).flatMap((p) => (p.kind === "article" ? [p.story] : []));
   const candidates = [...ordered.slice(1), ...inSections.sort((a, b) => b.edition.date.localeCompare(a.edition.date) || regionRank(a) - regionRank(b))];
-  for (const f of candidates) {
-    const key = pictureKey(imageOf(f.article));
-    if (featured.length < FEATURED && key && !used.has(key) && !featured.some((o) => sameStory(o.article.headline, f.article.headline))) feature(f);
-  }
+  const isArt = (f: FrontStory) => imageOf(f.article)?.kind === "art";
+  const shown = (kind: "art" | "photo") => featured.filter((f) => imageOf(f.article)?.kind === kind).length;
+  // Room is kept for artwork, up to ART_MIN, when there is some; a second pass drops the limits rather than leave a gap.
+  const photoMax = FEATURED - Math.min(ART_MIN, [...new Set([cover, ...candidates])].filter((f) => f && isArt(f)).length);
+  for (const mixed of [true, false])
+    for (const f of candidates) {
+      const key = pictureKey(imageOf(f.article));
+      if (featured.length >= FEATURED || !key || used.has(key) || featured.some((o) => sameStory(o.article.headline, f.article.headline))) continue;
+      if (mixed && (isArt(f) ? shown("art") >= ART_MAX : shown("photo") >= photoMax)) continue;
+      feature(f);
+    }
   for (const f of ordered) if (featured.length < FEATURED && !featured.includes(f)) feature(f);
   const isFeatured = (p: Piece) => p.kind === "article" && featured.some((f) => f.article.slug === p.story.article.slug && f.edition.date === p.story.edition.date);
   const spare = ordered.filter((f) => !featured.includes(f)).map((f): Piece => ({ kind: "article", story: f, image: imageOf(f.article), date: f.edition.date, place: f.article.sources[0]?.place ?? null, kicker: f.article.kicker, headline: f.article.headline }));

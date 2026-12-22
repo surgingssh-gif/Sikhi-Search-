@@ -84,7 +84,7 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
     await illustrateEdition(e, { llm, images, dir });
     const [first, second] = e.articles;
     expect(first!.art).toEqual({
-      file: "2026-11-16/masters-meet.webp",
+      file: "2026-11-16/masters-meet-art.webp",
       alt: brief.alt,
       caption: brief.caption,
       medium: "collage",
@@ -113,16 +113,45 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
     expect(images.prompts).toHaveLength(3);
   });
 
-  it("never makes artwork for a story with a photograph, or before the photo desk has looked", async () => {
+  const photo = (caption: string) => ({ file: "x.jpg", alt: "", caption, credit: "", author: "", license: "", licenseUrl: null, sourceUrl: caption });
+  const passes = { "edition-art": () => brief, "edition-art-review": () => ({ ok: true, problems: [] }) };
+  const five = (): Edition => ({ ...edition(), articles: ["a", "b", "c", "d", "e"].map((slug) => article({ slug, headline: `Story ${slug}`, photo: photo(slug) })) });
+
+  it("waits until the photo desk has looked at every story", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "sikhe-art-"));
     const images = painter();
     const e = edition();
-    e.articles[0]!.photo = { file: "x.jpg", alt: "", caption: "", credit: "", author: "", license: "", licenseUrl: null, sourceUrl: "s" };
+    e.articles[0]!.photo = photo("x");
     delete e.articles[1]!.photo;
-    await illustrateEdition(e, { llm: fakeLlm({ "edition-art": () => brief, "edition-art-review": () => ({ ok: true, problems: [] }) }).llm, images, dir });
-    expect(e.articles[0]!.art).toBeNull();
-    expect(e.articles[1]!.art).toBeUndefined();
+    await illustrateEdition(e, { llm: fakeLlm(passes).llm, images, dir });
+    expect(e.articles.map((a) => a.artTried)).toEqual([undefined, undefined]);
     expect(images.prompts).toHaveLength(0);
+  });
+
+  it("fills gaps first, then gives the most generic photographs to artwork, keeping the photographs", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "sikhe-art-"));
+    const images = painter();
+    const e = five();
+    // Marked as having no artwork by the build from before the art desk.
+    Object.assign(e.articles[3]!, { photo: null, art: null });
+    const { llm } = fakeLlm({ ...passes, "edition-art-choice": () => ({ order: ["made-up", "b", "a", "c", "e"] }) });
+    await illustrateEdition(e, { llm, images, dir });
+    expect(e.articles.filter((a) => a.art?.medium).map((a) => a.slug)).toEqual(["b", "d"]);
+    expect(e.articles[1]).toMatchObject({ prefersArt: true, photo: { caption: "b" } });
+    expect(e.articles.every((a) => a.artTried)).toBe(true);
+    await illustrateEdition(e, { llm, images, dir });
+    expect(images.prompts).toHaveLength(2);
+  });
+
+  it("tries again next time when a painting couldn't be made, without choosing again", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "sikhe-art-"));
+    const e = five();
+    const { llm, calls } = fakeLlm({ ...passes, "edition-art-choice": () => ({ order: ["a", "b", "c", "d", "e"] }) });
+    await illustrateEdition(e, { llm, images: { paint: async () => Promise.reject(new Error("busy")) }, dir });
+    expect(e.articles[0]!.artTried).toBeUndefined();
+    await illustrateEdition(e, { llm, images: painter(), dir });
+    expect(e.articles.filter((a) => a.art?.medium).map((a) => a.slug)).toEqual(["a", "b"]);
+    expect(calls.filter((c) => c.step === "edition-art-choice")).toHaveLength(1);
   });
 
   it("draws only maps without an image model", async () => {

@@ -70,6 +70,10 @@ export interface EditionArticle {
   readMinutes: number;
   /** The illustration: undefined until tried, null when there is none. */
   art?: EditionArt | null;
+  /** Set once the art desk has finished with the story, whether or not it made artwork. */
+  artTried?: boolean;
+  /** The art desk chose artwork over the story's photograph, which is only a generic view. The photograph is kept, and shown if the artwork fails. */
+  prefersArt?: boolean;
   /** A map of where it happened: undefined until tried, null when there is none. */
   map?: EditionArt | null;
   /** A licensed library photograph of the place the story names: undefined until tried, null when none is good enough. */

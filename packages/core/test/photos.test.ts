@@ -150,11 +150,15 @@ describe("mayIllustrate and showsArt", () => {
     expect(mayIllustrate({ photo: null })).toBe(true);
     expect(mayIllustrate({})).toBe(false);
     expect(mayIllustrate({ photo })).toBe(false);
+    expect(mayIllustrate({ photo, prefersArt: true })).toBe(true);
+    expect(mayIllustrate({ prefersArt: true })).toBe(false);
   });
-  it("shows only labelled art-desk artwork, and never beside a photograph", () => {
+  it("shows only labelled art-desk artwork, and over a photograph only when chosen", () => {
     const art = { file: "a.webp", alt: "", caption: "", medium: "collage", label: "Photographic collage: AI-generated for Sikhe." };
     expect(showsArt({ photo: null, art })).toBe(true);
     expect(showsArt({ photo, art })).toBe(false);
+    expect(showsArt({ photo, art, prefersArt: true })).toBe(true);
+    expect(showsArt({ photo, art: null, prefersArt: true })).toBe(false);
     expect(showsArt({ photo: null, art: { file: "old.webp", alt: "", caption: "" } })).toBe(false);
   });
 });

@@ -148,11 +148,14 @@ if (llm && due) {
 const latest = await readJson<Edition>(path.join(editionsDir, "latest.json"));
 // REPAINT=slug,slug (or "all") paints those stories' illustrations again (from the Actions tab's "Run workflow").
 const repaint = (process.env.REPAINT ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-for (const a of latest?.articles ?? []) if (repaint.some((r) => r === "all" || a.slug.startsWith(r))) delete a.art;
+for (const a of latest?.articles ?? []) if (repaint.some((r) => r === "all" || a.slug.startsWith(r))) {
+  delete a.art;
+  delete a.artTried;
+}
 // REPHOTO=slug,slug (or "all") looks for those stories' photographs again.
 const rephoto = (process.env.REPHOTO ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 for (const a of latest?.articles ?? []) if (rephoto.some((r) => r === "all" || a.slug.startsWith(r))) delete a.photo;
-// Photographs first: a story with a good library photograph is never also illustrated.
+// Photographs first: the art desk then fills the gaps, and takes over the most generic ones so photographs and artwork mix.
 if (llm && latest?.articles.some((a) => a.photo === undefined)) {
   const { photographEdition, CommonsSearch } = await import("@ask-sikhi/core/photos");
   console.log("Looking for the issue's photographs on Wikimedia Commons.");
@@ -188,7 +191,7 @@ if (llm) {
 }
 // REDRAW_MAPS=1 draws the issue's maps again, after a change to how they're made.
 if (process.env.REDRAW_MAPS === "1") for (const a of latest?.articles ?? []) delete a.map;
-if (llm && latest?.articles.some((a) => a.map === undefined || (a.art === undefined && process.env.OPENAI_API_KEY))) {
+if (llm && latest?.articles.some((a) => a.map === undefined || (!a.artTried && !a.art?.medium && process.env.OPENAI_API_KEY))) {
   const { illustrateEdition, OpenAiImages } = await import("@ask-sikhi/core/art");
   const images = process.env.OPENAI_API_KEY ? new OpenAiImages(process.env.OPENAI_API_KEY) : undefined;
   console.log(images ? "Drawing the issue's maps and illustrations." : "Drawing the issue's maps (no OPENAI_API_KEY, so no illustrations).");
@@ -196,7 +199,7 @@ if (llm && latest?.articles.some((a) => a.map === undefined || (a.art === undefi
     const usages = await illustrateEdition(latest, { llm, images, dir: editionsDir, log: (m) => console.log(m) });
     await writeFile(path.join(editionsDir, "latest.json"), JSON.stringify(latest));
     await writeFile(path.join(editionsDir, `${latest.date}.json`), JSON.stringify(latest));
-    const pictures = latest.articles.filter((a) => a.art).length;
+    const pictures = latest.articles.filter((a) => a.art?.medium).length;
     const maps = latest.articles.filter((a) => a.map).length;
     console.log(`${pictures} illustrations and ${maps} maps; the art direction and checks cost $${usages.reduce((s, u) => s + u.costUsd, 0).toFixed(4)}.`);
   } catch (err) {

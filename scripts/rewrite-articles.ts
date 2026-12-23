@@ -36,7 +36,7 @@ const done: { date: string; slug: string; article: EditionArticle }[] = [];
 let total = 0;
 const queue = [...wanted];
 await Promise.all(
-  Array.from({ length: 3 }, async () => {
+  Array.from({ length: 5 }, async () => {
     for (let ref = queue.shift(); ref; ref = queue.shift()) {
       const [date, prefix] = ref.split("/") as [string, string];
       try {

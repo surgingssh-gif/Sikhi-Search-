@@ -58,11 +58,11 @@ describe("rewriteArticle", () => {
     expect(calls.some((c) => c.step === "edition-article")).toBe(false);
   });
 
-  it("cuts a paragraph the fact checker rejects twice", async () => {
+  it("cuts a paragraph the fact checker keeps rejecting, and only that one", async () => {
     const { llm } = fakeLlm({
       ...none,
       "edition-article": () => draft([...Array.from({ length: 11 }, (_, n) => sound(n)), para("The judge himself blamed the families for the delay.")]),
-      "edition-check": () => ({ problems: [{ part: "P12", problem: "No source says the judge blamed the families." }] }),
+      "edition-check": () => ({ problems: [{ part: "P12", problem: "No source says the judge blamed the families.", verdict: "wrong" }, { part: "P2", problem: "Loosely worded, but supported.", verdict: "fine" }] }),
     });
     const { article } = await rewriteArticle({ ...base, llm });
     expect(article!.paragraphs).toHaveLength(11);

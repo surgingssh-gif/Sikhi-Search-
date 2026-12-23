@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import { useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextStyle, type ViewStyle } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextStyle, type ViewStyle } from "react-native";
 import { editionFileUrl, useEarlierEditions, useEditions, useNews, type Edition, type EditionArt, type EditionArticle, type EditionBrief, type EditionParagraph, type EditionSource } from "@/lib/api";
 import { showsArt } from "@ask-sikhi/core/rules";
 import { openStory } from "@/lib/stories";
@@ -38,7 +38,7 @@ function useSourceArt() {
 }
 type Art = ReturnType<typeof useSourceArt>;
 
-type PictureOf = { art: EditionArt; kind: "photo" | "illustration" | "map"; credit?: string };
+type PictureOf = { art: EditionArt; kind: "photo" | "illustration" | "map"; credit?: string; href?: string };
 /**
  * The article's picture: the art desk's labelled artwork where it has some to
  * show; a licensed or archival photograph of the place it names; or its map.
@@ -47,7 +47,7 @@ const pictureOf = (article: EditionArticle): PictureOf | null =>
   showsArt(article)
     ? { art: article.art!, kind: "illustration", credit: article.art!.label }
     : article.photo
-      ? { art: article.photo, kind: "photo", credit: article.photo.credit }
+      ? { art: article.photo, kind: "photo", credit: article.photo.credit, href: article.photo.sourceUrl }
       : article.map
         ? { art: article.map, kind: "map" }
         : null;
@@ -81,10 +81,11 @@ function useColumnType(size: number, justify = true): TextStyle {
 }
 
 /**
- * An illustration or a map, with its caption and credit under a hairline,
- * as a newspaper prints them. Leaves itself out if the file won't load.
+ * A photograph, illustration or map. The article page prints its caption and
+ * full credit, linked to the photograph's own page; the news pages show it bare,
+ * one click from that credit. Leaves itself out if the file won't load.
  */
-function Picture({ picture, compact = false, bare = false, aspect }: { picture: PictureOf | null; compact?: boolean; bare?: boolean; aspect?: number }) {
+function Picture({ picture, bare = false, aspect }: { picture: PictureOf | null; bare?: boolean; aspect?: number }) {
   const { colors } = useTheme();
   const [failed, setFailed] = useState(false);
   if (!picture || failed) return null;
@@ -96,7 +97,8 @@ function Picture({ picture, compact = false, bare = false, aspect }: { picture: 
       </View>
       {!bare && kind !== "map" && (
         <Text style={{ fontFamily: FONT.sans, fontSize: 11, lineHeight: 15, color: colors.inkFaint }}>
-          {compact ? picture.credit : `${art.caption} ${picture.credit}`}
+          {art.caption}{" "}
+          {picture.href ? <Text accessibilityRole="link" onPress={() => void Linking.openURL(picture.href!)} style={{ fontFamily: FONT.sans, fontSize: 11, lineHeight: 15, color: colors.inkFaint, textDecorationLine: "underline" }}>{picture.credit}</Text> : picture.credit}
         </Text>
       )}
       {!bare && kind === "map" && (
@@ -290,10 +292,17 @@ export function Magazine({ edition }: { edition: Edition }) {
       <FrontGrid stories={featured} art={art} wide={wide} narrow={narrow} />
       <MostDiscussed />
       <Below news={belowPlan(featured, [edition, ...earlier])} wide={wide} narrow={narrow} />
-      <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
-        Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Photographs are library and archival photographs of the places named, from Wikimedia Commons, credited where they appear; never of the events themselves. Artwork is made with AI, never shows the event itself, and is labelled as such.
-      </Text>
+      <PaperNote />
     </View>
+  );
+}
+
+/** How the paper is made, and what its pictures are: said once, since the pictures on the news pages carry no captions. */
+function PaperNote() {
+  return (
+    <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
+      Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Photographs are library and archival photographs of places, from Wikimedia Commons, never of the events themselves. Illustrations are made with AI. Open a story for its picture&apos;s full credit or label.
+    </Text>
   );
 }
 
@@ -326,7 +335,7 @@ function StoryRow({ edition, article, art, wide }: { edition: Edition; article: 
     <View style={{ flexDirection: "row", gap: SPACE.lg, alignItems: "flex-start" }}>
       <Link href={articleHref(edition.date, article.slug)} asChild>
         <Pressable accessibilityRole="link" accessibilityLabel={article.headline} style={{ width: wide ? 190 : 220 }}>
-          <Picture picture={pictureOf(article)} compact bare aspect={16 / 10} />
+          <Picture picture={pictureOf(article)} bare aspect={16 / 10} />
         </Pressable>
       </Link>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
@@ -368,35 +377,31 @@ function StoryRow({ edition, article, art, wide }: { edition: Edition; article: 
 // a licensed photograph of the place the story names, a labelled AI
 // illustration (only for good-news features, never for news events), or none.
 
-type FrontImage = { kind: "photo"; file: string; alt: string; credit: string; source: string } | { kind: "art"; file: string; alt: string; label: string; medium: string } | null;
+type FrontImage = { kind: "photo"; file: string; alt: string; source: string } | { kind: "art"; file: string; alt: string; medium: string } | null;
 type FrontStory = { edition: Edition; article: EditionArticle };
 
 /** A story's picture on the front page: its photograph (or archival photograph), or the art desk's labelled artwork. Never a map. */
 function imageOf(article: EditionArticle): FrontImage {
-  if (showsArt(article)) return { kind: "art", file: article.art!.file, alt: article.art!.alt, label: article.art!.label!, medium: article.art!.medium! };
-  if (article.photo) return { kind: "photo", file: article.photo.file, alt: article.photo.alt, credit: `${article.photo.caption} ${article.photo.credit}`, source: article.photo.sourceUrl };
+  if (showsArt(article)) return { kind: "art", file: article.art!.file, alt: `AI illustration: ${article.art!.alt}`, medium: article.art!.medium! };
+  if (article.photo) return { kind: "photo", file: article.photo.file, alt: article.photo.alt, source: article.photo.sourceUrl };
   return null;
 }
 
-function FrontPicture({ image, aspect, even = false, credit: ownCredit }: { image: NonNullable<FrontImage>; aspect: number; even?: boolean | number; credit?: string }) {
+/** A story's picture on the news pages. Its caption, credit or AI label is on the article page it opens. */
+function FrontPicture({ image, aspect }: { image: NonNullable<FrontImage>; aspect: number }) {
   const { colors } = useTheme();
-  const credit: TextStyle = { fontFamily: FONT.sans, fontSize: 10.5, lineHeight: 14, color: colors.inkFaint, minHeight: typeof even === "number" ? even * 14 : even ? 24 : undefined };
   const concept = image.kind === "art" && image.medium === "concept";
   return (
-    <View style={{ gap: 4, marginBottom: 2 }}>
+    <View style={{ marginBottom: 3 }}>
       {/* Wide, shallow crops keep the upper part of a photograph, where a building's dome or roofline usually is; artwork keeps a little more of its top. Conceptual pieces set their objects low in the picture, so they keep more of the bottom. The very shallow leads keep a photograph's roofline, and the middle of a piece of artwork. */}
       <Image
         source={editionFileUrl(image.file)}
         style={{ width: "100%", aspectRatio: aspect, backgroundColor: colors.sunken }}
         contentFit="cover"
-        contentPosition={{ top: concept ? "60%" : image.kind === "art" ? (aspect > 3 ? "50%" : "18%") : aspect > 3 ? "10%" : "30%", left: "50%" }}
+        contentPosition={{ top: concept ? "60%" : image.kind === "art" ? (aspect > 2.7 ? "50%" : "18%") : aspect > 1.9 ? "3%" : "30%", left: "50%" }}
         transition={250}
         accessibilityLabel={image.alt}
       />
-      {/* An AI label or a licence is never cut short. */}
-      <Text style={credit} >
-        {image.kind === "photo" ? ownCredit ?? image.credit : image.label}
-      </Text>
     </View>
   );
 }
@@ -494,7 +499,7 @@ function LeadStory({ story, art, narrow }: { story: FrontStory; art: Art; narrow
       <StoryLink story={story}>
         {(hovered) => (
           <>
-            {image ? <FrontPicture image={image} aspect={narrow ? 2.6 : 3.5} even={!narrow} /> : null}
+            {image ? <FrontPicture image={image} aspect={narrow ? 2.1 : 2.9} /> : null}
             <Kicker article={article} art={art} />
             <Headline article={article} size={narrow ? 23 : 21} hovered={hovered} lines={3} />
             <Text numberOfLines={narrow ? 3 : 2} style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 15 : 14.5, lineHeight: narrow ? 22 : 20, color: colors.inkSoft }}>
@@ -518,11 +523,11 @@ function SideStory({ story, art, wide }: { story: FrontStory; art: Art; wide: bo
       {(hovered) => (
         <View style={[boxed(colors, hovered), { flexDirection: "row", gap: wide ? SPACE.lg : SPACE.md, alignItems: "flex-start" }]}>
           {image && wide ? (
-            <View style={{ width: "25%" }}>
-              <FrontPicture image={image} aspect={1.6} credit={article.photo?.credit} />
+            <View style={{ width: "31%" }}>
+              <FrontPicture image={image} aspect={1.3} />
             </View>
           ) : image ? (
-            <SmallPicture image={image} width={116} aspect={1.45} />
+            <SmallPicture image={image} width={124} aspect={1.3} />
           ) : null}
           <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
             <Kicker article={article} art={art} />
@@ -602,14 +607,14 @@ function PhoneStory({ story, art }: { story: FrontStory; art: Art }) {
             <Headline article={story.article} size={17} hovered={hovered} lines={4} />
             <GridDate story={story} />
           </View>
-          {image ? <SmallPicture image={image} width={104} aspect={1.5} /> : null}
+          {image ? <SmallPicture image={image} width={112} aspect={1.3} /> : null}
         </View>
       )}
     </StoryLink>
   );
 }
 
-/** A small picture for the lists below, labelled when it is artwork. */
+/** A small picture for the lists below. */
 function SmallPicture({ image, width, aspect }: { image: NonNullable<FrontImage>; width: number; aspect: number }) {
   return <Thumb image={image} width={width} aspect={aspect} />;
 }
@@ -621,7 +626,7 @@ function DiasporaItem({ piece }: { piece: Piece }) {
     <PieceLink piece={piece} style={{ flexDirection: "row", gap: SPACE.md, alignItems: "flex-start" }}>
       {(hovered) => (
         <>
-          {image ? <SmallPicture image={image} width={104} aspect={1.45} /> : null}
+          {image ? <SmallPicture image={image} width={112} aspect={1.3} /> : null}
           <View style={{ flex: 1, gap: 4 }}>
             <PieceKicker piece={piece} />
             <PieceHeadline piece={piece} size={16.5} hovered={hovered} lines={3} />
@@ -700,14 +705,14 @@ export function belowPlan(featured: FrontStory[], issues: Edition[]) {
 }
 
 /** One place or subject in its box: its name, a lead with a short summary, two more headlines, and the way to the rest. */
-function NewsBox({ label, items, more, picture = false, creditLines }: { label: string; items: Piece[]; more: { label: string; href: Href }; picture?: boolean; creditLines?: number }) {
+function NewsBox({ label, items, more, picture = false }: { label: string; items: Piece[]; more: { label: string; href: Href }; picture?: boolean }) {
   const { colors } = useTheme();
   const [lead, ...rest] = items;
   if (!lead) return null;
   return (
     <View style={[boxed(colors, false), { gap: SPACE.md }]}>
       <Text accessibilityRole="header" style={{ fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.9, textTransform: "uppercase", color: colors.accentInk }}>{label}</Text>
-      <DeskLead piece={lead.kind === "article" && !picture ? { ...lead, image: null } : lead} size={17} aspect={2.3} even={creditLines} />
+      <DeskLead piece={lead.kind === "article" && !picture ? { ...lead, image: null } : lead} size={17} aspect={1.75} />
       {rest.map((p) => (
         <View key={pieceKey(p)} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md }}>
           <DeskLine piece={p} />
@@ -748,7 +753,7 @@ function Below({ news, wide, narrow }: { news: ReturnType<typeof belowPlan>; wid
           <SectionHead title="From Punjab" link={{ label: "All Punjab news ›", href: "/punjab" as Href }} />
           {boxes(
             news.subjects.map((b) => (
-              <NewsBox key={b.label} label={b.label} items={b.items} picture={news.pictures} creditLines={narrow ? undefined : wide ? 3 : 4} more={{ label: b.show ? `More ${b.show === "politics" ? "Punjab politics" : "on Sikh institutions"} ›` : "More from Punjab ›", href: (b.show ? `/punjab?show=${b.show}` : "/punjab") as Href }} />
+              <NewsBox key={b.label} label={b.label} items={b.items} picture={news.pictures} more={{ label: b.show ? `More ${b.show === "politics" ? "Punjab politics" : "on Sikh institutions"} ›` : "More from Punjab ›", href: (b.show ? `/punjab?show=${b.show}` : "/punjab") as Href }} />
             )),
             narrow ? 1 : 3,
           )}
@@ -783,11 +788,11 @@ function Below({ news, wide, narrow }: { news: ReturnType<typeof belowPlan>; wid
 
 
 
-/** A small picture beside a compact story, labelled when it is an illustration. */
+/** A small picture beside a compact story. */
 function Thumb({ image, width, aspect }: { image: NonNullable<FrontImage>; width: number; aspect: number }) {
   const { colors } = useTheme();
   return (
-    <View style={{ width, gap: 3 }}>
+    <View style={{ width }}>
       <Image
         source={editionFileUrl(image.file)}
         style={{ width: "100%", aspectRatio: aspect, backgroundColor: colors.sunken }}
@@ -795,7 +800,6 @@ function Thumb({ image, width, aspect }: { image: NonNullable<FrontImage>; width
         transition={250}
         accessibilityLabel={image.alt}
       />
-      {image.kind === "art" && <Text style={{ fontFamily: FONT.sans, fontSize: 9, color: colors.inkFaint }}>AI artwork</Text>}
     </View>
   );
 }
@@ -1048,7 +1052,7 @@ function StoryCard({ edition, article, art, narrow, compact = false, variant }: 
             <>
               {picture && (
                 <View style={{ marginBottom: 4 }}>
-                  <Picture picture={picture} compact aspect={lead ? 16 / 9 : 3 / 2} />
+                  <Picture picture={picture} bare aspect={lead ? 16 / 9 : 3 / 2} />
                 </View>
               )}
               <Kicker article={article} art={art} />
@@ -1133,7 +1137,7 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
       )}
       {n === mapAt && article.map ? (
         <View style={{ marginTop: SPACE.sm, marginBottom: SPACE.xxl }}>
-          <Picture picture={{ art: article.map, kind: "map" }} compact />
+          <Picture picture={{ art: article.map, kind: "map" }} />
         </View>
       ) : null}
     </View>
@@ -1350,7 +1354,7 @@ function deskPicker() {
 }
 
 /** A category's lead story: its picture above the words, or beside them. */
-function DeskLead({ piece, size, aspect = 2.2, beside = false, dek = true, even }: { piece: Piece; size: number; aspect?: number; beside?: boolean; dek?: boolean; /** Lines kept for the credit, so neighbouring headlines line up. */ even?: number }) {
+function DeskLead({ piece, size, aspect = 2.2, beside = false, dek = true }: { piece: Piece; size: number; aspect?: number; beside?: boolean; dek?: boolean }) {
   const { colors } = useTheme();
   const image = piece.kind === "article" ? piece.image : null;
   const summary = piece.kind === "article" ? piece.story.article.dek : piece.brief.text;
@@ -1358,7 +1362,7 @@ function DeskLead({ piece, size, aspect = 2.2, beside = false, dek = true, even 
     <PieceLink piece={piece}>
       {(hovered) => (
         <View style={beside && image ? { flexDirection: "row", gap: SPACE.lg, alignItems: "flex-start" } : { gap: 5 }}>
-          {image ? <View style={beside ? { width: "44%" } : undefined}><FrontPicture image={image} aspect={aspect} even={even} /></View> : null}
+          {image ? <View style={beside ? { width: "44%" } : undefined}><FrontPicture image={image} aspect={aspect} /></View> : null}
           <View style={[{ gap: 5 }, beside && image ? { flex: 1, minWidth: 0 } : null]}>
             <PieceHeadline piece={piece} size={size} hovered={hovered} lines={4} />
             {dek ? (
@@ -1418,7 +1422,7 @@ function PunjabFront({ categories, open, wide, narrow }: { categories: Category[
   const top = pick(home);
   const newest = top.rest.slice(0, 5);
   const shown = new Set([top.lead, ...newest].map(pieceKey));
-  const lead = <DeskLead piece={top.lead} size={22} aspect={narrow ? 2.4 : 3} />;
+  const lead = <DeskLead piece={top.lead} size={22} aspect={narrow ? 2 : 2.7} />;
   const latest = (
     <View>
       <Text variant="label" color="accentInk" style={{ marginBottom: SPACE.sm }}>NEWEST FROM PUNJAB</Text>
@@ -1439,7 +1443,7 @@ function PunjabFront({ categories, open, wide, narrow }: { categories: Category[
             {c.items.length > 1 ? <TextAction label={moreLabel(c)} onPress={() => open(c.key)} /> : null}
           </View>
         );
-        const main = <DeskLead piece={first} size={18} aspect={1.7} beside={wide && lines.length > 0} dek={!narrow} />;
+        const main = <DeskLead piece={first} size={18} aspect={1.5} beside={wide && lines.length > 0} dek={!narrow} />;
         const ruled = (items: Piece[]) => <Ruled items={items} render={(p) => <DeskLine piece={p} />} />;
         // Without a picture the lead is short, so the headlines run in two columns beside it.
         const pictured = first.kind === "article" && !!first.image;
@@ -1467,7 +1471,7 @@ function CountryColumn({ category, pick, open, big, count }: { category: Categor
   return (
     <View style={{ gap: SPACE.md }}>
       <CountryName label={category.label} big={big} />
-      <DeskLead piece={lead} size={big ? 20 : 16.5} aspect={big ? 2.2 : 1.8} dek={big} />
+      <DeskLead piece={lead} size={big ? 20 : 16.5} aspect={big ? 1.85 : 1.5} dek={big} />
       {lines.map((p) => <DeskBox key={pieceKey(p)} piece={p} summary={big ? 2 : 0} />)}
       {category.items.length > lines.length + 1 ? <TextAction label={moreLabel(category)} onPress={() => open(category.key)} /> : null}
     </View>
@@ -1491,7 +1495,7 @@ function LeadingCountries({ countries, pick, open }: { countries: Category[]; pi
         {columns.map((c) => (
           <View key={c.category.key} style={{ gap: SPACE.md }}>
             <CountryName label={c.category.label} big />
-            <DeskLead piece={c.lead} size={20} aspect={2.2} even={2} />
+            <DeskLead piece={c.lead} size={20} aspect={1.95} />
           </View>
         ))}
       </Columns>
@@ -1540,7 +1544,7 @@ function DiasporaFront({ categories, open, wide, narrow }: { categories: Categor
             {uk.items.length > ukLines.length + 1 ? <TextAction label={moreLabel(uk)} onPress={() => open(uk.key)} /> : null}
           </View>
           <View style={{ flexDirection: "row", gap: SPACE.lg }}>
-            <View style={{ flex: ukLines.length ? 1.15 : 1, minWidth: 0 }}><DeskLead piece={ukPick.lead} size={20} aspect={1.9} /></View>
+            <View style={{ flex: ukLines.length ? 1.15 : 1, minWidth: 0 }}><DeskLead piece={ukPick.lead} size={20} aspect={1.65} /></View>
             {ukLines.length ? (
               <View style={{ flex: 2, minWidth: 0, gap: SPACE.md }}>
                 {Array.from({ length: Math.ceil(ukLines.length / 2) }, (_, r) => ukLines.slice(r * 2, r * 2 + 2)).map((row) => (
@@ -1622,6 +1626,7 @@ export function Desk({ kind, edition }: { kind: DeskKind; edition: Edition }) {
       </View>
       {chosen ? <CategoryList key={chosen.key} category={chosen} narrow={narrow} /> : categories.length ? <Front categories={categories} open={open} wide={wide} narrow={narrow} /> : <Text variant="small" color="inkFaint">No stories here in the last month.</Text>}
       <MostDiscussed />
+      <PaperNote />
     </View>
   );
 }

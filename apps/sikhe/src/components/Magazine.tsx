@@ -378,9 +378,9 @@ function imageOf(article: EditionArticle): FrontImage {
   return null;
 }
 
-function FrontPicture({ image, aspect, even = false, credit: ownCredit }: { image: NonNullable<FrontImage>; aspect: number; even?: boolean; credit?: string }) {
+function FrontPicture({ image, aspect, even = false, credit: ownCredit }: { image: NonNullable<FrontImage>; aspect: number; even?: boolean | number; credit?: string }) {
   const { colors } = useTheme();
-  const credit: TextStyle = { fontFamily: FONT.sans, fontSize: 10.5, lineHeight: 14, color: colors.inkFaint, minHeight: even ? 24 : undefined };
+  const credit: TextStyle = { fontFamily: FONT.sans, fontSize: 10.5, lineHeight: 14, color: colors.inkFaint, minHeight: typeof even === "number" ? even * 14 : even ? 24 : undefined };
   const concept = image.kind === "art" && image.medium === "concept";
   return (
     <View style={{ gap: 4, marginBottom: 2 }}>
@@ -649,8 +649,8 @@ function Ruled({ items, render }: { items: Piece[]; render: (p: Piece) => ReactN
 
 /**
  * What runs under the featured stories, none of it repeated from them: up to
- * three stories for each part of the diaspora, a lead from Punjab with one
- * story for each subject, and the newest of everything else.
+ * three stories for each part of the diaspora, the same for Punjab under three
+ * plain headings, and the newest of everything else.
  */
 export function belowPlan(featured: FrontStory[], issues: Edition[]) {
   const newest = issues[0]!.date;
@@ -674,39 +674,47 @@ export function belowPlan(featured: FrontStory[], issues: Edition[]) {
     { label: "Elsewhere", show: null, items: take((f) => f?.page === "diaspora" && !named.includes(f.filter), 3) },
   ].filter((c) => c.items.length);
 
-  // Punjab's lead is its newest story with a picture the featured stories don't already show.
+  // Punjab in three plain headings. Each box leads with its newest story that has a picture the page doesn't show yet.
   const keyOf = (image: FrontImage) => (image ? (image.kind === "photo" ? image.source : image.file) : null);
   const used = new Set(featured.map((f) => keyOf(imageOf(f.article))));
-  const inPunjab = filed.filter((x) => x.filed?.page === "punjab" && x.filed.filter !== "india" && !taken.has(pieceKey(x.piece))).map((x) => x.piece);
-  const lead = inPunjab.find((p) => p.kind === "article" && p.image && !used.has(keyOf(p.image)) && daysBetween(newest, p.date) <= 7) ?? inPunjab.find((p) => p.kind === "article") ?? inPunjab[0] ?? null;
-  if (lead) taken.add(pieceKey(lead));
-  const subjects = PUNJAB_TOPICS.filter((t) => t.key !== "india")
-    .map((t) => ({ label: t.label as string, show: t.key as string, item: take((f) => f?.page === "punjab" && f.filter === t.key, 1)[0] }))
-    .filter((t): t is { label: string; show: string; item: Piece } => !!t.item)
-    .slice(0, 6);
+  const subjects = [
+    { label: "Politics", show: "politics", topics: ["politics"] },
+    { label: "Sikh institutions", show: "institutions", topics: ["institutions"] },
+    { label: "Life in Punjab", show: null, topics: ["society", "agriculture", "economy", "education", "culture", "regional"] },
+  ].map(({ label, show, topics }) => {
+    const mine = filed.filter((x) => !taken.has(pieceKey(x.piece)) && x.filed?.page === "punjab" && topics.includes(x.filed.filter)).map((x) => x.piece);
+    const lead = mine.find((p) => own(p) && p.kind === "article" && p.image && !used.has(keyOf(p.image)));
+    if (lead?.kind === "article") {
+      used.add(keyOf(lead.image));
+      taken.add(pieceKey(lead));
+    }
+    const items = [...(lead ? [lead] : []), ...take((f) => f?.page === "punjab" && topics.includes(f.filter), lead ? 2 : 3)];
+    return { label, show: show as string | null, pictured: !!lead, items };
+  }).filter((b) => b.items.length);
+  // Pictures only when every box has one, so the boxes always match.
+  const pictures = subjects.every((b) => b.pictured);
 
   const at = (p: Piece) => (p.kind === "brief" ? p.at : `${p.date}T12:00:00Z`);
   const latest = all.filter((p) => !taken.has(pieceKey(p))).sort((a, b) => at(b).localeCompare(at(a))).slice(0, 9);
-  const leadImage = lead?.kind === "article" && lead.image && !used.has(keyOf(lead.image)) ? lead.image : null;
-  return { places, lead: lead?.kind === "article" ? { ...lead, image: leadImage } : lead, subjects, latest };
+  return { places, subjects, pictures, latest };
 }
 
-/** One part of the diaspora in its box: a lead with a line of summary, two more headlines, and the way to the rest. */
-function PlaceBox({ place }: { place: ReturnType<typeof belowPlan>["places"][number] }) {
+/** One place or subject in its box: its name, a lead with a short summary, two more headlines, and the way to the rest. */
+function NewsBox({ label, items, more, picture = false, creditLines }: { label: string; items: Piece[]; more: { label: string; href: Href }; picture?: boolean; creditLines?: number }) {
   const { colors } = useTheme();
-  const [lead, ...rest] = place.items;
+  const [lead, ...rest] = items;
   if (!lead) return null;
   return (
     <View style={[boxed(colors, false), { gap: SPACE.md }]}>
-      <Text accessibilityRole="header" style={{ fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.9, textTransform: "uppercase", color: colors.accentInk }}>{place.label}</Text>
-      <DeskLead piece={{ ...lead, ...(lead.kind === "article" ? { image: null } : {}) } as Piece} size={17} />
+      <Text accessibilityRole="header" style={{ fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.9, textTransform: "uppercase", color: colors.accentInk }}>{label}</Text>
+      <DeskLead piece={lead.kind === "article" && !picture ? { ...lead, image: null } : lead} size={17} aspect={2.3} even={creditLines} />
       {rest.map((p) => (
         <View key={pieceKey(p)} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md }}>
           <DeskLine piece={p} />
         </View>
       ))}
       <View style={{ marginTop: "auto", paddingTop: SPACE.xs }}>
-        <MoreLink label={place.show ? `More from ${place.show === "canada" ? "Canada" : `the ${place.label}`} ›` : "More from around the world ›"} href={(place.show ? `/diaspora?show=${place.show}` : "/diaspora") as Href} />
+        <MoreLink {...more} />
       </View>
     </View>
   );
@@ -715,42 +723,53 @@ function PlaceBox({ place }: { place: ReturnType<typeof belowPlan>["places"][num
 /** Everything under the featured stories: the diaspora by place, Punjab by subject, and the newest reports. */
 function Below({ news, wide, narrow }: { news: ReturnType<typeof belowPlan>; wide: boolean; narrow: boolean }) {
   const { colors } = useTheme();
-  const perRow = narrow ? 1 : wide ? 4 : 2;
-  const rows = Array.from({ length: Math.ceil(news.places.length / perRow) }, (_, r) => news.places.slice(r * perRow, (r + 1) * perRow));
-  const diaspora = news.places.length ? (
-    <View style={{ gap: SPACE.md }}>
-      <SectionHead title="Across the Diaspora" link={{ label: "All diaspora news ›", href: "/diaspora" as Href }} />
-      {rows.map((row) => (
-        <View key={row[0]!.label} style={{ flexDirection: "row", gap: SPACE.md }}>
-          {row.map((place) => <View key={place.label} style={{ flex: 1, minWidth: 0 }}><PlaceBox place={place} /></View>)}
-        </View>
-      ))}
-    </View>
-  ) : null;
-  const punjab = news.lead ? (
-    <View style={{ gap: SPACE.md }}>
-      <SectionHead title="From Punjab" link={{ label: "All Punjab news ›", href: "/punjab" as Href }} />
-      <DeskLead piece={news.lead} size={20} aspect={narrow ? 2.2 : 1.9} beside={!narrow} />
-      <View>
-        {news.subjects.map((t) => (
-          <View key={t.show} style={{ flexDirection: narrow ? "column" : "row", gap: narrow ? 4 : SPACE.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: SPACE.md }}>
-            <View style={{ width: narrow ? undefined : 150 }}><MoreLink label={t.label} href={`/punjab?show=${t.show}` as Href} /></View>
-            <View style={{ flex: narrow ? undefined : 1, minWidth: 0 }}><DeskLine piece={t.item} /></View>
-          </View>
-        ))}
+  const rowsOf = <T,>(items: T[], perRow: number) => Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, (r + 1) * perRow));
+  const boxes = (nodes: ReactNode[], perRow: number) =>
+    rowsOf(nodes, perRow).map((row, r) => (
+      <View key={r} style={{ flexDirection: "row", gap: SPACE.md }}>
+        {row.map((node, n) => <View key={n} style={{ flex: 1, minWidth: 0 }}>{node}</View>)}
       </View>
-    </View>
-  ) : null;
-  const latest = news.latest.length ? (
-    <View style={{ gap: SPACE.md }}>
-      <SectionHead title="Latest" note="Newest first" />
-      <Ruled items={news.latest} render={(p) => <DeskLine piece={p} />} />
-    </View>
-  ) : null;
+    ));
   return (
     <View style={{ gap: SPACE.xl }}>
-      {diaspora}
-      {wide && punjab && latest ? <Columns gap={18} weights={[2, 1]}>{[<View key="punjab">{punjab}</View>, <View key="latest">{latest}</View>]}</Columns> : <>{punjab}{latest}</>}
+      {news.places.length ? (
+        <View style={{ gap: SPACE.md }}>
+          <SectionHead title="Across the Diaspora" link={{ label: "All diaspora news ›", href: "/diaspora" as Href }} />
+          {boxes(
+            news.places.map((p) => (
+              <NewsBox key={p.label} label={p.label} items={p.items} more={{ label: p.show ? `More from ${p.show === "canada" ? "Canada" : `the ${p.label}`} ›` : "More from around the world ›", href: (p.show ? `/diaspora?show=${p.show}` : "/diaspora") as Href }} />
+            )),
+            narrow ? 1 : wide ? 4 : 2,
+          )}
+        </View>
+      ) : null}
+      {news.subjects.length ? (
+        <View style={{ gap: SPACE.md }}>
+          <SectionHead title="From Punjab" link={{ label: "All Punjab news ›", href: "/punjab" as Href }} />
+          {boxes(
+            news.subjects.map((b) => (
+              <NewsBox key={b.label} label={b.label} items={b.items} picture={news.pictures} creditLines={narrow ? undefined : wide ? 3 : 4} more={{ label: b.show ? `More ${b.show === "politics" ? "Punjab politics" : "on Sikh institutions"} ›` : "More from Punjab ›", href: (b.show ? `/punjab?show=${b.show}` : "/punjab") as Href }} />
+            )),
+            narrow ? 1 : 3,
+          )}
+        </View>
+      ) : null}
+      {news.latest.length ? (
+        <View style={{ gap: SPACE.md }}>
+          <SectionHead title="Latest" note="Newest first" />
+          {narrow ? (
+            <Ruled items={news.latest} render={(p) => <DeskLine piece={p} />} />
+          ) : (
+            <View style={{ gap: SPACE.md }}>
+              {rowsOf(news.latest, 3).map((row, r) => (
+                <View key={r} style={{ flexDirection: "row", gap: SPACE.xl, ...(r > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md } : {}) }}>
+                  {[0, 1, 2].map((n) => <View key={n} style={{ flex: 1, minWidth: 0 }}>{row[n] ? <DeskLine piece={row[n]} /> : null}</View>)}
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1331,7 +1350,7 @@ function deskPicker() {
 }
 
 /** A category's lead story: its picture above the words, or beside them. */
-function DeskLead({ piece, size, aspect = 2.2, beside = false, dek = true }: { piece: Piece; size: number; aspect?: number; beside?: boolean; dek?: boolean }) {
+function DeskLead({ piece, size, aspect = 2.2, beside = false, dek = true, even }: { piece: Piece; size: number; aspect?: number; beside?: boolean; dek?: boolean; /** Lines kept for the credit, so neighbouring headlines line up. */ even?: number }) {
   const { colors } = useTheme();
   const image = piece.kind === "article" ? piece.image : null;
   const summary = piece.kind === "article" ? piece.story.article.dek : piece.brief.text;
@@ -1339,7 +1358,7 @@ function DeskLead({ piece, size, aspect = 2.2, beside = false, dek = true }: { p
     <PieceLink piece={piece}>
       {(hovered) => (
         <View style={beside && image ? { flexDirection: "row", gap: SPACE.lg, alignItems: "flex-start" } : { gap: 5 }}>
-          {image ? <View style={beside ? { width: "44%" } : undefined}><FrontPicture image={image} aspect={aspect} /></View> : null}
+          {image ? <View style={beside ? { width: "44%" } : undefined}><FrontPicture image={image} aspect={aspect} even={even} /></View> : null}
           <View style={[{ gap: 5 }, beside && image ? { flex: 1, minWidth: 0 } : null]}>
             <PieceHeadline piece={piece} size={size} hovered={hovered} lines={4} />
             {dek ? (

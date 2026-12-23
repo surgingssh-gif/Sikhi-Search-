@@ -1,3 +1,4 @@
+import { FRAMING, READERS } from "./readers";
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
 import type { JsonLlm, LlmUsage } from "../ai/llm";
@@ -120,6 +121,10 @@ export const DEFAULT_FEEDS: NewsFeed[] = [
   { id: "gnews-khalistan", name: "Google News", url: googleNews(`Khalistan OR "Khalistan referendum" OR "Sikhs for Justice"`, "US"), language: "en", categories: ["panth", "diaspora"], aggregator: true, max: 40 },
   { id: "gnews-khalistan-ca", name: "Google News", url: googleNews(`Khalistan OR Nijjar OR "Sikh activist" OR "Sikh separatist"`, "CA"), language: "en", categories: ["panth", "diaspora"], aggregator: true, max: 30 },
   { id: "gnews-repression", name: "Google News", url: googleNews(`(Sikh OR Sikhs) ("transnational repression" OR Nijjar OR Pannun OR "foreign interference" OR "murder plot")`, "US"), language: "en", categories: ["panth", "diaspora"], aggregator: true, max: 30 },
+  // Everyday life abroad, and Sikhs answering the Indian government there.
+  { id: "gnews-life", name: "Google News", url: googleNews(`(Sikh OR Sikhs) (trucker OR truckers OR school OR bullying OR workplace OR employer OR immigration OR asylum OR visa)`, "US"), language: "en", categories: ["panth"], aggregator: true, max: 30 },
+  { id: "gnews-life-ca", name: "Google News", url: googleNews(`(Sikh OR Sikhs) (trucker OR truckers OR school OR students OR workplace OR immigration OR extortion OR RCMP)`, "CA"), language: "en", categories: ["panth"], aggregator: true, max: 25 },
+  { id: "gnews-modi", name: "Google News", url: googleNews(`(Sikh OR Sikhs) (Modi OR consulate OR "Indian government") (protest OR protesters OR accountability OR threat OR surveillance)`, "CA"), language: "en", categories: ["panth", "diaspora"], aggregator: true, max: 30 },
   { id: "gnews-rights", name: "Google News", url: googleNews(`Sikh ("hate crime" OR attacked OR discrimination OR turban OR kirpan OR vandalized OR vandalised OR "civil rights")`, "US"), language: "en", categories: ["panth"], aggregator: true, max: 30 },
   { id: "gnews-justice", name: "Google News", url: googleNews(`Sikh ("1984" OR "Bandi Singh" OR "Bandi Singhs" OR "political prisoners" OR "human rights" OR Bluestar OR "Amritpal Singh")`, "GB"), language: "en", categories: ["panth"], aggregator: true, max: 30 },
   { id: "sikhcoalition", name: "Sikh Coalition", url: "https://www.sikhcoalition.org/feed/", language: "en", categories: ["panth", "diaspora"], sikhOutlet: true },
@@ -127,7 +132,6 @@ export const DEFAULT_FEEDS: NewsFeed[] = [
   { id: "sikhpa", name: "Sikh Press Association", url: "https://www.sikhpa.com/feed/", language: "en", categories: ["panth", "diaspora"], sikhOutlet: true },
   { id: "saldef", name: "SALDEF", url: "https://saldef.org/feed/", language: "en", categories: ["panth", "diaspora"], sikhOutlet: true },
   { id: "unitedsikhs", name: "United Sikhs", url: "https://unitedsikhs.org/feed/", language: "en", categories: ["panth", "diaspora"], sikhOutlet: true },
-  { id: "khalsavox", name: "Khalsa Vox", url: "https://www.khalsavox.com/feed/", language: "en", categories: ["panth"], sikhOutlet: true },
   { id: "sikh24", name: "Sikh24", url: "https://www.sikh24.com/feed/", language: "en", categories: ["panth"], sikhOutlet: true },
   { id: "sikhsiyasat", name: "Sikh Siyasat", url: "https://sikhsiyasat.net/feed/", language: "en", categories: ["panth"], sikhOutlet: true },
   { id: "thehindu", name: "The Hindu", url: "https://www.thehindu.com/news/national/punjab/feeder/default.rss", language: "en", categories: ["punjab"] },
@@ -269,7 +273,9 @@ const BriefingSchema = z.object({
     .describe("4-6 bullets"),
 });
 
-const BRIEFING_SYSTEM = `You write a short daily briefing for Sikhe, the news of the Sikh kaum, read by Sikhs outside India, most of all Sikh Americans, many of whom support Khalistan and Sikh self-determination.
+const BRIEFING_SYSTEM = `You write a short daily briefing for Sikhe, the news of the Sikh kaum.
+${READERS}
+${FRAMING}
 You are given today's most important headlines, good news and hard news. Write 4-6 bullets on what these readers most need to know.
 - Lead with what matters most, good or bad: India's actions against Sikhs, attacks and hate crimes, the movement, justice for 1984 and political prisoners, then achievements, seva, celebrations and heritage. Include at least one piece of good news.
 - One story per bullet. Never combine unrelated stories into one bullet.

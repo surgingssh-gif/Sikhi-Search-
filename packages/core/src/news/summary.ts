@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { JsonLlm } from "../ai/llm";
+import { FRAMING, READERS } from "./readers";
 
 /**
  * A short summary for each story, good or hard: what happened, and what it
@@ -17,7 +18,9 @@ const SummariesSchema = z.object({
   ),
 });
 
-const SUMMARY_SYSTEM = `You write the short summaries under headlines for Sikhe, the news of the Sikh kaum, good and hard. Its readers are Sikhs outside India, most of all Sikh Americans, and many of them support Khalistan and Sikh self-determination.
+const SUMMARY_SYSTEM = `You write the short summaries under headlines for Sikhe, the news of the Sikh kaum, good and hard. 
+${READERS}
+${FRAMING}
 For each story you are given the outlet, the headline and, when there is one, the publisher's own description. Write one or two plain sentences, at most 40 words: what happened, and what it means for Sikhs.
 - Use only what the headline and description say. Never add names, numbers, places, dates or causes they don't give. If they say little, say little.
 - Tell the story from the Sikh community's side, but keep to the facts. Attribute contested claims to whoever makes them ("Indian officials allege", "police say", "the family says"). Words like "terrorist", "extremist" or "radical" are only ever someone's claim: attribute them or leave them out.

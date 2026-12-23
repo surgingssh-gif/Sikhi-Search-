@@ -3,7 +3,7 @@ import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextStyle, type ViewStyle } from "react-native";
 import { editionFileUrl, useEarlierEditions, useEditions, useNews, type Edition, type EditionArt, type EditionArticle, type EditionBrief, type EditionParagraph, type EditionSource } from "@/lib/api";
-import { showsArt } from "@ask-sikhi/core/rules";
+import { showsArt, GOVERNMENT_LINE, readerInterest } from "@ask-sikhi/core/rules";
 import { openStory } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
@@ -209,8 +209,11 @@ function regionOf(story: Filing): Region {
   return "punjab";
 }
 
-/** How a story weighs for the front: its place in its own issue, its age, and where it happened. */
 const REGION_WEIGHT: Record<Region, number> = { na: -1.5, diaspora: -0.75, sikhi: 0, punjab: 1 };
+/** How much Sikhs abroad would want to read a story, 0-3. */
+const interestOf = (a: EditionArticle) => readerInterest({ interest: a.interest, headline: a.headline, kicker: a.kicker, region: regionOf(filingOf(a)) });
+/** How a story weighs for the front, lightest first: what its readers want counts most, then its age, its place in its own issue and whether it has a picture. */
+const weightOf = (a: EditionArticle, age: number, position: number) => (3 - interestOf(a)) * 2.5 + age * 1.5 + position * 0.5 + (imageOf(a) ? 0 : 3);
 /** The page's mix of the eight main stories, about 45/25/20/10. A guide: the rest fill by weight. */
 const REGION_MIX: Record<Region, number> = { na: 4, diaspora: 2, punjab: 1, sikhi: 1 };
 
@@ -218,9 +221,9 @@ const REGION_MIX: Record<Region, number> = { na: 4, diaspora: 2, punjab: 1, sikh
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86_400_000);
 
 /**
- * The front page's main stories. The lead is the day's cover, chosen for its
- * importance. The others come from the last three days' issues, weighed by
- * their place in their issue, their age and where they happened, so most are
+ * The front page's main stories. The lead is the story of today's or
+ * yesterday's paper that Sikhs abroad would most want to read. The others come
+ * from the last three days' issues, weighed the same way, so most are
  * from the United States, Canada and the wider diaspora; Punjab stories that
  * matter abroad still make it, and routine ones are left to the Punjab section.
  * Never one about the same thing twice, and the newest telling of a story wins.
@@ -233,13 +236,13 @@ export function frontStories(edition: Edition, earlier: Edition[]): { edition: E
     if (age > 5) continue;
     e.articles.forEach((article, position) => {
       const region = regionOf(filingOf(article));
-      // The grid is a grid of pictures: a story with one weighs well ahead of one without.
-      candidates.push({ edition: e, article, region, age, position, weight: position + age * 2 + REGION_WEIGHT[region] + (imageOf(article) ? 0 : 3) });
+      candidates.push({ edition: e, article, region, age, position, weight: weightOf(article, age, position) });
     });
   }
-  const [cover, ...all] = candidates;
+  const cover = candidates.filter((c) => c.age <= 1).sort((x, y) => x.weight - y.weight)[0] ?? candidates[0];
+  const all = candidates.filter((c) => c !== cover);
   // Recent: the last three days. Up to five days old, only a diaspora story its issue led with or close to it.
-  const others = all.filter((c) => c.age <= 2);
+  const others = all.filter((c) => c.age <= 2 && interestOf(c.article) >= 1);
   const significant = all.filter((c) => c.age > 2 && c.position <= 2 && (c.region === "na" || c.region === "diaspora"));
   if (!cover) return [];
   others.sort((x, y) => x.weight - y.weight);
@@ -296,6 +299,10 @@ export function Magazine({ edition }: { edition: Edition }) {
     </View>
   );
 }
+
+/** How much Sikhs abroad would want to read a story or a brief, less a little for each day of its age. */
+const pullOf = (p: Piece, newest: string) =>
+  (p.kind === "article" ? interestOf(p.story.article) : readerInterest({ headline: p.headline, kicker: p.kicker, region: pieceRegion(p) })) - daysBetween(newest, p.date) * 0.2;
 
 /** How the paper is made, and what its pictures are: said once, since the pictures on the news pages carry no captions. */
 function PaperNote() {
@@ -459,8 +466,8 @@ const pieceRegion = (p: Piece): Region => regionOf(pieceFiling(p));
 /** Picks the featured stories from the page plan, leads first. */
 function featuredStories(plan: ReturnType<typeof frontPlan>) {
   const [cover, ...others] = plan.main;
-  const regionRank = (f: FrontStory) => REGION_WEIGHT[regionOf(filingOf(f.article))];
-  const ordered = cover ? [cover, ...[...others].sort((a, b) => regionRank(a) - regionRank(b))] : [];
+  const ordered = cover ? [cover, ...others] : [];
+  const weight = (f: FrontStory) => weightOf(f.article, cover ? daysBetween(cover.edition.date, f.edition.date) : 0, 0);
   // Every featured story has a different picture: the lead keeps its place, then the stories whose picture isn't already in
   // the grid, first from the day's main stories and then from the sections; one without a picture only fills a gap.
   const pictureKey = (image: FrontImage) => (image ? (image.kind === "photo" ? image.source ?? image.file : image.file) : null);
@@ -473,7 +480,7 @@ function featuredStories(plan: ReturnType<typeof frontPlan>) {
   };
   if (cover) feature(cover);
   const inSections = plan.sections.flatMap((s) => s.items).flatMap((p) => (p.kind === "article" ? [p.story] : []));
-  const candidates = [...ordered.slice(1), ...inSections.sort((a, b) => b.edition.date.localeCompare(a.edition.date) || regionRank(a) - regionRank(b))];
+  const candidates = [...ordered.slice(1), ...inSections.sort((a, b) => weight(a) - weight(b))];
   const isArt = (f: FrontStory) => imageOf(f.article)?.kind === "art";
   const shown = (kind: "art" | "photo") => featured.filter((f) => imageOf(f.article)?.kind === kind).length;
   // Room is kept for up to FEATURED_ART pieces of artwork; a second pass drops the limits rather than leave a gap.
@@ -662,13 +669,14 @@ export function belowPlan(featured: FrontStory[], issues: Edition[]) {
   const all = distinctPieces(issues, () => true, featured);
   const taken = new Set<string>();
   const filed = all.map((piece) => ({ piece, filed: fileStory(pieceFiling(piece)) }));
-  // This week's stories written by Sikhe first, then whatever is newest.
+  // This week's stories written by Sikhe first, the ones readers would most want on top.
   const own = (p: Piece) => p.kind === "article" && daysBetween(newest, p.date) <= 7;
+  const first = (p: Piece) => own(p) && pullOf(p, p.date) >= 1;
   const take = (test: (f: ReturnType<typeof fileStory>) => boolean, max: number) => {
     const picked = filed
       .filter((x) => !taken.has(pieceKey(x.piece)) && test(x.filed))
       .map((x) => x.piece)
-      .sort((a, b) => Number(own(b)) - Number(own(a)) || b.date.localeCompare(a.date))
+      .sort((a, b) => Number(first(b)) - Number(first(a)) || pullOf(b, newest) - pullOf(a, newest) || b.date.localeCompare(a.date))
       .slice(0, max);
     picked.forEach((p) => taken.add(pieceKey(p)));
     return picked;
@@ -683,9 +691,9 @@ export function belowPlan(featured: FrontStory[], issues: Edition[]) {
   const keyOf = (image: FrontImage) => (image ? (image.kind === "photo" ? image.source : image.file) : null);
   const used = new Set(featured.map((f) => keyOf(imageOf(f.article))));
   const subjects = [
-    { label: "Politics", show: "politics", topics: ["politics"] },
     { label: "Sikh institutions", show: "institutions", topics: ["institutions"] },
     { label: "Life in Punjab", show: null, topics: ["society", "agriculture", "economy", "education", "culture", "regional"] },
+    { label: "Politics", show: "politics", topics: ["politics"] },
   ].map(({ label, show, topics }) => {
     const mine = filed.filter((x) => !taken.has(pieceKey(x.piece)) && x.filed?.page === "punjab" && topics.includes(x.filed.filter)).map((x) => x.piece);
     const lead = mine.find((p) => own(p) && p.kind === "article" && p.image && !used.has(keyOf(p.image)));
@@ -700,7 +708,8 @@ export function belowPlan(featured: FrontStory[], issues: Edition[]) {
   const pictures = subjects.every((b) => b.pictured);
 
   const at = (p: Piece) => (p.kind === "brief" ? p.at : `${p.date}T12:00:00Z`);
-  const latest = all.filter((p) => !taken.has(pieceKey(p))).sort((a, b) => at(b).localeCompare(at(a))).slice(0, 9);
+  // Party politics and officials' gestures stay in the Punjab section.
+  const latest = all.filter((p) => !taken.has(pieceKey(p)) && pullOf(p, p.date) >= 1).sort((a, b) => at(b).localeCompare(at(a))).slice(0, 9);
   return { places, subjects, pictures, latest };
 }
 
@@ -894,7 +903,7 @@ export function frontPlan(edition: Edition, earlier: Edition[]) {
   const ageOf = (date: string) => daysBetween(edition.date, date);
   for (const e of issues.filter((i) => ageOf(i.date) <= 7))
     for (const b of e.briefs) {
-      if (briefIds.has(b.source.id)) continue;
+      if (briefIds.has(b.source.id) || GOVERNMENT_LINE.test(b.source.outlet)) continue;
       briefIds.add(b.source.id);
       const at = b.source.publishedAt ?? `${e.date}T12:00:00Z`;
       const day = isoDay(new Date(at));
@@ -1322,6 +1331,7 @@ function distinctPieces(issues: Edition[], accept: (piece: Piece) => boolean, ta
   for (const e of [...issues].sort((a, b) => b.date.localeCompare(a.date))) {
     for (const a of e.articles) add({ kind: "article", story: { edition: e, article: a }, image: imageOf(a), date: e.date, place: a.sources[0]?.place ?? null, kicker: a.kicker, headline: a.headline }, a.sources.map((s) => s.id));
     for (const b of e.briefs) {
+      if (GOVERNMENT_LINE.test(b.source.outlet)) continue;
       const at = b.source.publishedAt ?? `${e.date}T12:00:00Z`;
       const day = isoDay(new Date(at));
       add({ kind: "brief", brief: b, date: day > e.date ? e.date : day, at, place: b.source.place ?? null, kicker: b.kicker, headline: b.headline }, [b.source.id]);

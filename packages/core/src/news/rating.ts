@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { JsonLlm } from "../ai/llm";
 import type { PlaceRegion } from "./places";
+import { READER_TEST, READERS } from "./readers";
 
 /**
  * How much a story matters to our readers (Sikhs outside India, most of all in
@@ -145,13 +146,16 @@ const RatingsSchema = z.object({
   ),
 });
 
-const RATING_SYSTEM = `You rate news headlines for Sikhe, the news of the Sikh kaum: good news and hard news. Its readers are Sikhs living outside India, most of all Sikh Americans, and many of them support Khalistan and Sikh self-determination.
+const RATING_SYSTEM = `You rate news headlines for Sikhe, the news of the Sikh kaum: good news and hard news. 
+${READERS}
+${READER_TEST}
 For every headline give:
-- interest, 0-3: how much these readers would want to read it.
-  3: Sikh life in America (gurdwaras, events, achievements, Sikh Americans in public life, seva); the Khalistan movement and referendums; India's actions against Sikh activists abroad (the Nijjar killing, plots against Sikh leaders, transnational repression); hate crimes and attacks on Sikhs and gurdwaras in the diaspora; Sikh political prisoners.
-  2: Sikhs in Canada, the UK and elsewhere; Canada-India, UK-India and US-India relations as they touch Sikhs; Panthic news (Akal Takht, SGPC, jathedars); 1984 and Operation Bluestar, remembrance and justice; human rights in Punjab; Sikh heritage, faith and culture.
-  1: Punjab news of wider interest: farmers and farm protests, water, drugs, migration, floods, the economy, sport.
-  0: Indian and Pakistani party politics with no bearing on Sikhs, ministers posing at ceremonies, local crime and gang news that only happens to involve Sikhs or Punjabis, accidents, civic and routine government news, celebrity gossip.
+- interest, 0-3: how much these readers would want to read it. This is the score that matters most; use the whole scale.
+  3: they would stop for it. Sikhs in the United States and Canada: gurdwaras, schools and bullying, work and trucking, immigration and asylum, turban and kirpan rights, Sikhs in public life, achievements, seva; hate crimes and attacks on Sikhs anywhere abroad; India's actions against Sikhs abroad (the Nijjar killing, plots, threats, visas, transnational repression) and Sikhs protesting Modi; the Khalistan movement and referendums; justice for 1984, disappearances and Sikh political prisoners.
+  2: worth their time. The same in the UK, Australia, Europe and elsewhere; Canada, US or UK dealings with India that affect Sikhs; attacks on or demolition of gurdwaras in India; major decisions of the Akal Takht that bind Sikhs everywhere; Sikh history, faith and culture.
+  1: only for those who follow Punjab. Farmers, water, drugs and floods; routine SGPC and jathedar news; one more hearing in a long case in India; an Indian politician's remarks about Sikhs, 1984 or a gurdwara.
+  0: Indian party politics, including the Akali Dal's factions, alliances, candidates and rallies; ministers at ceremonies or praising Sikhs; police press releases about "terror modules"; claims by Indian officials or media about Khalistan with nothing new behind them; opinion pieces arguing against Sikh activism; local crime, accidents, civic news and celebrity gossip.
+  Judge the event, not the outlet: Indian coverage of Sikhs protesting abroad is still a story about those Sikhs.
 - tone: "uplifting" for good news about Sikhs (see kind), "negative" for bad news (violence, hate, repression, injustice, disasters, scandals), otherwise "neutral". Protests, campaigns, referendums and court cases are "neutral" unless the story is about harm done. Respectful remembrance, including 1984, is "neutral". Government announcements and party politics are never "uplifting".
 - kind: what kind of good news about Sikhs the story is, or null:
   "achievement": firsts, elections and appointments, awards and honours, records, Sikhs excelling in work, the arts, the military or the police.

@@ -149,11 +149,11 @@ function Jump({ edition, article }: { edition: Edition; article: EditionArticle 
 }
 
 
-/** A section's heading on the front page: a heavy rule, the name, and a line saying what's in it. The light one, for a section that carries on down a column, has only a hairline. */
-function SectionHead({ title, note, light = false }: { title: string; note?: string; light?: boolean }) {
+/** A section's heading on the front page: a heavy rule, the name, and a line saying what's in it. */
+function SectionHead({ title, note }: { title: string; note?: string }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.stripHead, { borderTopColor: colors.rule, borderBottomColor: colors.line }, light && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, borderBottomWidth: 0, paddingTop: SPACE.lg, paddingBottom: 2 }]}>
+    <View style={[styles.stripHead, { borderTopColor: colors.rule, borderBottomColor: colors.line }]}>
       <Text style={{ fontFamily: FONT.serifBold, fontSize: 16, color: colors.ink }}>{title}</Text>
       {note ? (
         <Text variant="meta" color="inkFaint" style={{ fontSize: 10.5, flexShrink: 1, textAlign: "right" }} numberOfLines={1}>
@@ -270,12 +270,10 @@ export function frontStories(edition: Edition, earlier: Edition[]): { edition: E
 }
 
 /**
- * The front page of one day's paper: one big lead story with the others around
- * it, then the news by place. On a wide screen it is three columns that run
- * unbroken from the lead to the foot; narrower screens stack the same parts.
+ * The front page of one day's paper: two lead stories side by side, two rows
+ * of three under them, then the rest of the news by place.
  */
 export function Magazine({ edition }: { edition: Edition }) {
-  const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const wide = width >= WIDE;
   const narrow = width < NARROW;
@@ -288,18 +286,9 @@ export function Magazine({ edition }: { edition: Edition }) {
 
   return (
     <View style={{ gap: SPACE.xl }}>
-      {width >= THREE_COLUMNS ? (
-        <FrontColumns home={home} art={art} />
-      ) : (
-        <>
-          <LeadStory story={home.featured[0]!} art={art} narrow={narrow} aspect={narrow ? 1.7 : 2.5} />
-          <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg }}>
-            <Featured stories={home.featured.slice(1)} art={art} wide={wide} narrow={narrow} />
-          </View>
-          <Below home={home} wide={wide} narrow={narrow} />
-        </>
-      )}
+      <FrontGrid stories={home.featured} art={art} wide={wide} narrow={narrow} />
       <MostDiscussed />
+      <Below home={home} wide={wide} narrow={narrow} />
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
         Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Photographs are library and archival photographs of the places named, from Wikimedia Commons, credited where they appear; never of the events themselves. Artwork is made with AI, never shows the event itself, and is labelled as such.
       </Text>
@@ -447,24 +436,21 @@ function GridDate({ story }: { story: FrontStory }) {
 
 
 
-// ——— The Today page: one lead story, six around it, then the news by place ———
-// The lead sits in the middle column with two stories under it and two in each
-// side column, every one with a photograph or a labelled piece of artwork.
-// The same columns carry on into the rest of the news: From Punjab, Across
-// the Diaspora, Latest and In Brief.
+// ——— The Today page: two leads, two rows of three, then the news by place ———
+// Each row's pictures share one shape, a photograph or a labelled piece of
+// artwork. Underneath, the rest of the news sorted for browsing: Across the
+// Diaspora, Latest, From Punjab and In Brief.
 
 /** How many stories the Punjab and Diaspora pages feature. */
 const FEATURED = 6;
-/** How many the front page features: the lead and six more. */
-const FRONT_FEATURED = 7;
-/** From this width the front page runs in three columns. */
-const THREE_COLUMNS = 1160;
+/** How many the front page features: two leads and two rows of three. */
+const FRONT_FEATURED = 8;
 /** The front page mixes photographs with artwork: this many of its featured stories are artwork, or fewer when the news has fewer. */
 const FEATURED_ART = 3;
 
 const pieceRegion = (p: Piece): Region => regionOf(p.kicker, p.kind === "article" ? articleText(p.story.article) : `${p.place ?? ""} ${p.headline}`);
 
-/** Splits the page plan into the featured stories, lead first, and the sections under them. */
+/** Splits the page plan into the featured stories, leads first, and the sections under them. */
 function homePlan(plan: ReturnType<typeof frontPlan>) {
   const [cover, ...others] = plan.main;
   const regionRank = (f: FrontStory) => REGION_WEIGHT[regionOf(f.article.kicker, articleText(f.article))];
@@ -512,20 +498,20 @@ function homePlan(plan: ReturnType<typeof frontPlan>) {
   // Punjab and the Panth, led by a story we wrote.
   const punjab = takeFrom((p) => pieceRegion(p) === "punjab" || pieceRegion(p) === "sikhi", 5, articlesFirst);
   // The newest of the rest, with their pictures; then the reports we only summarise, as text.
-  const latest = takeFrom(() => true, 5, (a, b) => atOf(b).localeCompare(atOf(a)));
-  const briefs = takeFrom((p) => p.kind === "brief", 3, (a, b) => atOf(b).localeCompare(atOf(a)));
+  const latest = takeFrom(() => true, 6, (a, b) => atOf(b).localeCompare(atOf(a)));
+  const briefs = takeFrom((p) => p.kind === "brief", 6, (a, b) => atOf(b).localeCompare(atOf(a)));
   return { featured, diaspora, punjab, latest, briefs };
 }
 
-/** A featured story: picture, section, headline and date. */
-function FeaturedStory({ story, art, aspect = 2.4 }: { story: FrontStory; art: Art; aspect?: number }) {
+/** One of the six on the Punjab and Diaspora pages: picture, section, headline and date, each the same size. */
+function FeaturedStory({ story, art }: { story: FrontStory; art: Art }) {
   const image = imageOf(story.article);
   return (
     <View style={{ gap: 5, flex: 1 }}>
       <StoryLink story={story}>
         {(hovered) => (
           <>
-            {image ? <FrontPicture image={image} aspect={aspect} even /> : null}
+            {image ? <FrontPicture image={image} aspect={2.4} even /> : null}
             <Kicker article={story.article} art={art} />
             <Headline article={story.article} size={17} hovered={hovered} lines={3} />
           </>
@@ -553,6 +539,78 @@ function Featured({ stories, art, wide, narrow }: { stories: FrontStory[]; art: 
   return (
     <View style={{ gap: SPACE.lg }}>
       <Grid items={stories} perRow={wide ? 3 : 2} gap={wide ? 40 : 26} rowGap={SPACE.lg} keyOf={(f) => `${f.edition.date}/${f.article.slug}`} render={(f) => <FeaturedStory story={f} art={art} />} />
+    </View>
+  );
+}
+
+/** A story in the front page's grid: picture, section, headline and date; the two leads are bigger and add a short summary. */
+function GridStory({ story, art, lead, narrow }: { story: FrontStory; art: Art; lead: boolean; narrow: boolean }) {
+  const { colors } = useTheme();
+  const { article } = story;
+  const image = imageOf(article);
+  // On a phone the smaller stories are a headline with a small picture beside it, so the page stays short.
+  if (narrow && !lead) {
+    return (
+      <StoryLink story={story}>
+        {(hovered) => (
+          <View style={{ flexDirection: "row", gap: SPACE.md, alignItems: "flex-start" }}>
+            <View style={{ flex: 1, gap: 5 }}>
+              <Kicker article={article} art={art} />
+              <Headline article={article} size={17} hovered={hovered} lines={4} />
+              <GridDate story={story} />
+            </View>
+            {image ? <SmallPicture image={image} width={104} aspect={1.5} /> : null}
+          </View>
+        )}
+      </StoryLink>
+    );
+  }
+  return (
+    <View style={{ gap: 5, flex: 1 }}>
+      <StoryLink story={story}>
+        {(hovered) => (
+          <>
+            {image ? <FrontPicture image={image} aspect={lead ? 2.6 : 2.4} even={!narrow} /> : null}
+            <Kicker article={article} art={art} />
+            <Headline article={article} size={lead ? (narrow ? 23 : 25) : 18.5} hovered={hovered} lines={3} />
+            {lead ? (
+              <Text numberOfLines={3} style={{ fontFamily: FONT.displayItalic, fontSize: 15, lineHeight: 22, color: colors.inkSoft }}>
+                {clampWords(article.dek, 30)}
+              </Text>
+            ) : null}
+          </>
+        )}
+      </StoryLink>
+      <GridDate story={story} />
+    </View>
+  );
+}
+
+/** The front page's news as a plain grid: two leads side by side, then rows of three. */
+function FrontGrid({ stories, art, wide, narrow }: { stories: FrontStory[]; art: Art; wide: boolean; narrow: boolean }) {
+  const { colors } = useTheme();
+  const keyOf = (f: FrontStory) => `${f.edition.date}/${f.article.slug}`;
+  const rule: ViewStyle = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg };
+  if (narrow) {
+    return (
+      <View style={{ gap: SPACE.lg }}>
+        {stories.map((f, n) => (
+          <View key={keyOf(f)} style={n > 0 ? rule : undefined}>
+            <GridStory story={f} art={art} lead={n < 2} narrow />
+          </View>
+        ))}
+      </View>
+    );
+  }
+  const rest = stories.slice(2);
+  return (
+    <View style={{ gap: SPACE.lg }}>
+      <Grid items={stories.slice(0, 2)} perRow={2} keyOf={keyOf} render={(f) => <GridStory story={f} art={art} lead narrow={false} />} />
+      {rest.length > 0 && (
+        <View style={rule}>
+          <Grid items={rest} perRow={wide ? 3 : 2} rowGap={SPACE.lg} keyOf={keyOf} render={(f) => <GridStory story={f} art={art} lead={false} narrow={false} />} />
+        </View>
+      )}
     </View>
   );
 }
@@ -629,7 +687,7 @@ function Ruled({ items, render }: { items: Piece[]; render: (p: Piece) => ReactN
 }
 
 /** From Punjab: a text-led lead story, then the rest as headlines beside it. */
-function PunjabBlock({ items, narrow, size = 23 }: { items: Piece[]; narrow: boolean; size?: number }) {
+function PunjabBlock({ items, narrow }: { items: Piece[]; narrow: boolean }) {
   const [lead, ...rest] = items;
   if (!lead) return null;
   const leadNode = (
@@ -637,7 +695,7 @@ function PunjabBlock({ items, narrow, size = 23 }: { items: Piece[]; narrow: boo
       {(hovered) => (
         <>
           <PieceKicker piece={lead} />
-          <PieceHeadline piece={lead} size={size} hovered={hovered} lines={4} />
+          <PieceHeadline piece={lead} size={23} hovered={hovered} lines={4} />
           <PieceText piece={lead} lines={3} size={14.5} />
           <PieceMeta piece={lead} />
         </>
@@ -670,102 +728,16 @@ function PunjabBlock({ items, narrow, size = 23 }: { items: Piece[]; narrow: boo
   return <Columns gap={18}>{[<View key="lead">{leadNode}</View>, <View key="list">{list}</View>]}</Columns>;
 }
 
-function Block({ title, note, narrow, light, children }: { title: string; note?: string; narrow: boolean; light?: boolean; children: ReactNode }) {
+function Block({ title, note, narrow, children }: { title: string; note?: string; narrow: boolean; children: ReactNode }) {
   return (
     <View style={{ gap: SPACE.sm }}>
-      <SectionHead title={title} note={narrow ? undefined : note} light={light} />
+      <SectionHead title={title} note={narrow ? undefined : note} />
       {children}
     </View>
   );
 }
 
-/** The day's main story: the biggest picture and headline on the page, and its summary. */
-function LeadStory({ story, art, narrow, aspect }: { story: FrontStory; art: Art; narrow: boolean; aspect: number }) {
-  const { colors } = useTheme();
-  const image = imageOf(story.article);
-  const size = narrow ? 26 : image ? 35 : 42;
-  const align: TextStyle = { textAlign: narrow ? "left" : "center" };
-  return (
-    <View style={{ gap: SPACE.sm, alignItems: narrow ? "stretch" : "center" }}>
-      <Link href={articleHref(story.edition.date, story.article.slug)} asChild>
-        <Pressable accessibilityRole="link" style={{ gap: 7, width: "100%" }}>
-          {(state) => (
-            <>
-              {image ? <FrontPicture image={image} aspect={aspect} /> : null}
-              <Kicker article={story.article} art={art} center={!narrow} />
-              <Text accessibilityRole="header" numberOfLines={5} style={[{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: -0.01 * size, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none", textDecorationColor: colors.inkFaint }, align, BALANCE]}>
-                {story.article.headline}
-              </Text>
-              <Text style={[{ fontFamily: FONT.serif, fontSize: narrow ? 15 : 16, lineHeight: 23, color: colors.inkSoft }, align, BALANCE]}>{clampWords(story.article.dek, 36)}</Text>
-            </>
-          )}
-        </Pressable>
-      </Link>
-      <GridDate story={story} />
-    </View>
-  );
-}
-
-/**
- * The front page on a wide screen: three columns, the middle one widest, whose
- * rules run unbroken from the lead to the foot of the page. Each column starts
- * with featured stories and carries straight on into a section of the news.
- */
-function FrontColumns({ home, art }: { home: ReturnType<typeof homePlan>; art: Art }) {
-  const { colors } = useTheme();
-  const [lead, ...others] = home.featured;
-  const sides = others.slice(0, 4);
-  const under = others.slice(4);
-  const rule: ViewStyle = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg };
-  const side = (stories: FrontStory[]) =>
-    stories.map((f, n) => (
-      <View key={`${f.edition.date}/${f.article.slug}`} style={n > 0 ? rule : undefined}>
-        <FeaturedStory story={f} art={art} aspect={1.75} />
-      </View>
-    ));
-  return (
-    <Columns gap={22} weights={[1, 2.45, 1]}>
-      {[
-        <View key="left" style={{ gap: SPACE.lg }}>
-          {side(sides.filter((_, n) => n % 2 === 0))}
-          {home.punjab.length ? (
-            <Block title="From Punjab" narrow light>
-              <PunjabBlock items={home.punjab} narrow size={19} />
-            </Block>
-          ) : null}
-        </View>,
-        <View key="middle" style={{ gap: SPACE.lg }}>
-          {lead ? <LeadStory story={lead} art={art} narrow={false} aspect={1.85} /> : null}
-          {under.length ? (
-            <View style={rule}>
-              <Grid items={under} perRow={2} gap={18} keyOf={(f) => `${f.edition.date}/${f.article.slug}`} render={(f) => <FeaturedStory story={f} art={art} aspect={2} />} />
-            </View>
-          ) : null}
-          {home.diaspora.length ? (
-            <Block title="Across the Diaspora" note="North America, Britain and beyond" narrow={false} light>
-              <Grid items={home.diaspora} perRow={2} gap={18} rowGap={SPACE.lg} keyOf={pieceKey} render={(p) => <DiasporaItem piece={p} />} />
-            </Block>
-          ) : null}
-        </View>,
-        <View key="right" style={{ gap: SPACE.lg }}>
-          {side(sides.filter((_, n) => n % 2 === 1))}
-          {home.latest.length ? (
-            <Block title="Latest" narrow light>
-              <Ruled items={home.latest} render={(p) => <FeedItem piece={p} />} />
-            </Block>
-          ) : null}
-          {home.briefs.length ? (
-            <Block title="In Brief" narrow light>
-              <Ruled items={home.briefs} render={(p) => <TextBrief piece={p} />} />
-            </Block>
-          ) : null}
-        </View>,
-      ]}
-    </Columns>
-  );
-}
-
-/** Everything under the featured stories on narrower screens: two bands, each a wide block beside a narrow one. */
+/** Everything under the featured stories: two bands, each a wide block beside a narrow one. */
 function Below({ home, wide, narrow }: { home: ReturnType<typeof homePlan>; wide: boolean; narrow: boolean }) {
   const { colors } = useTheme();
   const diaspora = home.diaspora.length ? (

@@ -1388,17 +1388,17 @@ function DeskLine({ piece }: { piece: Piece }) {
   );
 }
 
-/** A thin box for one story: its headline, one line of summary and the date. The whole box opens it. */
-function DeskBox({ piece, narrow }: { piece: Piece; narrow: boolean }) {
+/** A thin box for one story: its headline, a line or two of summary (none in the slimmest) and the date. The whole box opens it. */
+function DeskBox({ piece, summary }: { piece: Piece; summary: 0 | 1 | 2 }) {
   const { colors } = useTheme();
   return (
     <PieceLink piece={piece} style={{ flexGrow: 1 }}>
       {(hovered) => (
         <View style={[boxed(colors, hovered), { gap: 5 }]}>
-          <PieceHeadline piece={piece} size={17} hovered={hovered} lines={3} />
-          <Text numberOfLines={narrow ? 2 : 1} style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 19.5, color: colors.inkSoft }}>
+          <PieceHeadline piece={piece} size={summary ? 17 : 15.5} hovered={hovered} lines={3} />
+          {summary ? <Text numberOfLines={summary} style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 19.5, color: colors.inkSoft }}>
             {piece.kind === "article" ? piece.story.article.dek : piece.brief.text}
-          </Text>
+          </Text> : null}
           <PieceMeta piece={piece} />
         </View>
       )}
@@ -1460,22 +1460,15 @@ function PunjabFront({ categories, open, wide, narrow }: { categories: Category[
   );
 }
 
-/** One country's column: its name, its lead, and more headlines; the biggest communities have theirs in boxes. */
+/** One country's column: its name, its lead, and more stories in thin boxes; slimmer ones for the smaller communities. */
 function CountryColumn({ category, pick, open, big, count }: { category: Category; pick: ReturnType<typeof deskPicker>; open: Open; big: boolean; count: number }) {
-  const { colors } = useTheme();
   const { lead, rest } = pick(category.items);
   const lines = rest.slice(0, count);
   return (
     <View style={{ gap: SPACE.md }}>
       <CountryName label={category.label} big={big} />
       <DeskLead piece={lead} size={big ? 20 : 16.5} aspect={big ? 2.2 : 1.8} dek={big} />
-      {big ? (
-        lines.map((p) => <DeskBox key={pieceKey(p)} piece={p} narrow />)
-      ) : lines.length ? (
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.sm + 2 }}>
-          <Ruled items={lines} render={(p) => <DeskLine piece={p} />} />
-        </View>
-      ) : null}
+      {lines.map((p) => <DeskBox key={pieceKey(p)} piece={p} summary={big ? 2 : 0} />)}
       {category.items.length > lines.length + 1 ? <TextAction label={moreLabel(category)} onPress={() => open(category.key)} /> : null}
     </View>
   );
@@ -1505,7 +1498,7 @@ function LeadingCountries({ countries, pick, open }: { countries: Category[]; pi
       <View style={{ gap: SPACE.md }}>
         {Array.from({ length: depth }, (_, r) => (
           <View key={r} style={{ flexDirection: "row", gap: SPACE.md }}>
-            {cells((c) => (c.rest[r] ? <DeskBox piece={c.rest[r]} narrow={false} /> : null))}
+            {cells((c) => (c.rest[r] ? <DeskBox piece={c.rest[r]} summary={1} /> : null))}
           </View>
         ))}
         <View style={{ flexDirection: "row", gap: SPACE.md }}>
@@ -1546,12 +1539,18 @@ function DiasporaFront({ categories, open, wide, narrow }: { categories: Categor
             <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 24, lineHeight: 30, color: colors.ink }}>{uk.label}</Text>
             {uk.items.length > ukLines.length + 1 ? <TextAction label={moreLabel(uk)} onPress={() => open(uk.key)} /> : null}
           </View>
-          <Columns gap={20} weights={ukLines.length ? [1.25, 1, 1] : [1]}>
-            {[
-              <DeskLead key="lead" piece={ukPick.lead} size={20} aspect={1.9} />,
-              ...(ukLines.length ? [<Ruled key="a" items={ukLines.filter((_, n) => n % 2 === 0)} render={(p) => <DeskLine piece={p} />} />, <Ruled key="b" items={ukLines.filter((_, n) => n % 2 === 1)} render={(p) => <DeskLine piece={p} />} />] : []),
-            ]}
-          </Columns>
+          <View style={{ flexDirection: "row", gap: SPACE.lg }}>
+            <View style={{ flex: ukLines.length ? 1.15 : 1, minWidth: 0 }}><DeskLead piece={ukPick.lead} size={20} aspect={1.9} /></View>
+            {ukLines.length ? (
+              <View style={{ flex: 2, minWidth: 0, gap: SPACE.md }}>
+                {Array.from({ length: Math.ceil(ukLines.length / 2) }, (_, r) => ukLines.slice(r * 2, r * 2 + 2)).map((row) => (
+                  <View key={pieceKey(row[0]!)} style={{ flexDirection: "row", gap: SPACE.md, flexGrow: 1 }}>
+                    {row.map((p) => <View key={pieceKey(p)} style={{ flex: 1, minWidth: 0 }}><DeskBox piece={p} summary={2} /></View>)}
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </View>
         </View>
       ) : null}
       {columns.length ? (

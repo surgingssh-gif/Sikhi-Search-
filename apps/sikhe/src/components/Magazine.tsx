@@ -9,7 +9,6 @@ import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
 import { outletName } from "./StoryCard";
 import { ArticleDiscussion, MostDiscussed, TextAction } from "./Discussions";
-import { DIASPORA_REGIONS, diasporaRegionOf, PUNJAB_TOPICS, punjabTopicOf } from "@/lib/desks";
 import { Text } from "./Text";
 
 /**
@@ -121,7 +120,7 @@ function Kicker({ article, art, center }: { article: EditionArticle; art: Art; c
 
 
 /** Hairline column rules: children side by side, divided as a newspaper divides its columns. */
-function Columns({ children, gap = 14, style, weights, rules = true }: { children: ReactNode[]; gap?: number; style?: ViewStyle; weights?: number[]; rules?: boolean }) {
+export function Columns({ children, gap = 14, style, weights, rules = true }: { children: ReactNode[]; gap?: number; style?: ViewStyle; weights?: number[]; rules?: boolean }) {
   const { colors } = useTheme();
   return (
     <View style={[{ flexDirection: "row", alignItems: "stretch" }, style]}>
@@ -368,17 +367,17 @@ function StoryRow({ edition, article, art, wide }: { edition: Edition; article: 
 // a licensed photograph of the place the story names, a labelled AI
 // illustration (only for good-news features, never for news events), or none.
 
-type FrontImage = { kind: "photo"; file: string; alt: string; credit: string; source: string } | { kind: "art"; file: string; alt: string; label: string; medium: string } | null;
+export type FrontImage = { kind: "photo"; file: string; alt: string; credit: string; source: string } | { kind: "art"; file: string; alt: string; label: string; medium: string } | null;
 type FrontStory = { edition: Edition; article: EditionArticle };
 
 /** A story's picture on the front page: its photograph (or archival photograph), or the art desk's labelled artwork. Never a map. */
-function imageOf(article: EditionArticle): FrontImage {
+export function imageOf(article: EditionArticle): FrontImage {
   if (showsArt(article)) return { kind: "art", file: article.art!.file, alt: article.art!.alt, label: article.art!.label!, medium: article.art!.medium! };
   if (article.photo) return { kind: "photo", file: article.photo.file, alt: article.photo.alt, credit: `${article.photo.caption} ${article.photo.credit}`, source: article.photo.sourceUrl };
   return null;
 }
 
-function FrontPicture({ image, aspect, even = false }: { image: NonNullable<FrontImage>; aspect: number; even?: boolean }) {
+export function FrontPicture({ image, aspect, even = false }: { image: NonNullable<FrontImage>; aspect: number; even?: boolean }) {
   const { colors } = useTheme();
   const credit: TextStyle = { fontFamily: FONT.sans, fontSize: 10.5, lineHeight: 14, color: colors.inkFaint, minHeight: even ? 24 : undefined };
   const concept = image.kind === "art" && image.medium === "concept";
@@ -549,7 +548,7 @@ function SmallPicture({ image, width, aspect }: { image: NonNullable<FrontImage>
 }
 
 /** Across the Diaspora: a story with its picture to the left. */
-function DiasporaItem({ piece }: { piece: Piece }) {
+export function DiasporaItem({ piece }: { piece: Piece }) {
   const image = piece.kind === "article" ? piece.image : null;
   return (
     <PieceLink piece={piece} style={{ flexDirection: "row", gap: SPACE.md, alignItems: "flex-start" }}>
@@ -601,7 +600,7 @@ function TextBrief({ piece }: { piece: Piece }) {
 }
 
 /** Pieces one under another, divided by hairlines. */
-function Ruled({ items, render }: { items: Piece[]; render: (p: Piece) => ReactNode }) {
+export function Ruled({ items, render }: { items: Piece[]; render: (p: Piece) => ReactNode }) {
   const { colors } = useTheme();
   return (
     <View>
@@ -721,7 +720,7 @@ function Below({ home, wide, narrow }: { home: ReturnType<typeof homePlan>; wide
 
 
 /** A small picture beside a compact story, labelled when it is an illustration. */
-function Thumb({ image, width, aspect }: { image: NonNullable<FrontImage>; width: number; aspect: number }) {
+export function Thumb({ image, width, aspect }: { image: NonNullable<FrontImage>; width: number; aspect: number }) {
   const { colors } = useTheme();
   return (
     <View style={{ width, gap: 3 }}>
@@ -747,7 +746,7 @@ function Thumb({ image, width, aspect }: { image: NonNullable<FrontImage>; width
 // stories they wrote (with their photographs) and their briefs. Each story
 // appears once on the page, with the day it was published.
 
-type Piece =
+export type Piece =
   | { kind: "article"; story: FrontStory; image: FrontImage; date: string; place: string | null; kicker: string; headline: string }
   | { kind: "brief"; brief: EditionBrief; date: string; at: string; place: string | null; kicker: string; headline: string };
 
@@ -782,7 +781,7 @@ function sectionOf(kicker: string, headline: string, place: string | null): Sect
   return "Punjab";
 }
 
-const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** "Today", "Yesterday" or "Dec 18". */
 function dayLabel(date: string) {
@@ -803,7 +802,7 @@ function whenLabel(piece: Piece) {
   return dayLabel(piece.date);
 }
 
-const pieceKey = (p: Piece) => (p.kind === "article" ? `${p.story.edition.date}/${p.story.article.slug}` : p.brief.source.id);
+export const pieceKey = (p: Piece) => (p.kind === "article" ? `${p.story.edition.date}/${p.story.article.slug}` : p.brief.source.id);
 
 /**
  * The page's plan: the main stories, then the newest reports for Latest, then
@@ -910,7 +909,7 @@ const STOP = new Set(["with", "from", "over", "after", "about", "into", "their",
 const wordsOf = (h: string) => new Set(h.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length >= 4 && !STOP.has(w)));
 
 /** Two headlines about the same thing: most of the shorter one's words are in the other. */
-function sameStory(a: string, b: string) {
+export function sameStory(a: string, b: string) {
   const x = wordsOf(a);
   const y = wordsOf(b);
   if (!x.size || !y.size) return false;
@@ -920,7 +919,7 @@ function sameStory(a: string, b: string) {
 }
 
 /** The small line under a story: its day, and who wrote it or where it was reported. */
-function PieceMeta({ piece }: { piece: Piece }) {
+export function PieceMeta({ piece }: { piece: Piece }) {
   const text = piece.kind === "article" ? `${whenLabel(piece)}  ·  By Sikhe  ·  ${piece.story.article.readMinutes} min read` : `${whenLabel(piece)}  ·  ${outletName(piece.brief.source.outlet)} ›`;
   return (
     <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, fontSize: 10, letterSpacing: 0.6, textTransform: "uppercase" }}>
@@ -929,7 +928,7 @@ function PieceMeta({ piece }: { piece: Piece }) {
   );
 }
 
-function PieceKicker({ piece }: { piece: Piece }) {
+export function PieceKicker({ piece }: { piece: Piece }) {
   const good = piece.kind === "article" ? piece.story.article.tone === "good" : true;
   const place = piece.place && !BROAD.test(piece.place.trim()) ? piece.place.toUpperCase() : null;
   return (
@@ -941,7 +940,7 @@ function PieceKicker({ piece }: { piece: Piece }) {
 }
 
 /** A story's link: its own page for a story we wrote, the publisher's report for a brief. */
-function PieceLink({ piece, children, style }: { piece: Piece; children: (hovered: boolean) => ReactNode; style?: ViewStyle }) {
+export function PieceLink({ piece, children, style }: { piece: Piece; children: (hovered: boolean) => ReactNode; style?: ViewStyle }) {
   if (piece.kind === "article") {
     return (
       <Link href={articleHref(piece.story.edition.date, piece.story.article.slug)} asChild>
@@ -958,7 +957,7 @@ function PieceLink({ piece, children, style }: { piece: Piece; children: (hovere
   );
 }
 
-function PieceHeadline({ piece, size, hovered, lines = 4 }: { piece: Piece; size: number; hovered: boolean; lines?: number }) {
+export function PieceHeadline({ piece, size, hovered, lines = 4 }: { piece: Piece; size: number; hovered: boolean; lines?: number }) {
   const { colors } = useTheme();
   return (
     <Text accessibilityRole="header" numberOfLines={lines} style={[{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * 1.24), letterSpacing: -0.12, color: colors.ink, textDecorationLine: hovered ? "underline" : "none", textDecorationColor: colors.inkFaint }, BALANCE]}>
@@ -967,7 +966,7 @@ function PieceHeadline({ piece, size, hovered, lines = 4 }: { piece: Piece; size
   );
 }
 
-function PieceText({ piece, lines, size = 13.5 }: { piece: Piece; lines: number; size?: number }) {
+export function PieceText({ piece, lines, size = 13.5 }: { piece: Piece; lines: number; size?: number }) {
   const { colors } = useTheme();
   const text = clampWords(piece.kind === "article" ? piece.story.article.dek : piece.brief.text, 20);
   const italic = piece.kind === "article";
@@ -1240,118 +1239,3 @@ const styles = StyleSheet.create({
   pull: { borderLeftWidth: 4, paddingLeft: SPACE.xl, paddingVertical: SPACE.sm, marginVertical: SPACE.md, marginBottom: SPACE.xl },
   entry: { gap: 2, paddingVertical: SPACE.sm, borderBottomWidth: StyleSheet.hairlineWidth },
 });
-
-// ——— The Punjab and Diaspora pages ———
-// Each is its own front: six featured stories in the Today page's grid, then
-// the rest of the month's reporting for that page as a paged list, with a row
-// of filters by region or subject. Every story keeps the day it was published.
-
-/** How many stories each page of the list under the featured six shows. */
-const DESK_PAGE = 12;
-
-export type DeskKind = "punjab" | "diaspora";
-
-/** All the reporting of the last month for one page, newest first, each story once. */
-export function deskPieces(kind: DeskKind, issues: Edition[]): Piece[] {
-  const seen = new Set<string>();
-  const heads: string[] = [];
-  const out: Piece[] = [];
-  const keep = (ids: string[], headline: string) => {
-    if (ids.some((id) => seen.has(id)) || heads.some((h) => sameStory(h, headline))) return false;
-    ids.forEach((id) => seen.add(id));
-    heads.push(headline);
-    return true;
-  };
-  const belongs = (text: string) => (kind === "diaspora" ? diasporaRegionOf(text) !== null : diasporaRegionOf(text) === null);
-  // Newest issue first, so the newest telling of a story wins.
-  for (const e of [...issues].sort((a, b) => b.date.localeCompare(a.date))) {
-    for (const a of e.articles) {
-      if (!belongs(articleText(a))) continue;
-      if (!keep(a.sources.map((s) => s.id), a.headline)) continue;
-      out.push({ kind: "article", story: { edition: e, article: a }, image: imageOf(a), date: e.date, place: a.sources[0]?.place ?? null, kicker: a.kicker, headline: a.headline });
-    }
-    for (const b of e.briefs) {
-      if (!belongs(`${b.source.place ?? ""} ${b.headline} ${b.text}`)) continue;
-      if (!keep([b.source.id], b.headline)) continue;
-      const at = b.source.publishedAt ?? `${e.date}T12:00:00Z`;
-      const day = isoDay(new Date(at));
-      out.push({ kind: "brief", brief: b, date: day > e.date ? e.date : day, at, place: b.source.place ?? null, kicker: b.kicker, headline: b.headline });
-    }
-  }
-  return out;
-}
-
-const pieceText = (p: Piece) => (p.kind === "article" ? articleText(p.story.article) : `${p.place ?? ""} ${p.headline} ${p.brief.text}`);
-/** The filter a piece falls under on its page. */
-export function deskFilterOf(kind: DeskKind, p: Piece): string {
-  return kind === "diaspora" ? (diasporaRegionOf(pieceText(p)) ?? "world") : punjabTopicOf(p.kicker, pieceText(p));
-}
-
-/** A Punjab or Diaspora page. */
-export function Desk({ kind, edition }: { kind: DeskKind; edition: Edition }) {
-  const { colors } = useTheme();
-  const { width } = useWindowDimensions();
-  const wide = width >= WIDE;
-  const narrow = width < NARROW;
-  const art = useSourceArt();
-  const earlier = useEarlierEditions(edition.date, 30);
-  const [filter, setFilter] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
-  const all = deskPieces(kind, [edition, ...earlier]);
-  const filters: readonly { key: string; label: string }[] = kind === "diaspora" ? DIASPORA_REGIONS : PUNJAB_TOPICS;
-  const counts = new Map<string, number>();
-  for (const p of all) counts.set(deskFilterOf(kind, p), (counts.get(deskFilterOf(kind, p)) ?? 0) + 1);
-  const shown = filter ? all.filter((p) => deskFilterOf(kind, p) === filter) : all;
-  // The featured six: stories Sikhe wrote with a picture, newest first, so the grid's rows stay even; text-only stories fill in only when there aren't six.
-  const written = shown.filter((p): p is Extract<Piece, { kind: "article" }> => p.kind === "article");
-  // A photograph appears once in the grid; another story with the same one runs in the list below.
-  const seenPictures = new Set<string>();
-  const pictured = written.filter((p) => {
-    const key = p.image && (p.image.kind === "photo" ? p.image.source ?? p.image.file : p.image.file);
-    if (!key || seenPictures.has(key)) return false;
-    seenPictures.add(key);
-    return true;
-  });
-  const featured = [...pictured, ...written.filter((p) => !p.image)].slice(0, FEATURED).sort((a, b) => Number(!a.image) - Number(!b.image) || b.date.localeCompare(a.date));
-  const rest = shown.filter((p) => !featured.includes(p as never));
-  const pages = Math.max(1, Math.ceil(rest.length / DESK_PAGE));
-  const at = Math.min(page, pages - 1);
-  const list = rest.slice(at * DESK_PAGE, at * DESK_PAGE + DESK_PAGE);
-  const half = Math.ceil(list.length / 2);
-
-  return (
-    <View style={{ gap: SPACE.xl }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: narrow ? SPACE.md : SPACE.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingBottom: SPACE.sm }} accessibilityRole="tablist">
-        <TextAction label={`All · ${all.length}`} active={filter === null} onPress={() => { setFilter(null); setPage(0); }} />
-        {filters.map((f) => (
-          <TextAction key={f.key} label={`${f.label}${counts.get(f.key) ? ` · ${counts.get(f.key)}` : ""}`} active={filter === f.key} disabled={!counts.get(f.key)} onPress={() => { setFilter(f.key); setPage(0); }} />
-        ))}
-      </View>
-      {featured.length > 0 ? (
-        <Featured stories={featured.map((p) => p.story)} art={art} wide={wide} narrow={narrow} />
-      ) : (
-        <Text variant="small" color="inkFaint">No stories here in the last month.</Text>
-      )}
-      {list.length > 0 && (
-        <View style={{ gap: SPACE.md }}>
-          <SectionHead title={kind === "diaspora" ? "More from the diaspora" : "More from Punjab"} note="Newest first, with the day each was published" />
-          {narrow ? (
-            <Ruled items={list} render={(p) => <DiasporaItem piece={p} />} />
-          ) : (
-            <Columns gap={28}>
-              {[<Ruled key="a" items={list.slice(0, half)} render={(p) => <DiasporaItem piece={p} />} />, <Ruled key="b" items={list.slice(half)} render={(p) => <DiasporaItem piece={p} />} />]}
-            </Columns>
-          )}
-          {pages > 1 && (
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md }}>
-              <TextAction label="‹ Newer" disabled={at === 0} onPress={() => setPage(at - 1)} />
-              <Text variant="meta" color="inkFaint">Page {at + 1} of {pages}</Text>
-              <TextAction label="Older ›" disabled={at + 1 >= pages} onPress={() => setPage(at + 1)} />
-            </View>
-          )}
-        </View>
-      )}
-      <MostDiscussed />
-    </View>
-  );
-}

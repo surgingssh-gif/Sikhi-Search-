@@ -739,7 +739,7 @@ export function NewsArchive({ date }: { date: string }) {
   const archive = useArchive(from, to);
   const regionOf = (e: ArchiveEntry) => {
     const text = `${e.headline} ${e.dek}`;
-    return diasporaRegionOf(text) ?? (isPunjab(text) ? "punjab" : null);
+    return diasporaRegionOf({ headline: e.headline, body: e.dek }) ?? (isPunjab(text) ? "punjab" : null);
   };
   const searched = searchArchive(archive.entries, query);
   const topics = [...new Set(searched.map((e) => e.section))].sort();

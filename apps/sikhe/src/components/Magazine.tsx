@@ -418,10 +418,10 @@ function Headline({ article, size, hovered, lines = 4 }: { article: EditionArtic
 
 
 /** A story's link wrapper, passing the hover state down. */
-function StoryLink({ story, children }: { story: FrontStory; children: (hovered: boolean) => ReactNode }) {
+function StoryLink({ story, children, fill = false }: { story: FrontStory; children: (hovered: boolean) => ReactNode; fill?: boolean }) {
   return (
     <Link href={articleHref(story.edition.date, story.article.slug)} asChild>
-      <Pressable accessibilityRole="link" style={{ gap: 6 }}>
+      <Pressable accessibilityRole="link" style={fill ? { gap: 6, flexGrow: 1 } : { gap: 6 }}>
         {(state) => children(!!(state as { hovered?: boolean }).hovered)}
       </Pressable>
     </Link>
@@ -540,9 +540,9 @@ function SideStory({ story, art, wide }: { story: FrontStory; art: Art; wide: bo
   const { article } = story;
   const image = imageOf(article);
   return (
-    <StoryLink story={story}>
+    <StoryLink story={story} fill>
       {(hovered) => (
-        <View style={{ flexDirection: "row", gap: wide ? SPACE.lg : SPACE.md, alignItems: "flex-start" }}>
+        <View style={[boxed(colors, hovered), { flexDirection: "row", gap: wide ? SPACE.lg : SPACE.md, alignItems: "flex-start" }]}>
           {image && wide ? (
             <View style={{ width: "25%" }}>
               <FrontPicture image={image} aspect={1.6} credit={article.photo?.credit} />
@@ -566,53 +566,63 @@ function SideStory({ story, art, wide }: { story: FrontStory; art: Art; wide: bo
   );
 }
 
+/** The thin square box around each of the smaller stories; its edge darkens under the pointer. */
+const boxed = (colors: { line: string; inkFaint: string }, hovered: boolean): ViewStyle => ({
+  flexGrow: 1,
+  borderWidth: 1,
+  borderColor: hovered ? colors.inkFaint : colors.line,
+  padding: SPACE.md + 2,
+});
+
 /**
- * The front page's news: two leads side by side, and three smaller stories
- * under each. The rows have no gap between them, so the rule between the two
- * columns runs unbroken and the stories line up across it.
+ * The front page's news: two leads side by side with a rule between them, then
+ * the smaller stories in matching boxes, two to a row. Both boxes in a row are
+ * the same height, and the whole box opens the story.
  */
 function FrontGrid({ stories, art, wide, narrow }: { stories: FrontStory[]; art: Art; wide: boolean; narrow: boolean }) {
   const { colors } = useTheme();
   const keyOf = (f: FrontStory) => `${f.edition.date}/${f.article.slug}`;
-  const rule: ViewStyle = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: narrow ? SPACE.lg : SPACE.md };
+  const leads = stories.slice(0, 2);
+  const others = stories.slice(2);
   if (narrow) {
     return (
       <View style={{ gap: SPACE.lg }}>
-        {stories.map((f, n) => (
-          <View key={keyOf(f)} style={n > 0 ? rule : undefined}>
-            {n < 2 ? <LeadStory story={f} art={art} narrow /> : <PhoneStory story={f} art={art} />}
+        {leads.map((f, n) => (
+          <View key={keyOf(f)} style={n > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg } : undefined}>
+            <LeadStory story={f} art={art} narrow />
           </View>
         ))}
+        <View style={{ gap: SPACE.md }}>{others.map((f) => <PhoneStory key={keyOf(f)} story={f} art={art} />)}</View>
       </View>
     );
   }
-  const rows = Array.from({ length: Math.ceil(stories.length / 2) }, (_, r) => stories.slice(r * 2, r * 2 + 2));
+  const rows = Array.from({ length: Math.ceil(others.length / 2) }, (_, r) => others.slice(r * 2, r * 2 + 2));
   return (
-    <View>
-      {rows.map((row, r) => (
-        <Columns key={r} gap={18}>
-          {[0, 1].map((n) => {
-            const f = row[n];
-            if (!f) return <View key={`empty-${n}`} />;
-            return (
-              <View key={keyOf(f)} style={[r > 0 && rule, { paddingBottom: r < rows.length - 1 ? SPACE.md : 0 }]}>
-                {r === 0 ? <LeadStory story={f} art={art} narrow={false} /> : <SideStory story={f} art={art} wide={wide} />}
+    <View style={{ gap: SPACE.lg }}>
+      <Columns gap={18}>{leads.map((f) => <LeadStory key={keyOf(f)} story={f} art={art} narrow={false} />)}</Columns>
+      <View style={{ gap: SPACE.md }}>
+        {rows.map((row) => (
+          <View key={keyOf(row[0]!)} style={{ flexDirection: "row", gap: SPACE.md }}>
+            {row.map((f) => (
+              <View key={keyOf(f)} style={{ flex: 1, minWidth: 0 }}>
+                <SideStory story={f} art={art} wide={wide} />
               </View>
-            );
-          })}
-        </Columns>
-      ))}
+            ))}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
 /** On a phone the smaller stories are a headline with a small picture beside it, so the page stays short. */
 function PhoneStory({ story, art }: { story: FrontStory; art: Art }) {
+  const { colors } = useTheme();
   const image = imageOf(story.article);
   return (
     <StoryLink story={story}>
       {(hovered) => (
-        <View style={{ flexDirection: "row", gap: SPACE.md, alignItems: "flex-start" }}>
+        <View style={[boxed(colors, hovered), { flexDirection: "row", gap: SPACE.md, alignItems: "flex-start" }]}>
           <View style={{ flex: 1, gap: 5 }}>
             <Kicker article={story.article} art={art} />
             <Headline article={story.article} size={17} hovered={hovered} lines={4} />

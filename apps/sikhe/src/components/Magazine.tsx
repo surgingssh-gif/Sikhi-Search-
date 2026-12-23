@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { Link, type Href } from "expo-router";
+import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextStyle, type ViewStyle } from "react-native";
 import { editionFileUrl, useEarlierEditions, useEditions, useNews, type Edition, type EditionArt, type EditionArticle, type EditionBrief, type EditionParagraph, type EditionSource } from "@/lib/api";
@@ -150,12 +150,12 @@ function Jump({ edition, article }: { edition: Edition; article: EditionArticle 
 
 
 /** A section's heading on the front page: a heavy rule, the name, and a line saying what's in it. */
-function SectionHead({ title, note }: { title: string; note?: string }) {
+function SectionHead({ title, note, link }: { title: string; note?: string; link?: { label: string; href: Href } }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.stripHead, { borderTopColor: colors.rule, borderBottomColor: colors.line }]}>
-      <Text style={{ fontFamily: FONT.serifBold, fontSize: 16, color: colors.ink }}>{title}</Text>
-      {note ? (
+      <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 16, color: colors.ink }}>{title}</Text>
+      {link ? <MoreLink {...link} /> : note ? (
         <Text variant="meta" color="inkFaint" style={{ fontSize: 10.5, flexShrink: 1, textAlign: "right" }} numberOfLines={1}>
           {note}
         </Text>
@@ -164,18 +164,15 @@ function SectionHead({ title, note }: { title: string; note?: string }) {
   );
 }
 
-/** Rows of `perRow` equal cells divided by hairlines; the last row is padded so cells keep their width. */
-function Grid<T>({ items, perRow, render, keyOf, boxed = false, gap, rowGap = SPACE.xl }: { items: T[]; perRow: number; render: (item: T) => ReactNode; keyOf: (item: T) => string; boxed?: boolean; gap?: number; rowGap?: number }) {
+/** A quiet link to a page or to one category of it. */
+function MoreLink({ label, href }: { label: string; href: Href }) {
   const { colors } = useTheme();
-  const rows = Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, r * perRow + perRow));
   return (
-    <View style={{ gap: boxed ? 14 : rowGap }}>
-      {rows.map((row, r) => (
-        <Columns key={r} rules={!boxed} gap={gap ?? (boxed ? 16 : perRow > 1 ? 18 : 14)} style={r > 0 && !boxed ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: rowGap } : undefined}>
-          {[...row.map((x) => <View key={keyOf(x)} style={{ flex: 1 }}>{render(x)}</View>), ...Array.from({ length: perRow - row.length }, (_, n) => <View key={`empty-${n}`} />)]}
-        </Columns>
-      ))}
-    </View>
+    <Link href={href} asChild>
+      <Pressable accessibilityRole="link" hitSlop={6}>
+        {(state) => <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12, letterSpacing: 0.3, color: colors.accentInk, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>{label}</Text>}
+      </Pressable>
+    </Link>
   );
 }
 
@@ -286,13 +283,13 @@ export function Magazine({ edition }: { edition: Edition }) {
   const earlier = useEarlierEditions(edition.date, 14);
   if (!edition.articles.length) return null;
   const plan = frontPlan(edition, earlier);
-  const home = homePlan(plan);
+  const featured = featuredStories(plan);
 
   return (
     <View style={{ gap: SPACE.xl }}>
-      <FrontGrid stories={home.featured} art={art} wide={wide} narrow={narrow} />
+      <FrontGrid stories={featured} art={art} wide={wide} narrow={narrow} />
       <MostDiscussed />
-      <Below home={home} wide={wide} narrow={narrow} />
+      <Below news={belowPlan(featured, [edition, ...earlier])} wide={wide} narrow={narrow} />
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
         Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Photographs are library and archival photographs of the places named, from Wikimedia Commons, credited where they appear; never of the events themselves. Artwork is made with AI, never shows the event itself, and is labelled as such.
       </Text>
@@ -454,8 +451,8 @@ const FEATURED_ART = 3;
 const pieceFiling = (p: Piece): Filing => (p.kind === "article" ? filingOf(p.story.article) : { kicker: p.kicker, headline: p.headline, text: p.brief.text, places: [p.place ?? ""] });
 const pieceRegion = (p: Piece): Region => regionOf(pieceFiling(p));
 
-/** Splits the page plan into the featured stories, leads first, and the sections under them. */
-function homePlan(plan: ReturnType<typeof frontPlan>) {
+/** Picks the featured stories from the page plan, leads first. */
+function featuredStories(plan: ReturnType<typeof frontPlan>) {
   const [cover, ...others] = plan.main;
   const regionRank = (f: FrontStory) => REGION_WEIGHT[regionOf(filingOf(f.article))];
   const ordered = cover ? [cover, ...[...others].sort((a, b) => regionRank(a) - regionRank(b))] : [];
@@ -484,30 +481,7 @@ function homePlan(plan: ReturnType<typeof frontPlan>) {
       feature(f);
     }
   for (const f of ordered) if (featured.length < FRONT_FEATURED && !featured.includes(f)) feature(f);
-  const isFeatured = (p: Piece) => p.kind === "article" && featured.some((f) => f.article.slug === p.story.article.slug && f.edition.date === p.story.edition.date);
-  const spare = ordered.filter((f) => !featured.includes(f)).map((f): Piece => ({ kind: "article", story: f, image: imageOf(f.article), date: f.edition.date, place: f.article.sources[0]?.place ?? null, kicker: f.article.kicker, headline: f.article.headline }));
-  const atOf = (p: Piece) => (p.kind === "brief" ? p.at : `${p.date}T12:00:00Z`);
-  // Under the grid, a photograph the grid already shows isn't shown again.
-  let pool = [...spare, ...plan.sections.flatMap((s) => s.items), ...plan.latest]
-    .filter((p) => !isFeatured(p))
-    .map((p): Piece => (p.kind === "article" && p.image && used.has(pictureKey(p.image)!) ? { ...p, image: null } : p));
-  const takeFrom = (test: (p: Piece) => boolean, max: number, order?: (a: Piece, b: Piece) => number) => {
-    const picked = pool.filter(test).sort(order ?? (() => 0)).slice(0, max);
-    pool = pool.filter((p) => !picked.includes(p));
-    return picked;
-  };
-  const articlesFirst = (a: Piece, b: Piece) => Number(a.kind !== "article") - Number(b.kind !== "article") || Number(!(a.kind === "article" && a.image)) - Number(!(b.kind === "article" && b.image)) || b.date.localeCompare(a.date);
-  // North America first, then the wider diaspora.
-  const diaspora = takeFrom((p) => pieceRegion(p) === "na" || pieceRegion(p) === "diaspora", 6, (a, b) => REGION_WEIGHT[pieceRegion(a)] - REGION_WEIGHT[pieceRegion(b)] || articlesFirst(a, b));
-  // Punjab and the Panth, led by a story we wrote. Only what is known to have happened there.
-  const punjab = takeFrom((p) => {
-    const filed = fileStory(pieceFiling(p));
-    return filed?.page === "punjab" && filed.filter !== "india";
-  }, 5, articlesFirst);
-  // The newest of the rest, with their pictures; then the reports we only summarise, as text.
-  const latest = takeFrom(() => true, 6, (a, b) => atOf(b).localeCompare(atOf(a)));
-  const briefs = takeFrom((p) => p.kind === "brief", 6, (a, b) => atOf(b).localeCompare(atOf(a)));
-  return { featured, diaspora, punjab, latest, briefs };
+  return featured;
 }
 
 /** One of the two leads: picture, section, a bigger headline, a short summary and the date. */
@@ -659,39 +633,6 @@ function DiasporaItem({ piece }: { piece: Piece }) {
   );
 }
 
-/** Latest: the newest reports, with a small square picture where there is one. */
-function FeedItem({ piece }: { piece: Piece }) {
-  const image = piece.kind === "article" ? piece.image : null;
-  return (
-    <PieceLink piece={piece} style={{ flexDirection: "row", gap: SPACE.md, alignItems: "flex-start" }}>
-      {(hovered) => (
-        <>
-          <View style={{ flex: 1, gap: 3 }}>
-            <PieceHeadline piece={piece} size={15} hovered={hovered} lines={3} />
-            <PieceMeta piece={piece} />
-          </View>
-          {image ? <SmallPicture image={image} width={56} aspect={1} /> : null}
-        </>
-      )}
-    </PieceLink>
-  );
-}
-
-/** In Brief: a headline and a line or two of what happened, no picture. */
-function TextBrief({ piece }: { piece: Piece }) {
-  return (
-    <PieceLink piece={piece} style={{ gap: 4 }}>
-      {(hovered) => (
-        <>
-          <PieceKicker piece={piece} />
-          <PieceHeadline piece={piece} size={15.5} hovered={hovered} lines={3} />
-          <PieceText piece={piece} lines={2} size={13} />
-        </>
-      )}
-    </PieceLink>
-  );
-}
-
 /** Pieces one under another, divided by hairlines. */
 function Ruled({ items, render }: { items: Piece[]; render: (p: Piece) => ReactNode }) {
   const { colors } = useTheme();
@@ -706,99 +647,110 @@ function Ruled({ items, render }: { items: Piece[]; render: (p: Piece) => ReactN
   );
 }
 
-/** From Punjab: a text-led lead story, then the rest as headlines beside it. */
-function PunjabBlock({ items, narrow }: { items: Piece[]; narrow: boolean }) {
-  const [lead, ...rest] = items;
-  if (!lead) return null;
-  const leadNode = (
-    <PieceLink piece={lead} style={{ gap: 6 }}>
-      {(hovered) => (
-        <>
-          <PieceKicker piece={lead} />
-          <PieceHeadline piece={lead} size={21} hovered={hovered} lines={4} />
-          <PieceText piece={lead} lines={3} size={14.5} />
-          <PieceMeta piece={lead} />
-        </>
-      )}
-    </PieceLink>
-  );
-  const list = (
-    <Ruled
-      items={rest}
-      render={(p) => (
-        <PieceLink piece={p} style={{ gap: 3 }}>
-          {(hovered) => (
-            <>
-              <PieceKicker piece={p} />
-              <PieceHeadline piece={p} size={15} hovered={hovered} lines={3} />
-              <PieceMeta piece={p} />
-            </>
-          )}
-        </PieceLink>
-      )}
-    />
-  );
-  if (narrow || !rest.length)
-    return (
-      <View style={{ gap: SPACE.md }}>
-        {leadNode}
-        {rest.length ? list : null}
-      </View>
-    );
-  return <Columns gap={18}>{[<View key="lead">{leadNode}</View>, <View key="list">{list}</View>]}</Columns>;
+/**
+ * What runs under the featured stories, none of it repeated from them: up to
+ * three stories for each part of the diaspora, a lead from Punjab with one
+ * story for each subject, and the newest of everything else.
+ */
+export function belowPlan(featured: FrontStory[], issues: Edition[]) {
+  const newest = issues[0]!.date;
+  const all = distinctPieces(issues, () => true, featured);
+  const taken = new Set<string>();
+  const filed = all.map((piece) => ({ piece, filed: fileStory(pieceFiling(piece)) }));
+  // This week's stories written by Sikhe first, then whatever is newest.
+  const own = (p: Piece) => p.kind === "article" && daysBetween(newest, p.date) <= 7;
+  const take = (test: (f: ReturnType<typeof fileStory>) => boolean, max: number) => {
+    const picked = filed
+      .filter((x) => !taken.has(pieceKey(x.piece)) && test(x.filed))
+      .map((x) => x.piece)
+      .sort((a, b) => Number(own(b)) - Number(own(a)) || b.date.localeCompare(a.date))
+      .slice(0, max);
+    picked.forEach((p) => taken.add(pieceKey(p)));
+    return picked;
+  };
+  const named = ["us", "canada", "uk"];
+  const places = [
+    ...DIASPORA_REGIONS.filter((r) => named.includes(r.key)).map((r) => ({ label: r.label as string, show: r.key as string | null, items: take((f) => f?.page === "diaspora" && f.filter === r.key, 3) })),
+    { label: "Elsewhere", show: null, items: take((f) => f?.page === "diaspora" && !named.includes(f.filter), 3) },
+  ].filter((c) => c.items.length);
+
+  // Punjab's lead is its newest story with a picture the featured stories don't already show.
+  const keyOf = (image: FrontImage) => (image ? (image.kind === "photo" ? image.source : image.file) : null);
+  const used = new Set(featured.map((f) => keyOf(imageOf(f.article))));
+  const inPunjab = filed.filter((x) => x.filed?.page === "punjab" && x.filed.filter !== "india" && !taken.has(pieceKey(x.piece))).map((x) => x.piece);
+  const lead = inPunjab.find((p) => p.kind === "article" && p.image && !used.has(keyOf(p.image)) && daysBetween(newest, p.date) <= 7) ?? inPunjab.find((p) => p.kind === "article") ?? inPunjab[0] ?? null;
+  if (lead) taken.add(pieceKey(lead));
+  const subjects = PUNJAB_TOPICS.filter((t) => t.key !== "india")
+    .map((t) => ({ label: t.label as string, show: t.key as string, item: take((f) => f?.page === "punjab" && f.filter === t.key, 1)[0] }))
+    .filter((t): t is { label: string; show: string; item: Piece } => !!t.item)
+    .slice(0, 6);
+
+  const at = (p: Piece) => (p.kind === "brief" ? p.at : `${p.date}T12:00:00Z`);
+  const latest = all.filter((p) => !taken.has(pieceKey(p))).sort((a, b) => at(b).localeCompare(at(a))).slice(0, 9);
+  const leadImage = lead?.kind === "article" && lead.image && !used.has(keyOf(lead.image)) ? lead.image : null;
+  return { places, lead: lead?.kind === "article" ? { ...lead, image: leadImage } : lead, subjects, latest };
 }
 
-function Block({ title, note, narrow, children }: { title: string; note?: string; narrow: boolean; children: ReactNode }) {
+/** One part of the diaspora in its box: a lead with a line of summary, two more headlines, and the way to the rest. */
+function PlaceBox({ place }: { place: ReturnType<typeof belowPlan>["places"][number] }) {
+  const { colors } = useTheme();
+  const [lead, ...rest] = place.items;
+  if (!lead) return null;
   return (
-    <View style={{ gap: SPACE.sm }}>
-      <SectionHead title={title} note={narrow ? undefined : note} />
-      {children}
+    <View style={[boxed(colors, false), { gap: SPACE.md }]}>
+      <Text accessibilityRole="header" style={{ fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.9, textTransform: "uppercase", color: colors.accentInk }}>{place.label}</Text>
+      <DeskLead piece={{ ...lead, ...(lead.kind === "article" ? { image: null } : {}) } as Piece} size={17} />
+      {rest.map((p) => (
+        <View key={pieceKey(p)} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md }}>
+          <DeskLine piece={p} />
+        </View>
+      ))}
+      <View style={{ marginTop: "auto", paddingTop: SPACE.xs }}>
+        <MoreLink label={place.show ? `More from ${place.show === "canada" ? "Canada" : `the ${place.label}`} ›` : "More from around the world ›"} href={(place.show ? `/diaspora?show=${place.show}` : "/diaspora") as Href} />
+      </View>
     </View>
   );
 }
 
-/** Everything under the featured stories: two bands, each a wide block beside a narrow one. */
-function Below({ home, wide, narrow }: { home: ReturnType<typeof homePlan>; wide: boolean; narrow: boolean }) {
+/** Everything under the featured stories: the diaspora by place, Punjab by subject, and the newest reports. */
+function Below({ news, wide, narrow }: { news: ReturnType<typeof belowPlan>; wide: boolean; narrow: boolean }) {
   const { colors } = useTheme();
-  const diaspora = home.diaspora.length ? (
-    <Block title="Across the Diaspora" note="North America, Britain and beyond" narrow={narrow}>
-      {narrow ? (
-        <Ruled items={home.diaspora} render={(p) => <DiasporaItem piece={p} />} />
-      ) : (
-        <Grid items={home.diaspora} perRow={2} keyOf={pieceKey} render={(p) => <DiasporaItem piece={p} />} />
-      )}
-    </Block>
+  const perRow = narrow ? 1 : wide ? 4 : 2;
+  const rows = Array.from({ length: Math.ceil(news.places.length / perRow) }, (_, r) => news.places.slice(r * perRow, (r + 1) * perRow));
+  const diaspora = news.places.length ? (
+    <View style={{ gap: SPACE.md }}>
+      <SectionHead title="Across the Diaspora" link={{ label: "All diaspora news ›", href: "/diaspora" as Href }} />
+      {rows.map((row) => (
+        <View key={row[0]!.label} style={{ flexDirection: "row", gap: SPACE.md }}>
+          {row.map((place) => <View key={place.label} style={{ flex: 1, minWidth: 0 }}><PlaceBox place={place} /></View>)}
+        </View>
+      ))}
+    </View>
   ) : null;
-  const latest = home.latest.length ? (
-    <Block title="Latest" note="The newest reports" narrow={narrow}>
-      <Ruled items={home.latest} render={(p) => <FeedItem piece={p} />} />
-    </Block>
-  ) : null;
-  const punjab = home.punjab.length ? (
-    <Block title="From Punjab" note="Developments that matter beyond Punjab" narrow={narrow}>
-      <PunjabBlock items={home.punjab} narrow={narrow} />
-    </Block>
-  ) : null;
-  const briefs = home.briefs.length ? (
-    <Block title="In Brief" note="From other publishers" narrow={narrow}>
-      <Ruled items={home.briefs} render={(p) => <TextBrief piece={p} />} />
-    </Block>
-  ) : null;
-  if (narrow || !wide) {
-    return (
-      <View style={{ gap: SPACE.xl }}>
-        {diaspora}
-        {latest}
-        {punjab}
-        {briefs}
+  const punjab = news.lead ? (
+    <View style={{ gap: SPACE.md }}>
+      <SectionHead title="From Punjab" link={{ label: "All Punjab news ›", href: "/punjab" as Href }} />
+      <DeskLead piece={news.lead} size={20} aspect={narrow ? 2.2 : 1.9} beside={!narrow} />
+      <View>
+        {news.subjects.map((t) => (
+          <View key={t.show} style={{ flexDirection: narrow ? "column" : "row", gap: narrow ? 4 : SPACE.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: SPACE.md }}>
+            <View style={{ width: narrow ? undefined : 150 }}><MoreLink label={t.label} href={`/punjab?show=${t.show}` as Href} /></View>
+            <View style={{ flex: narrow ? undefined : 1, minWidth: 0 }}><DeskLine piece={t.item} /></View>
+          </View>
+        ))}
       </View>
-    );
-  }
-  const band = (left: ReactNode, right: ReactNode) => (left && right ? <Columns gap={18} weights={[2, 1]}>{[<View key="l">{left}</View>, <View key="r">{right}</View>]}</Columns> : left ?? right);
+    </View>
+  ) : null;
+  const latest = news.latest.length ? (
+    <View style={{ gap: SPACE.md }}>
+      <SectionHead title="Latest" note="Newest first" />
+      <Ruled items={news.latest} render={(p) => <DeskLine piece={p} />} />
+    </View>
+  ) : null;
   return (
     <View style={{ gap: SPACE.xl }}>
-      {band(diaspora, latest)}
-      <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg }}>{band(punjab, briefs)}</View>
+      {diaspora}
+      {wide && punjab && latest ? <Columns gap={18} weights={[2, 1]}>{[<View key="punjab">{punjab}</View>, <View key="latest">{latest}</View>]}</Columns> : <>{punjab}{latest}</>}
     </View>
   );
 }
@@ -1058,20 +1010,6 @@ function PieceHeadline({ piece, size, hovered, lines = 4 }: { piece: Piece; size
     </Text>
   );
 }
-
-function PieceText({ piece, lines, size = 13.5 }: { piece: Piece; lines: number; size?: number }) {
-  const { colors } = useTheme();
-  const text = clampWords(piece.kind === "article" ? piece.story.article.dek : piece.brief.text, 20);
-  const italic = piece.kind === "article";
-  return (
-    <Text numberOfLines={lines} style={{ fontFamily: italic ? FONT.displayItalic : FONT.serif, fontSize: size, lineHeight: Math.round(size * 1.46), color: colors.inkSoft }}>
-      {text}
-    </Text>
-  );
-}
-
-
-
 
 function StoryCard({ edition, article, art, narrow, compact = false, variant }: { edition: Edition; article: EditionArticle; art: Art; narrow: boolean; compact?: boolean; variant?: "lead" | "side" }) {
   const { colors } = useTheme();
@@ -1346,18 +1284,16 @@ const DESK_PAGE = 14;
 export type DeskKind = "punjab" | "diaspora";
 type Category = { key: string; label: string; items: Piece[] };
 
-/** The last month's reporting for one page, sorted into its categories, newest first, each story once. */
-export function deskCategories(kind: DeskKind, issues: Edition[]): Category[] {
-  const seen = new Set<string>();
-  const heads: string[] = [];
-  const sorted = new Map<string, Piece[]>();
+/** The issues' stories and briefs, newest first, each story once; `taken` are stories already on the page. */
+function distinctPieces(issues: Edition[], accept: (piece: Piece) => boolean, taken: FrontStory[] = []): Piece[] {
+  const seen = new Set(taken.flatMap((f) => f.article.sources.map((s) => s.id)));
+  const heads = taken.map((f) => f.article.headline);
+  const out: Piece[] = [];
   const add = (piece: Piece, ids: string[]) => {
-    const filed = fileStory(pieceFiling(piece));
-    if (filed?.page !== kind) return;
-    if (ids.some((id) => seen.has(id)) || heads.some((h) => sameStory(h, piece.headline))) return;
+    if (!accept(piece) || ids.some((id) => seen.has(id)) || heads.some((h) => sameStory(h, piece.headline))) return;
     ids.forEach((id) => seen.add(id));
     heads.push(piece.headline);
-    sorted.set(filed.filter, [...(sorted.get(filed.filter) ?? []), piece]);
+    out.push(piece);
   };
   // Newest issue first, so the newest telling of a story wins; within one, the stories Sikhe wrote come before the briefs.
   for (const e of [...issues].sort((a, b) => b.date.localeCompare(a.date))) {
@@ -1367,6 +1303,16 @@ export function deskCategories(kind: DeskKind, issues: Edition[]): Category[] {
       const day = isoDay(new Date(at));
       add({ kind: "brief", brief: b, date: day > e.date ? e.date : day, at, place: b.source.place ?? null, kicker: b.kicker, headline: b.headline }, [b.source.id]);
     }
+  }
+  return out;
+}
+
+/** The last month's reporting for one page, sorted into its categories. */
+export function deskCategories(kind: DeskKind, issues: Edition[]): Category[] {
+  const sorted = new Map<string, Piece[]>();
+  for (const piece of distinctPieces(issues, (p) => fileStory(pieceFiling(p))?.page === kind)) {
+    const { filter } = fileStory(pieceFiling(piece))!;
+    sorted.set(filter, [...(sorted.get(filter) ?? []), piece]);
   }
   const all: readonly { key: string; label: string }[] = kind === "diaspora" ? DIASPORA_REGIONS : PUNJAB_TOPICS;
   return all.map((c) => ({ ...c, items: sorted.get(c.key) ?? [] })).filter((c) => c.items.length > 0);
@@ -1585,12 +1531,12 @@ export function Desk({ kind, edition }: { kind: DeskKind; edition: Edition }) {
   const wide = width >= WIDE;
   const narrow = width < NARROW;
   const earlier = useEarlierEditions(edition.date, 30);
-  const [filter, setFilter] = useState<string | null>(null);
+  const { show } = useLocalSearchParams<{ show?: string }>();
   const bar = useRef<ComponentRef<typeof View>>(null);
   const categories = deskCategories(kind, [edition, ...earlier]);
-  const chosen = categories.find((c) => c.key === filter);
+  const chosen = categories.find((c) => c.key === show);
   const open = (key: string | null) => {
-    setFilter(key);
+    router.setParams({ show: key ?? undefined });
     // Opened from far down the page, the list starts at its top.
     if (Platform.OS === "web") (bar.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
   };

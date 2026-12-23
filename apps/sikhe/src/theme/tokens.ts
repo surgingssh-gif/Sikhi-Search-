@@ -92,8 +92,8 @@ export const RADIUS = { sm: 4, md: 6, lg: 6, pill: 999 } as const;
 
 /** The widest a column of reading gets on a big screen. */
 export const READING_WIDTH = 720;
-/** The widest the page gets, masthead included. */
-export const PAGE_WIDTH = 1360;
+/** The widest the page gets, masthead included: narrow enough to leave a margin either side on a 13-inch laptop. */
+export const PAGE_WIDTH = 1080;
 /** From this width pages set a side column beside the main one. */
 export const WIDE = 980;
 /** Below this width the masthead stacks and its sections scroll sideways. */

@@ -383,16 +383,17 @@ function FrontPicture({ image, aspect, even = false, credit: ownCredit }: { imag
   const concept = image.kind === "art" && image.medium === "concept";
   return (
     <View style={{ gap: 4, marginBottom: 2 }}>
-      {/* Wide, shallow crops keep the upper part of a photograph, where a building's dome or roofline usually is; artwork keeps a little more of its top. Conceptual pieces set their objects low in the picture, so they keep more of the bottom. */}
+      {/* Wide, shallow crops keep the upper part of a photograph, where a building's dome or roofline usually is; artwork keeps a little more of its top. Conceptual pieces set their objects low in the picture, so they keep more of the bottom. The very shallow leads keep a photograph's roofline, and the middle of a piece of artwork. */}
       <Image
         source={editionFileUrl(image.file)}
         style={{ width: "100%", aspectRatio: aspect, backgroundColor: colors.sunken }}
         contentFit="cover"
-        contentPosition={{ top: concept ? "60%" : image.kind === "art" ? "18%" : "30%", left: "50%" }}
+        contentPosition={{ top: concept ? "60%" : image.kind === "art" ? (aspect > 3 ? "50%" : "18%") : aspect > 3 ? "10%" : "30%", left: "50%" }}
         transition={250}
         accessibilityLabel={image.alt}
       />
-      <Text style={credit} numberOfLines={2}>
+      {/* An AI label or a licence is never cut short. */}
+      <Text style={credit} numberOfLines={image.kind === "photo" && !ownCredit ? 2 : undefined}>
         {image.kind === "photo" ? ownCredit ?? image.credit : image.label}
       </Text>
     </View>
@@ -553,11 +554,11 @@ function LeadStory({ story, art, narrow }: { story: FrontStory; art: Art; narrow
       <StoryLink story={story}>
         {(hovered) => (
           <>
-            {image ? <FrontPicture image={image} aspect={2.6} even={!narrow} /> : null}
+            {image ? <FrontPicture image={image} aspect={narrow ? 2.6 : 3.5} even={!narrow} /> : null}
             <Kicker article={article} art={art} />
-            <Headline article={article} size={narrow ? 23 : 25} hovered={hovered} lines={3} />
-            <Text numberOfLines={3} style={{ fontFamily: FONT.displayItalic, fontSize: 15, lineHeight: 22, color: colors.inkSoft }}>
-              {clampWords(article.dek, 30)}
+            <Headline article={article} size={narrow ? 23 : 21} hovered={hovered} lines={3} />
+            <Text numberOfLines={narrow ? 3 : 2} style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 15 : 14.5, lineHeight: narrow ? 22 : 20, color: colors.inkSoft }}>
+              {clampWords(article.dek, narrow ? 30 : 24)}
             </Text>
           </>
         )}
@@ -577,17 +578,17 @@ function SideStory({ story, art, wide }: { story: FrontStory; art: Art; wide: bo
       {(hovered) => (
         <View style={{ flexDirection: "row", gap: wide ? SPACE.lg : SPACE.md, alignItems: "flex-start" }}>
           {image && wide ? (
-            <View style={{ width: "35%" }}>
-              <FrontPicture image={image} aspect={1.75} credit={article.photo?.credit} />
+            <View style={{ width: "25%" }}>
+              <FrontPicture image={image} aspect={1.6} credit={article.photo?.credit} />
             </View>
           ) : image ? (
             <SmallPicture image={image} width={116} aspect={1.45} />
           ) : null}
           <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
             <Kicker article={article} art={art} />
-            <Headline article={article} size={wide ? 19 : 16.5} hovered={hovered} lines={wide ? 3 : 4} />
+            <Headline article={article} size={wide ? 17 : 16.5} hovered={hovered} lines={wide ? 3 : 4} />
             {wide ? (
-              <Text numberOfLines={2} style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft }}>
+              <Text numberOfLines={2} style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 19.5, color: colors.inkSoft }}>
                 {clampWords(article.dek, 18)}
               </Text>
             ) : null}
@@ -607,7 +608,7 @@ function SideStory({ story, art, wide }: { story: FrontStory; art: Art; wide: bo
 function FrontGrid({ stories, art, wide, narrow }: { stories: FrontStory[]; art: Art; wide: boolean; narrow: boolean }) {
   const { colors } = useTheme();
   const keyOf = (f: FrontStory) => `${f.edition.date}/${f.article.slug}`;
-  const rule: ViewStyle = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg };
+  const rule: ViewStyle = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: narrow ? SPACE.lg : SPACE.md };
   if (narrow) {
     return (
       <View style={{ gap: SPACE.lg }}>
@@ -628,7 +629,7 @@ function FrontGrid({ stories, art, wide, narrow }: { stories: FrontStory[]; art:
             const f = row[n];
             if (!f) return <View key={`empty-${n}`} />;
             return (
-              <View key={keyOf(f)} style={[r > 0 && rule, { paddingBottom: r < rows.length - 1 ? SPACE.lg : 0 }]}>
+              <View key={keyOf(f)} style={[r > 0 && rule, { paddingBottom: r < rows.length - 1 ? SPACE.md : 0 }]}>
                 {r === 0 ? <LeadStory story={f} art={art} narrow={false} /> : <SideStory story={f} art={art} wide={wide} />}
               </View>
             );
@@ -738,7 +739,7 @@ function PunjabBlock({ items, narrow }: { items: Piece[]; narrow: boolean }) {
       {(hovered) => (
         <>
           <PieceKicker piece={lead} />
-          <PieceHeadline piece={lead} size={23} hovered={hovered} lines={4} />
+          <PieceHeadline piece={lead} size={21} hovered={hovered} lines={4} />
           <PieceText piece={lead} lines={3} size={14.5} />
           <PieceMeta piece={lead} />
         </>

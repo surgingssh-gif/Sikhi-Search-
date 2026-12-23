@@ -204,7 +204,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
         <View style={[{ alignItems: "center", gap: 5 }, narrow && { flex: 1 }]}>
           <Link href="/" asChild>
             <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
-              <Wordmark size={narrow ? 42 : paper ? 58 : 50} />
+              <Wordmark size={narrow ? 42 : paper ? 46 : 42} />
             </Pressable>
           </Link>
           <Text variant="meta" color="inkSoft" style={{ textAlign: "center", marginTop: 1, letterSpacing: 0.2 }}>
@@ -243,7 +243,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
                   // Active: ink and a 2-point rule under it. Hover: ink, and a hairline that hints at the rule.
                   const hovered = !active && !!(state as { hovered?: boolean }).hovered;
                   return (
-                    <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: active ? 7 : 8 }]}>
+                    <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: active ? 6 : 7 }]}>
                       <Text variant="meta" color={active || hovered ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: narrow ? 13 : 13.5, letterSpacing: 0.2 }}>
                         {s.label}
                       </Text>
@@ -288,9 +288,9 @@ const styles = StyleSheet.create({
   topbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.md, paddingBottom: SPACE.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   topbarRight: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
   clocks: { flexDirection: "row", alignItems: "center" },
-  plate: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.xl, paddingTop: 16, paddingBottom: 14 },
-  ear: { flex: 1, maxWidth: 300 },
-  earBox: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, alignSelf: "stretch", justifyContent: "center" },
+  plate: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.xl, paddingTop: 10, paddingBottom: 10 },
+  ear: { flex: 1, maxWidth: 270 },
+  earBox: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, alignSelf: "stretch", justifyContent: "center" },
   latest: { flexDirection: "row", alignItems: "center", gap: SPACE.md, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   latestTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 3 },
   clock: { flexDirection: "row", alignItems: "baseline", gap: 5, paddingHorizontal: 10 },
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
   pillText: { fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.7, textTransform: "uppercase" },
   sectionsBar: { borderBottomWidth: StyleSheet.hairlineWidth, flexGrow: 0 },
   sections: { flexDirection: "row", gap: 30, paddingHorizontal: 2 },
-  section: { paddingTop: 10 },
+  section: { paddingTop: 8 },
   sectionInner: { minHeight: 0 },
   footer: { marginTop: SPACE.xxl },
 });

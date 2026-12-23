@@ -147,7 +147,7 @@ export async function research({ llm, stories, have, search, fetchText, accept, 
   usages.push(sorted.usage);
   const useOf = new Map(sorted.data.reports.map((r) => [r.id, r.use]));
   const out: SourceText[] = [];
-  for (const r of readable {
+  for (const r of readable) {
     if (out.length >= max) break;
     const use = useOf.get(r.story.id) ?? "unrelated";
     if (use === "unrelated" || [...have, ...out].some((o) => sameCopy(o.text, r.text))) continue;

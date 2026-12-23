@@ -19,9 +19,10 @@ export async function searchNews(query: string, fetchImpl: typeof globalThis.fet
       headers: { accept: "application/rss+xml, application/xml, text/xml", "user-agent": "Mozilla/5.0 (compatible; AskSikhi/0.1; +https://github.com/surgingssh-gif/Sikhi-Search-)" },
       signal: AbortSignal.timeout(12_000),
     });
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return parseFeed(await res.text(), { id: "research", name: "Google News", url: "", language: "en", categories: [], aggregator: true, anyTopic: true }).slice(0, 20);
-  } catch {
+  } catch (err) {
+    console.warn(`The news search for "${query}" failed: ${String(err)}`);
     return [];
   }
 }
@@ -100,7 +101,10 @@ export async function research({ llm, stories, have, search, fetchText, accept, 
     known.add(item.id).add(norm(item.title));
     found.set(item.id, item);
   }
-  if (!found.size) return [];
+  if (!found.size) {
+    log(`Research for "${stories[0]!.title}": nothing found for ${queries.map((q) => `"${q}"`).join(", ") || "no searches"}.`);
+    return [];
+  }
   const picked = await llm.completeJson({
     step: "edition-research-pick",
     tier: "fast",
@@ -119,6 +123,7 @@ export async function research({ llm, stories, have, search, fetchText, accept, 
       return { story: p.use === "background" ? { ...story, place: null } : story, text, background: p.use === "background" };
     }),
   );
+  log(`Read for "${stories[0]!.title}": ${read.map((r) => `${r.story.source} ${r.text.length}`).join(", ")}.`);
   const out: SourceText[] = [];
   for (const r of read) {
     if (out.length >= max) break;

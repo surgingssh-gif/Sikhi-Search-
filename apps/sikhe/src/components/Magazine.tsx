@@ -1388,6 +1388,24 @@ function DeskLine({ piece }: { piece: Piece }) {
   );
 }
 
+/** A thin box for one story: its headline, one line of summary and the date. The whole box opens it. */
+function DeskBox({ piece, narrow }: { piece: Piece; narrow: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <PieceLink piece={piece} style={{ flexGrow: 1 }}>
+      {(hovered) => (
+        <View style={[boxed(colors, hovered), { gap: 5 }]}>
+          <PieceHeadline piece={piece} size={17} hovered={hovered} lines={3} />
+          <Text numberOfLines={narrow ? 2 : 1} style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 19.5, color: colors.inkSoft }}>
+            {piece.kind === "article" ? piece.story.article.dek : piece.brief.text}
+          </Text>
+          <PieceMeta piece={piece} />
+        </View>
+      )}
+    </PieceLink>
+  );
+}
+
 type Open = (key: string) => void;
 const moreLabel = (c: Category) => `All ${c.items.length} stories ›`;
 
@@ -1442,21 +1460,58 @@ function PunjabFront({ categories, open, wide, narrow }: { categories: Category[
   );
 }
 
-/** One country's column: its name, its lead, and more headlines. */
+/** One country's column: its name, its lead, and more headlines; the biggest communities have theirs in boxes. */
 function CountryColumn({ category, pick, open, big, count }: { category: Category; pick: ReturnType<typeof deskPicker>; open: Open; big: boolean; count: number }) {
   const { colors } = useTheme();
   const { lead, rest } = pick(category.items);
   const lines = rest.slice(0, count);
   return (
     <View style={{ gap: SPACE.md }}>
-      <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: big ? 24 : 17, lineHeight: big ? 30 : 23, color: colors.ink }}>{category.label}</Text>
+      <CountryName label={category.label} big={big} />
       <DeskLead piece={lead} size={big ? 20 : 16.5} aspect={big ? 2.2 : 1.8} dek={big} />
-      {lines.length ? (
+      {big ? (
+        lines.map((p) => <DeskBox key={pieceKey(p)} piece={p} narrow />)
+      ) : lines.length ? (
         <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.sm + 2 }}>
           <Ruled items={lines} render={(p) => <DeskLine piece={p} />} />
         </View>
       ) : null}
       {category.items.length > lines.length + 1 ? <TextAction label={moreLabel(category)} onPress={() => open(category.key)} /> : null}
+    </View>
+  );
+}
+
+function CountryName({ label, big }: { label: string; big: boolean }) {
+  const { colors } = useTheme();
+  return <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: big ? 24 : 17, lineHeight: big ? 30 : 23, color: colors.ink }}>{label}</Text>;
+}
+
+/** The United States and Canada side by side: two leads, then their stories in thin boxes that match across each row. */
+function LeadingCountries({ countries, pick, open }: { countries: Category[]; pick: ReturnType<typeof deskPicker>; open: Open }) {
+  const COUNT = 5;
+  const columns = countries.map((c) => ({ category: c, ...pick(c.items) }));
+  const depth = Math.min(COUNT, Math.max(...columns.map((c) => c.rest.length)));
+  const cells = (render: (c: (typeof columns)[number]) => ReactNode) => columns.map((c) => <View key={c.category.key} style={{ flex: 1, minWidth: 0 }}>{render(c)}</View>);
+  return (
+    <View style={{ gap: SPACE.lg }}>
+      <Columns gap={18}>
+        {columns.map((c) => (
+          <View key={c.category.key} style={{ gap: SPACE.md }}>
+            <CountryName label={c.category.label} big />
+            <DeskLead piece={c.lead} size={20} aspect={2.2} even={2} />
+          </View>
+        ))}
+      </Columns>
+      <View style={{ gap: SPACE.md }}>
+        {Array.from({ length: depth }, (_, r) => (
+          <View key={r} style={{ flexDirection: "row", gap: SPACE.md }}>
+            {cells((c) => (c.rest[r] ? <DeskBox piece={c.rest[r]} narrow={false} /> : null))}
+          </View>
+        ))}
+        <View style={{ flexDirection: "row", gap: SPACE.md }}>
+          {cells((c) => (c.category.items.length > COUNT + 1 ? <TextAction label={moreLabel(c.category)} onPress={() => open(c.category.key)} /> : null))}
+        </View>
+      </View>
     </View>
   );
 }
@@ -1484,7 +1539,7 @@ function DiasporaFront({ categories, open, wide, narrow }: { categories: Categor
   const columns = [...full.map((c) => [c]), ...(small.length ? [small] : [])];
   return (
     <View style={{ gap: SPACE.xl }}>
-      {main.length ? <Columns gap={24}>{main.map((c) => <CountryColumn key={c.key} category={c} pick={pick} open={open} big count={5} />)}</Columns> : null}
+      {main.length ? <LeadingCountries countries={main} pick={pick} open={open} /> : null}
       {uk && ukPick ? (
         <View style={[band, { gap: SPACE.md }]}>
           <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: SPACE.md }}>

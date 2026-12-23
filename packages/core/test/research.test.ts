@@ -36,7 +36,7 @@ describe("research", () => {
       "edition-research-pick": [{ picks: [{ id: "a", use: "event" }, { id: "b", use: "event" }, { id: "c", use: "background" }, { id: "d", use: "event" }, { id: "w", use: "background" }] }],
     });
     const usages: LlmUsage[] = [];
-    const found = await research({ llm, stories: [story], have: [], search: async () => results, fetchText: async (i) => [texts[i.id]!], accept: (i) => i.source !== "Wikipedia", usages });
+    const found = await research({ llm, stories: [story], have: [], search: async (...args: unknown[]) => (args.length === 1 ? results : []), fetchText: async (i) => [texts[i.id]!], accept: (i) => i.source !== "Wikipedia", usages });
     expect(found.map((f) => [f.story.id, f.background])).toEqual([["a", false], ["c", true]]);
     // Background never decides where the story happened.
     expect(found[1]!.story.place).toBeNull();

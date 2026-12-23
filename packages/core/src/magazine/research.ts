@@ -96,7 +96,7 @@ export async function research({ llm, stories, have, search, fetchText, accept, 
   const queries = [...asked.data.event.slice(0, 3), ...asked.data.background.slice(0, 3)];
   const known = new Set([...stories, ...have.map((h) => h.story)].flatMap((s) => [s.id, norm(s.title)]));
   const found = new Map<string, NewsItem>();
-  for (const item of (await Promise.all(queries.map(search))).flat()) {
+  for (const item of (await Promise.all(queries.map((q) => search(q)))).flat()) {
     if (known.has(item.id) || known.has(norm(item.title)) || !accept(item)) continue;
     known.add(item.id).add(norm(item.title));
     found.set(item.id, item);

@@ -18,7 +18,6 @@ import {
   historyIcs,
   historyInMonth,
   historyOnDay,
-  isPunjab,
   jantriIcs,
   jantriRange,
   longDay,
@@ -41,7 +40,7 @@ import {
   useArchive,
   type ArchiveEntry,
 } from "@/lib/calendar-explorer";
-import { DIASPORA_REGIONS, diasporaRegionOf } from "@/lib/desks";
+import { DIASPORA_REGIONS, placeOfStory } from "@/lib/desks";
 import { useArticle } from "@/lib/history";
 import { nextOccurrence, useSavedDates } from "@/lib/saved-dates";
 import { HISTORY_EVENTS, wikipediaUrl } from "@ask-sikhi/core/history";
@@ -737,10 +736,7 @@ export function NewsArchive({ date }: { date: string }) {
   const [follow, setFollow] = useState<ArchiveEntry | null>(null);
   const [from, to] = rangeAround(date, query.trim() ? "all" : span);
   const archive = useArchive(from, to);
-  const regionOf = (e: ArchiveEntry) => {
-    const text = `${e.headline} ${e.dek}`;
-    return diasporaRegionOf(text) ?? (isPunjab(text) ? "punjab" : null);
-  };
+  const regionOf = (e: ArchiveEntry) => placeOfStory({ kicker: e.section, headline: e.headline, text: e.dek, places: [] });
   const searched = searchArchive(archive.entries, query);
   const topics = [...new Set(searched.map((e) => e.section))].sort();
   const shown = searched.filter((e) => (!topic || e.section === topic) && (!region || regionOf(e) === region));

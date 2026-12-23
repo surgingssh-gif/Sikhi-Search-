@@ -14,6 +14,7 @@
  * FORCE_EDITION=1 writes today's issue now, replacing one already written.
  */
 import { adoptArt } from "./adopt-art";
+import { adoptArticles } from "./adopt-articles";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { jantriIcs } from "@ask-sikhi/core/calendar";
 import path from "node:path";
@@ -145,6 +146,14 @@ if (llm && due) {
     // Yesterday's issue stays up; the next run tries again.
     console.error("The issue couldn't be written:", err);
   }
+}
+
+// Articles written again and approved replace the short versions first printed.
+try {
+  const adopted = await adoptArticles(path.join(import.meta.dirname, "approved-articles.json"), editionsDir);
+  if (adopted) console.log(`${adopted} approved rewrites added.`);
+} catch (err) {
+  console.error("The approved rewrites couldn't be added:", err);
 }
 
 // Artwork approved in a trial goes in as it is.

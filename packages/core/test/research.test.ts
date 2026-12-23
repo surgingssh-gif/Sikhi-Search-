@@ -28,19 +28,20 @@ describe("sameCopy", () => {
 });
 
 describe("research", () => {
-  it("reads other outlets' reports and background, skipping copies, teasers and outlets that don't report", async () => {
-    const results = [item("a", "Tytler case put off"), item("b", "Same agency copy", "ANI"), item("c", "Charges framed in 2024"), item("d", "Only a teaser"), item("w", "Encyclopedia", "Wikipedia")];
-    const texts: Record<string, string> = { a: report("Hearing"), b: report("Hearing"), c: report("Charges"), d: "Subscribe to read." };
+  it("reads other outlets' reports and background, skipping copies, teasers, look-alikes and outlets that don't report", async () => {
+    const results = [item("a", "Tytler case put off"), item("b", "Same agency copy", "ANI"), item("c", "Charges framed in 2024"), item("d", "Only a teaser"), item("e", "Another athlete entirely"), item("w", "Encyclopedia", "Wikipedia")];
+    const texts: Record<string, string> = { a: report("Hearing"), b: report("Hearing"), c: report("Charges"), d: "Subscribe to read.", e: report("Athlete") };
     const { llm } = fakeLlm({
       "edition-research": [{ event: ["Tytler trial"], background: ["Tytler charges"] }],
-      "edition-research-pick": [{ picks: [{ id: "a", use: "event" }, { id: "b", use: "event" }, { id: "c", use: "background" }, { id: "d", use: "event" }, { id: "w", use: "background" }] }],
+      "edition-research-sort": [{ reports: [{ id: "a", use: "event" }, { id: "b", use: "event" }, { id: "c", use: "background" }, { id: "e", use: "unrelated" }] }],
+      "edition-research-pick": [{ picks: [{ id: "a", use: "event" }, { id: "b", use: "event" }, { id: "c", use: "background" }, { id: "d", use: "event" }, { id: "e", use: "event" }, { id: "w", use: "background" }] }],
     });
     const usages: LlmUsage[] = [];
     const found = await research({ llm, stories: [story], have: [], search: async (...args: unknown[]) => (args.length === 1 ? results : []), fetchText: async (i) => [texts[i.id]!], accept: (i) => i.source !== "Wikipedia", usages });
     expect(found.map((f) => [f.story.id, f.background])).toEqual([["a", false], ["c", true]]);
     // Background never decides where the story happened.
     expect(found[1]!.story.place).toBeNull();
-    expect(usages).toHaveLength(2);
+    expect(usages).toHaveLength(3);
   });
 });
 

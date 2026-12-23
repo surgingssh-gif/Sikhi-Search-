@@ -12,6 +12,10 @@ on:
         description: "Issue dates, space-separated"
         type: string
         default: ""
+      rewrite:
+        description: "Instead, write these articles again (date/start-of-slug, space-separated)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -31,7 +35,10 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.API_KEY }}
           DATES: ${{ inputs.dates }}
-        run: npx tsx scripts/edition-trial.ts edition-trial ${DATES:-2026-12-18 2026-12-19 2026-12-20}
+          REWRITE: ${{ inputs.rewrite }}
+        run: |
+          if [ -n "$REWRITE" ]; then npx tsx scripts/rewrite-articles.ts edition-trial $REWRITE; exit; fi
+          npx tsx scripts/edition-trial.ts edition-trial ${DATES:-2026-12-18 2026-12-19 2026-12-20}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

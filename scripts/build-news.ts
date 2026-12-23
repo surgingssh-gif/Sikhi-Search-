@@ -21,7 +21,8 @@ import {
   AnthropicJsonLlm,
   editionDate,
   editionHour,
-  fetchArticleParagraphs,
+  fetchFullArticle,
+  searchNews,
   isGoogleNewsLink,
   isNews,
   NewsService,
@@ -128,9 +129,10 @@ if (llm && due) {
       issue: (earlier[0]?.issue ?? 0) + 1,
       recent,
       // The full article, for the writer to read: the publisher's page, not Google's link.
+      search: searchNews,
       fetchText: async (item) => {
         const url = isGoogleNewsLink(item.url) ? await resolveGoogleNewsUrl(item.url) : item.url;
-        return url ? fetchArticleParagraphs(url, globalThis.fetch.bind(globalThis), 40) : [];
+        return url ? fetchFullArticle(url) : [];
       },
       log: (m) => console.log(m),
     });

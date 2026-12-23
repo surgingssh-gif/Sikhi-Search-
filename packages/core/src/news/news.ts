@@ -27,6 +27,8 @@ export interface NewsFeed {
   aggregator?: boolean;
   /** Items kept from this feed per refresh (default 25). */
   max?: number;
+  /** A search made for one story: keep every result, whatever its headline says. */
+  anyTopic?: boolean;
 }
 
 export interface NewsItem {
@@ -191,7 +193,7 @@ export function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
     const haystack = `${title} ${snippet}`;
     if (feed.mustMatch && !feed.mustMatch.test(haystack)) continue;
     // A Google News search also finds stories that only mention a Sikh in passing; keep the ones about Sikhs.
-    if (feed.aggregator && !PANTHIC.test(title)) continue;
+    if (feed.aggregator && !feed.anyTopic && !PANTHIC.test(title)) continue;
     const categories = new Set(feed.categories);
     if (PANTHIC.test(haystack)) categories.add("panth");
     const place = placeOf(title, snippet);
@@ -764,7 +766,7 @@ function clip(text: string, max: number): string {
  * to the full story. Skips the page's menus, captions and sign-up boxes, and
  * keeps at most `max` paragraphs of real sentences.
  */
-export function articleParagraphs(html: string, max = 2): string[] {
+export function articleParagraphs(html: string, max = 2, longest = PARAGRAPH_MAX): string[] {
   let body = html
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|figure|figcaption|iframe|button|select)\b[\s\S]*?<\/\1>/gi, " ");
@@ -775,10 +777,59 @@ export function articleParagraphs(html: string, max = 2): string[] {
   for (const m of body.matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/gi)) {
     const text = decodeEntities(m[1]!.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
     if (text.length < 80 || BOILERPLATE.test(text) || /^[A-Z][A-Z ]{2,}\s*[|:]/.test(text) || !/[.!?"'\u201D\u2019)]$/.test(text) || out.includes(text)) continue;
-    out.push(clip(text, PARAGRAPH_MAX));
+    out.push(clip(text, longest));
     if (out.length >= max) break;
   }
   return out;
+}
+
+/**
+ * The article's text from the page's own description of itself for search
+ * engines (JSON-LD), for pages whose paragraphs aren't marked up as such.
+ * Nothing when the publisher marks the article as not free to read.
+ */
+export function describedArticle(html: string): string[] {
+  let best = "";
+  for (const m of html.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    let data: unknown;
+    try {
+      data = JSON.parse(m[1]!.trim());
+    } catch {
+      continue;
+    }
+    const visit = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(visit);
+      if (!v || typeof v !== "object") return;
+      const o = v as Record<string, unknown>;
+      if (typeof o.articleBody === "string" && !/^false$/i.test(String(o.isAccessibleForFree ?? "")) && o.articleBody.length > best.length) best = o.articleBody;
+      visit(o["@graph"]);
+    };
+    visit(data);
+  }
+  const clean = decodeEntities(decodeEntities(best)).replace(/<\/p>|<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, " ");
+  return clean
+    .split(/\n+/)
+    .map((t) => t.replace(/\s+/g, " ").trim())
+    .filter((t) => t.length >= 40 && !BOILERPLATE.test(t));
+}
+
+/** The whole text of the article at `url`, for the magazine's writer to read. Empty if the page can't be read. */
+export async function fetchFullArticle(url: string, fetchImpl: typeof globalThis.fetch = globalThis.fetch): Promise<string[]> {
+  try {
+    const res = await fetchImpl(url, {
+      headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; AskSikhi/0.1; +https://github.com/surgingssh-gif/Sikhi-Search-)" },
+      signal: AbortSignal.timeout(12_000),
+      redirect: "follow",
+    });
+    if (!res.ok || !res.body || !/html/i.test(res.headers.get("content-type") ?? "html")) return [];
+    const html = await readUntil(res, () => false, 2_500_000);
+    const marked = articleParagraphs(html, 80, 3000);
+    const described = describedArticle(html);
+    const size = (t: string[]) => t.reduce((n, x) => n + x.length, 0);
+    return size(described) > size(marked) * 1.2 ? described : marked;
+  } catch {
+    return [];
+  }
 }
 
 /** The opening paragraphs of the article at `url` (two, or `max`), or none if the page can't be read. */

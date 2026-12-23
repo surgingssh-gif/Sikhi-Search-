@@ -87,7 +87,7 @@ describe("writeEdition, one story per event", () => {
     const { llm } = fakeLlm({
       "edition-plan": [{ cover: { storyIds: ["h"] }, features: [{ storyIds: ["g1"] }, { storyIds: ["g2"] }], briefs: [] }],
       "edition-article": (req) => {
-        const text = String(req.messages[0]!.content);
+        const text = String(req.context);
         const para = (t: string) => ({ text: t, sources: ["S1"], subhead: null });
         const base = { kicker: "Justice", banner: "A Hearing", keyPoints: [], dek: "The case continues.", pullQuote: null };
         if (text.includes("activist")) {
@@ -105,12 +105,13 @@ describe("writeEdition, one story per event", () => {
     const log: string[] = [];
     const day = ["Sikhs marked the day. Prayers were held. ".repeat(8)];
     const texts: Record<string, string[]> = { h: [long], g1: day, g2: day, s: day, k: day };
-    const edition = await writeEdition({ llm, items, fetchText: async (i) => texts[i.id] ?? [], date: "2026-11-11", issue: 1, now: () => now, log: (m) => log.push(m) });
+    const edition = await writeEdition({ llm, items, fetchText: async (i) => texts[i.id] ?? [], date: "2026-11-11", issue: 1, shortest: 0, now: () => now, log: (m) => log.push(m) });
     const gurpurab = edition.articles.filter((a) => a.headline.startsWith("Gurpurab"));
     expect(gurpurab).toHaveLength(1);
     expect(gurpurab[0]!.sources.map((x) => x.id).sort()).toEqual(["g1", "g2"]);
     expect(log.some((m) => m.startsWith("Merged"))).toBe(true);
-    expect(calls).toBe(2);
+    // Still short after the first rewrite, so it was asked once more.
+    expect(calls).toBe(3);
     // The freed slot went to a story about something else.
     expect(edition.articles.map((a) => a.headline)).toContain("A scholarship");
     expect(edition.articles.find((a) => a.headline === "A hearing")!.paragraphs.length).toBe(12);
@@ -132,7 +133,7 @@ describe("writeEdition", () => {
     const { llm, calls } = fakeLlm({
       "edition-plan": [{ cover: { storyIds: ["a"] }, features: [{ storyIds: ["b"] }, { storyIds: ["c"] }], briefs: [{ storyId: "f" }] }],
       "edition-article": (req) => {
-        const text = String(req.messages[0]!.content);
+        const text = String(req.context);
         if (text.includes("1,200")) {
           return {
             kicker: "Seva",
@@ -168,7 +169,7 @@ describe("writeEdition", () => {
       },
       "edition-briefs": [{ briefs: [{ id: "f", kicker: "Achievement", headline: "A councillor sworn in", text: "A Sikh councillor was sworn in on Monday." }] }],
     });
-    const edition = await writeEdition({ llm, items, fetchText: async (i) => texts[i.id] ?? [], date: "2026-11-11", issue: 3, now: () => now });
+    const edition = await writeEdition({ llm, items, fetchText: async (i) => texts[i.id] ?? [], date: "2026-11-11", issue: 3, shortest: 0, now: () => now });
     expect(edition.issue).toBe(3);
     // "c" has only a headline, too little for an article.
     expect(edition.articles.map((a) => a.headline)).toEqual(["A winter of langar", "A hearing at last"]);
@@ -232,7 +233,7 @@ describe("writeEdition, nothing repeated from recent issues", () => {
     const { llm, calls } = fakeLlm({
       "edition-plan": [{ cover: { storyIds: ["p1"] }, features: [{ storyIds: ["s"] }, { storyIds: ["k"] }], briefs: [] }],
       "edition-article": (req) => {
-        const text = String(req.messages[0]!.content);
+        const text = String(req.context);
         const headline = text.includes("Gupta") ? "Gupta" : text.includes("scholarship") ? "A scholarship" : text.includes("Langar") ? "A langar hall" : text.includes("Bhangra") ? "Bhangra" : "Vaisakhi";
         const para = (t: string) => ({ text: t, sources: ["S1"], subhead: null });
         return { kicker: "Seva", banner: "B", keyPoints: [], dek: "D.", pullQuote: null, headline, paragraphs: [para("Sikhs marked the day."), para("Prayers were held.")] };
@@ -240,7 +241,7 @@ describe("writeEdition, nothing repeated from recent issues", () => {
       "edition-briefs": [{ briefs: [] }],
     });
     const day = ["Sikhs marked the day. Prayers were held. ".repeat(8)];
-    const edition = await writeEdition({ llm, items, fetchText: async () => day, date: "2026-11-11", issue: 2, now: () => now, recent: [yesterday] });
+    const edition = await writeEdition({ llm, items, fetchText: async () => day, date: "2026-11-11", issue: 2, shortest: 0, now: () => now, recent: [yesterday] });
     const plan = String(calls.find((c) => c.step === "edition-plan")!.messages[0]!.content);
     expect(plan).not.toContain("[p0]");
     expect(plan).toContain("(ran recently) [p1]");

@@ -25,7 +25,7 @@ import {
 } from "@/lib/discussions";
 import { KIND_WORDS, pageKind, useSavedPages, type PageRef } from "@/lib/pages";
 import { joinHref } from "@/lib/signin";
-import { discussionsEnabled, discussionsMode } from "@/lib/supabase";
+import { discussionsEnabled } from "@/lib/supabase";
 import { Text } from "./Text";
 
 export const discussionHref = (id: string) => `/discussions/${id}` as Href;
@@ -59,30 +59,34 @@ export function TextAction({ label, onPress, active, danger, disabled, accessibi
 }
 
 /** The filled button for the one main action on a page. */
-export function PrimaryAction({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+/** `round`: the softer corners used inside Discussions. */
+export function PrimaryAction({ label, onPress, disabled, round }: { label: string; onPress: () => void; disabled?: boolean; round?: boolean }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" style={({ pressed }) => ({ backgroundColor: disabled ? colors.sunken : colors.accent, paddingHorizontal: 16, paddingVertical: 9, opacity: pressed ? 0.8 : 1, alignSelf: "flex-start" })}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" style={({ pressed }) => ({ backgroundColor: disabled ? colors.sunken : colors.accent, paddingHorizontal: 16, paddingVertical: 9, borderRadius: round ? FORUM_RADIUS : 0, opacity: pressed ? 0.8 : 1, alignSelf: "flex-start" })}>
       <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.4, color: disabled ? colors.inkFaint : colors.onAccent }}>{label}</Text>
     </Pressable>
   );
 }
 
+/** The corner every card, field and button in Discussions shares. */
+export const FORUM_RADIUS = 8;
+
 /** A post's text: paragraphs, with links that open in the browser. */
 export function PostBody({ text, size = 15.5 }: { text: string; size?: number }) {
   const { colors } = useTheme();
-  const style: TextStyle = { fontFamily: FONT.serif, fontSize: size, lineHeight: size * 1.55, color: colors.ink };
+  const style: TextStyle = { fontFamily: FONT.sans, fontSize: size, lineHeight: size * 1.55, color: colors.ink };
   return (
     <View style={{ gap: SPACE.md }}>
       {text.split(/\n{2,}/).map((para, n) => (
         <Text key={n} style={style} selectable>
           {linkify(para).map((part, i) =>
             part.href ? (
-              <Text key={i} style={{ color: colors.accentInk, textDecorationLine: "underline" }} accessibilityRole="link" onPress={() => Linking.openURL(part.href!)}>
+              <Text key={i} style={{ ...style, color: colors.accentInk, textDecorationLine: "underline" }} accessibilityRole="link" onPress={() => Linking.openURL(part.href!)}>
                 {part.text}
               </Text>
             ) : (
-              <Text key={i}>{part.text}</Text>
+              <Text key={i} style={style}>{part.text}</Text>
             ),
           )}
         </Text>
@@ -221,7 +225,7 @@ export function Composer({
         style={[styles.input, { borderColor: colors.line, color: colors.ink, fontFamily: /[਀-੿]/.test(text) ? FONT.gurmukhi : FONT.serif }]}
       />
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.lg, flexWrap: "wrap" }}>
-        <PrimaryAction label={busy ? "Sending…" : submitLabel} onPress={submit} disabled={busy || length < min} />
+        <PrimaryAction round label={busy ? "Sending…" : submitLabel} onPress={submit} disabled={busy || length < min} />
         {onCancel && <TextAction label="Cancel" onPress={onCancel} />}
         <Text variant="meta" color="inkFaint">
           {length} / {max}
@@ -312,22 +316,11 @@ export function DiscussionsClosed() {
   );
 }
 
-/** A thin line saying this is a private beta, when it is. */
-export function BetaNote() {
-  const { colors } = useTheme();
-  if (discussionsMode !== "beta") return null;
-  return (
-    <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line, paddingVertical: 6 }}>
-      <Text variant="meta" color="inkSoft">Private beta: only invited members can post for now. Everything is checked against the community guidelines before it appears.</Text>
-    </View>
-  );
-}
-
 export const goToDiscussion = (id: string) => router.push(discussionHref(id));
 
 const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, paddingHorizontal: 12, height: 32 },
-  input: { borderWidth: StyleSheet.hairlineWidth, minHeight: 110, padding: SPACE.md, fontSize: 15.5, lineHeight: 23, textAlignVertical: "top", outlineStyle: "none" } as never,
+  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: FORUM_RADIUS, minHeight: 110, padding: SPACE.md, fontSize: 15.5, lineHeight: 23, textAlignVertical: "top", outlineStyle: "none" } as never,
 });
 
 /** Save this page to your profile. Signed out, it leads to a free account and back. */

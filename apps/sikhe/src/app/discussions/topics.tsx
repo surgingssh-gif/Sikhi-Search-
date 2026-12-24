@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { DiscussionsClosed, TextAction } from "@/components/Discussions";
+import { DiscussionsClosed, FORUM_RADIUS, TextAction } from "@/components/Discussions";
 import { CommunityPage, FeedTabs, Panel, useColumns } from "@/components/Community";
 import { ForumTitle, MoreLink, TopicLines } from "@/components/Forum";
 import { SearchBox } from "@/components/SearchBox";
@@ -37,8 +37,8 @@ export default function AllTopicsScreen() {
     <CommunityPage place="topics">
       <View style={{ gap: 18 }}>
         <View style={{ gap: SPACE.sm }}>
-          {chosen ? <TextAction label="‹ All topics" onPress={() => router.push("/discussions/topics")} /> : null}
-          <ForumTitle title={chosen?.name ?? "All topics"} note={topics.data ? `${topics.data.total} ${topics.data.total === 1 ? "topic" : "topics"}. Start a discussion under a new name to add one.` : undefined} right={<View style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, width: side ? 240 : "100%" }}><SearchBox value={query} onChange={setQuery} placeholder="Find a topic" label="Find a topic" plain /></View>} />
+          {chosen || !side ? <TextAction label={chosen ? "‹ All topics" : "‹ Discussions"} onPress={() => router.push(chosen ? "/discussions/topics" : "/discussions")} /> : null}
+          <ForumTitle title={chosen?.name ?? "All topics"} note={topics.data ? `${topics.data.total} ${topics.data.total === 1 ? "topic" : "topics"}. Start a discussion under a new name to add one.` : undefined} right={<View style={{ borderWidth: StyleSheet.hairlineWidth, borderRadius: FORUM_RADIUS, borderColor: colors.line, width: side ? 240 : "100%" }}><SearchBox value={query} onChange={setQuery} placeholder="Find a topic" label="Find a topic" plain /></View>} />
         </View>
         <FeedTabs tabs={[...ORDERS]} value={order} onChange={setOrder} />
         {topics.isPending ? (

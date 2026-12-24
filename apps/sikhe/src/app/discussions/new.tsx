@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
-import { Composer, DiscussionsClosed, TextAction } from "@/components/Discussions";
+import { FORUM_RADIUS, Composer, DiscussionsClosed, TextAction } from "@/components/Discussions";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { useDebounced } from "@/components/SearchBox";
@@ -158,5 +158,5 @@ export default function NewDiscussionScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: { borderWidth: StyleSheet.hairlineWidth, padding: SPACE.md, fontFamily: FONT.display, fontSize: 19, outlineStyle: "none" } as never,
+  title: { borderWidth: StyleSheet.hairlineWidth, borderRadius: FORUM_RADIUS, padding: SPACE.md, fontFamily: FONT.display, fontSize: 19, outlineStyle: "none" } as never,
 });

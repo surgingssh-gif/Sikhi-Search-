@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { CATEGORIES, type ArticleSnapshot, type ForumTopic } from "@/lib/discussions";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE } from "@/theme/tokens";
-import { TextAction } from "./Discussions";
+import { FORUM_RADIUS, TextAction } from "./Discussions";
 import { SearchBox } from "./SearchBox";
 import { Text } from "./Text";
 
@@ -38,7 +38,7 @@ export function useForumWidth() {
 export function ForumSearch({ value, onChange, placeholder, onSubmit }: { value: string; onChange: (v: string) => void; placeholder: string; onSubmit?: () => void }) {
   const { colors } = useTheme();
   return (
-    <View style={{ backgroundColor: colors.sunken }}>
+    <View style={{ backgroundColor: colors.sunken, borderRadius: FORUM_RADIUS }}>
       <SearchBox value={value} onChange={onChange} placeholder={placeholder} label={placeholder} plain onSubmit={onSubmit} />
     </View>
   );

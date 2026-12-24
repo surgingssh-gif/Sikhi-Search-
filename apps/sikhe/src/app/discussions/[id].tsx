@@ -2,17 +2,17 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import {
-  BetaNote,
   Composer,
   DiscussionsClosed,
   Label,
+  FORUM_RADIUS,
   PostBody,
   PrimaryAction,
   ReportForm,
   StatusNote,
   TextAction,
 } from "@/components/Discussions";
-import { Avatar, CommunityPage, FeedTabs, HouseRules, Panel, PollBox, QuietAction, ShareAction, SideStory, StoryBox, TopicJoinRow, TopicTag, Upvote, useColumns } from "@/components/Community";
+import { Avatar, CommunityPage, FeedTabs, HouseRules, Panel, PollBox, QuietAction, ShareAction, SideStory, StoryBox, TopicJoinRow, TopicTag, Upvote, useCard, useColumns } from "@/components/Community";
 import { count, topicHref } from "@/components/Forum";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
@@ -53,7 +53,7 @@ export default function DiscussionScreen() {
 function DiscussionPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
-  const { narrow } = useColumns();
+  const { narrow, side } = useColumns();
   const { uid } = useSession();
   const me = useMyProfile(uid);
   const isMod = me.data?.role === "moderator" || me.data?.role === "admin";
@@ -68,6 +68,7 @@ function DiscussionPage() {
   const joined = useMyTopics(uid);
   const [order, setOrder] = useState<"top" | "newest" | "active">("top");
   const authors = useAuthors([d.data?.author_id ?? null, ...(replies.data ?? []).map((r) => r.author_id), ...(related.data ?? []).map((r) => r.author_id)]);
+  const card = useCard();
   const actions = useDiscussionActions();
   const [reporting, setReporting] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -118,15 +119,15 @@ function DiscussionPage() {
       ) : null}
       {topic && same.length ? <Panel title={`More in ${topic.name}`}>{same.map((r) => <SideStory key={r.id} d={r} note={count(r.reply_count, "reply", "replies")} />)}</Panel> : null}
       {others.length ? <Panel title="Also being discussed" first={!topic}>{others.map((r) => <SideStory key={r.id} d={r} note={count(r.reply_count, "reply", "replies")} />)}</Panel> : null}
-      <HouseRules first={!topic && !others.length} />
+      {side ? null : <HouseRules />}
     </>
   );
 
   return (
-    <CommunityPage topic={disc.topic_id ?? undefined} right={right}>
+    <CommunityPage topic={topic} right={right}>
       <View style={{ gap: 20 }}>
         <QuietAction label={topic ? `‹ ${topic.name}` : "‹ Discussions"} onPress={() => router.push(topic ? topicHref(topic.id) : "/discussions")} />
-        <View style={{ flexDirection: "row", gap: narrow ? 0 : 15 }}>
+        <View style={{ ...card, padding: narrow ? 16 : 22, flexDirection: "row", gap: narrow ? 0 : 15 }}>
           {narrow ? null : <Avatar name={name} picture={picture} />}
           <View style={{ flex: 1, minWidth: 0, gap: 14 }}>
             <View style={{ gap: 7 }}>
@@ -210,10 +211,10 @@ function ReplyBox({ uid, me, picture, onSubmit }: { uid: string | null; me?: str
   const [open, setOpen] = useState(false);
   if (open) return <Composer placeholder="What do you think?" submitLabel="Reply" onSubmit={onSubmit} onCancel={() => setOpen(false)} />;
   return (
-    <View style={{ backgroundColor: colors.sunken, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 10, paddingVertical: 10 }}>
+    <View style={{ backgroundColor: colors.sunken, borderRadius: FORUM_RADIUS, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 10, paddingVertical: 10 }}>
       {me ? <Avatar name={me} picture={picture} size={28} /> : null}
-      <Text onPress={() => (uid ? setOpen(true) : router.push(joinHref()))} accessibilityRole="button" style={{ flex: 1, fontFamily: FONT.serif, fontSize: 15, lineHeight: 28, color: colors.inkFaint }}>{uid ? "Add your reply" : "Sign in to reply"}</Text>
-      <PrimaryAction label={uid ? "Reply" : "Sign in"} onPress={() => (uid ? setOpen(true) : router.push(joinHref()))} />
+      <Text onPress={() => (uid ? setOpen(true) : router.push(joinHref()))} accessibilityRole="button" style={{ flex: 1, fontFamily: FONT.sans, fontSize: 15, lineHeight: 28, color: colors.inkFaint }}>{uid ? "Add your reply" : "Sign in to reply"}</Text>
+      <PrimaryAction round label={uid ? "Reply" : "Sign in"} onPress={() => (uid ? setOpen(true) : router.push(joinHref()))} />
     </View>
   );
 }

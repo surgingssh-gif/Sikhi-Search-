@@ -20,6 +20,9 @@ on:
         description: "With a story: redraw its own photograph as artwork"
         type: boolean
         default: false
+      style:
+        description: "With redraw: one of the paper's own pieces to match, e.g. 2026-12-23/the-slug-art.webp"
+        default: ""
 
 permissions:
   contents: read
@@ -42,6 +45,7 @@ jobs:
           DATES: ${{ inputs.dates }}
           STORY: ${{ inputs.story }}
           REDRAW: ${{ inputs.redraw }}
+          STYLE_FROM: ${{ inputs.style }}
         run: |
           if [ -n "$STORY" ] && [ "$REDRAW" = true ]; then
             npx tsx scripts/redraw-photo.ts art-trial "$DATES" "$STORY"

@@ -188,15 +188,17 @@ export function ThisWeek() {
   const others = topics.filter((t) => !follows.followed?.[t.id]);
   return (
     <View style={{ gap: SPACE.xl }}>
-      {/* The search has a grey box of its own above the page. */}
-      <View style={[{ backgroundColor: colors.sunken, padding: SPACE.lg, gap: SPACE.md }, !narrow && { flexDirection: "row", alignItems: "center", gap: SPACE.xl }]}>
-        {width >= WIDE ? <Text style={{ fontFamily: FONT.serifBold, fontSize: 17, lineHeight: 23, color: colors.ink }}>Search past news</Text> : null}
+      {/* One slim grey bar: the search itself, with a few searches to start from. */}
+      <View style={[{ backgroundColor: colors.sunken }, narrow ? { paddingBottom: SPACE.md } : { flexDirection: "row", alignItems: "center", paddingRight: SPACE.lg }]}>
         <View style={narrow ? undefined : { flex: 1, minWidth: 0 }}>
-          <SearchBox outlined value={query} onChange={setQuery} placeholder={width >= WIDE ? "A name, a place or an event" : "Search past news"} label="Search past news" />
+          <SearchBox plain value={query} onChange={setQuery} placeholder="Search past news" label="Search past news" />
         </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: SPACE.lg, rowGap: SPACE.xs }}>
-          <Small>Try</Small>
-          {TRY.map((t) => <TextAction key={t} label={t} onPress={() => setQuery(t)} />)}
+        <View style={[{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", rowGap: SPACE.xs }, narrow && { paddingHorizontal: SPACE.lg }]}>
+          {TRY.map((t, n) => (
+            <View key={t} style={[{ paddingLeft: n ? SPACE.md : 0, paddingRight: SPACE.md }, n > 0 && { borderLeftWidth: 1, borderLeftColor: colors.line }]}>
+              <TextAction label={t} onPress={() => setQuery(t)} />
+            </View>
+          ))}
         </View>
       </View>
       <View style={{ gap: 2 }}>

@@ -15,11 +15,11 @@ export function useDebounced<T>(value: T, ms = 350): T {
 }
 
 /** A search field with a clear button. Gurmukhi typed into it is shown in the Gurmukhi font. */
-export function SearchBox({ value, onChange, placeholder, label, outlined = false }: { value: string; onChange: (v: string) => void; placeholder: string; label: string; outlined?: boolean }) {
+export function SearchBox({ value, onChange, placeholder, label, plain = false }: { value: string; onChange: (v: string) => void; placeholder: string; label: string; plain?: boolean }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.line }, outlined && [styles.outlined, { borderColor: colors.ink }]]}>
-      <Ionicons name="search" size={18} color={outlined ? colors.ink : colors.inkFaint} />
+    <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.line }, plain && styles.plain]}>
+      <Ionicons name="search" size={18} color={plain ? colors.ink : colors.inkFaint} />
       <TextInput
         value={value}
         onChangeText={onChange}
@@ -29,7 +29,7 @@ export function SearchBox({ value, onChange, placeholder, label, outlined = fals
         autoCorrect={false}
         returnKeyType="search"
         accessibilityLabel={label}
-        style={[styles.input, { color: colors.ink, fontFamily: /[਀-੿]/.test(value) ? FONT.gurmukhi : FONT.sans }, outlined && styles.outlinedInput]}
+        style={[styles.input, { color: colors.ink, fontFamily: /[਀-੿]/.test(value) ? FONT.gurmukhi : FONT.sans }, plain && styles.plainInput]}
       />
       {value.length > 0 && (
         <Pressable onPress={() => onChange("")} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10}>
@@ -42,8 +42,8 @@ export function SearchBox({ value, onChange, placeholder, label, outlined = fals
 
 const styles = StyleSheet.create({
   search: { flexDirection: "row", alignItems: "center", gap: SPACE.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md },
-  // Stands out by its ink outline, not its size.
-  outlined: { borderWidth: 1, borderRadius: 0 },
-  outlinedInput: { paddingVertical: 9 },
+  // For a bar that has its own background: no box of its own.
+  plain: { borderWidth: 0, borderRadius: 0, backgroundColor: "transparent", paddingHorizontal: SPACE.lg },
+  plainInput: { paddingVertical: 11 },
   input: { flex: 1, fontSize: 16, paddingVertical: SPACE.md, outlineStyle: "none" } as never,
 });

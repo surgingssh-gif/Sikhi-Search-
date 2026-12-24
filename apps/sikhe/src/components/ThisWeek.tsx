@@ -4,12 +4,14 @@ import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { friendlyError, useEditions, useEditionsOn, useSearchIndex, useWeek } from "@/lib/api";
+import { TOPICS, useFollowed } from "@/lib/topics";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
 import { articleHref, clampWords, dayLabel, FrontPicture, imageOf, PaperNote, Thumb } from "./Magazine";
 import { SearchBox, useDebounced } from "./SearchBox";
 import { TextAction } from "./Discussions";
 import { Text } from "./Text";
+import { TopicPage, TopicRow } from "./Topics";
 import { ErrorState, Loading } from "./ui";
 
 /**
@@ -160,7 +162,8 @@ export function ThisWeek() {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const narrow = width < NARROW;
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { q, topic } = useLocalSearchParams<{ q?: string; topic?: string }>();
+  const follows = useFollowed();
   const [query, setQuery] = useState(q ?? "");
   const settled = useDebounced(query.trim(), 300);
   const week = useWeek();
@@ -177,6 +180,9 @@ export function ThisWeek() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new address changes what is typed
   }, [q]);
   const searching = settled.length >= 2;
+  if (topic && !searching) return <TopicPage id={topic} follows={follows} />;
+  const mine = TOPICS.filter((t) => follows.followed?.[t.id]);
+  const others = TOPICS.filter((t) => !follows.followed?.[t.id]);
   return (
     <View style={{ gap: SPACE.xl }}>
       <View style={{ gap: SPACE.lg }}>
@@ -196,7 +202,14 @@ export function ThisWeek() {
           )}
         </View>
       </View>
-      {searching ? <Results key={settled} query={settled} first={first} /> : <WeekList />}
+      {searching ? <Results key={settled} query={settled} first={first} /> : (
+        <>
+          <TopicRow title="Following" note="Where the stories you follow stand now." topics={mine} follows={follows} />
+          {mine.length ? <View style={{ borderTopWidth: 1.5, borderTopColor: colors.ink }} /> : null}
+          <WeekList />
+          <TopicRow title={mine.length ? "More to follow" : "Ongoing stories"} note={mine.length ? "Other stories we're keeping track of." : "Follow one and it stays at the top of this page."} topics={others} follows={follows} />
+        </>
+      )}
       <PaperNote />
     </View>
   );

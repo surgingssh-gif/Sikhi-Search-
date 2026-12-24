@@ -60,6 +60,7 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
       EXPO_PUBLIC_DISCUSSIONS: ${{ vars.EXPO_PUBLIC_DISCUSSIONS }}
+      EXPO_PUBLIC_GOOGLE_SIGNIN: ${{ vars.EXPO_PUBLIC_GOOGLE_SIGNIN }}
     steps:
       - name: Download the code
         uses: actions/checkout@v4

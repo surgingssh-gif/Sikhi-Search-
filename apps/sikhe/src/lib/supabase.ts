@@ -26,6 +26,9 @@ export const supabaseConfigured = /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(UR
 export const discussionsMode: "off" | "beta" | "on" = !supabaseConfigured ? "off" : MODE === "on" ? "on" : MODE === "beta" ? "beta" : "off";
 export const discussionsEnabled = discussionsMode !== "off";
 
+/** Whether to offer Google sign-in: only once it has been set up in Supabase. */
+export const googleSignIn = process.env.EXPO_PUBLIC_GOOGLE_SIGNIN === "on";
+
 let client: SupabaseClient | null = null;
 
 /** The shared client, or null when Discussions are not set up. Sessions are kept on the device and refreshed automatically. */

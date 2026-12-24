@@ -7,7 +7,7 @@ import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { Loading } from "@/components/ui";
 import { ago, messageOf, useMyProfile, useSession, type DiscussionSummary, type Profile } from "@/lib/discussions";
-import { authRedirect, discussionsEnabled, supabase } from "@/lib/supabase";
+import { authRedirect, googleSignIn, discussionsEnabled, supabase } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
 
@@ -95,21 +95,23 @@ function SignIn() {
         <PrimaryAction
           label={busy ? "Creating…" : "Create account"}
           disabled={busy || !email || password.length < 10}
-          onPress={() => run(() => sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: authRedirect() } }), "Check your email for a link to verify your address, then come back to choose a username.")}
+          onPress={() => run(() => sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: authRedirect() } }), "Check your email and open the link in this same browser to verify your address. Then you can choose a username.")}
         />
       )}
       {mode === "reset" && (
         <PrimaryAction label={busy ? "Sending…" : "Send reset link"} disabled={busy || !email} onPress={() => run(() => sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: authRedirect("/account?reset=1") }), "If that address has an account, a reset link is on its way.")} />
       )}
-      <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg }}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => run(() => sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: authRedirect() } }))}
-          style={{ borderWidth: 1, borderColor: colors.line, paddingVertical: 9, alignItems: "center" }}
-        >
-          <Text style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: colors.ink }}>Continue with Google</Text>
-        </Pressable>
-      </View>
+      {googleSignIn && (
+        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => run(() => sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: authRedirect() } }))}
+            style={{ borderWidth: 1, borderColor: colors.line, paddingVertical: 9, alignItems: "center" }}
+          >
+            <Text style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: colors.ink }}>Continue with Google</Text>
+          </Pressable>
+        </View>
+      )}
       {note && <Text variant="small" color="inkSoft" accessibilityLiveRegion="polite">{note}</Text>}
       {error && <Text variant="small" style={{ color: colors.danger }} accessibilityLiveRegion="polite">{error}</Text>}
       <Text variant="meta" color="inkFaint">

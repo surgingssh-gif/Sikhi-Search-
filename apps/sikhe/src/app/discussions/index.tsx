@@ -9,8 +9,10 @@ import { useDebounced } from "@/components/SearchBox";
 import { Text } from "@/components/Text";
 import { WeekStories } from "@/components/ThisWeek";
 import { useDiscussionList, useForumTopics, useMyTopics, useSession } from "@/lib/discussions";
-import { discussionsEnabled } from "@/lib/supabase";
+import { discussionsEnabled, discussionsMode } from "@/lib/supabase";
 import { FONT, SPACE } from "@/theme/tokens";
+
+const EMPTY = discussionsMode === "beta" ? "No discussions yet. Invited members are trying it out first." : "Nobody has started a discussion yet. Yours could be the first.";
 
 const GUIDELINES = "Disagree with ideas, not people. Political, historical and religious debate is welcome from every perspective. Threats, hatred toward any community, harassment and personal information are not. Every post is checked before it appears.";
 
@@ -45,10 +47,10 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 /** What each view shows, and what it says while it is empty. */
 const VIEWS = {
-  foryou: { listing: "foryou", place: "home", title: null, empty: "Nobody has started a discussion yet. Yours could be the first." },
+  foryou: { listing: "foryou", place: "home", title: null, empty: EMPTY },
   mine: { listing: "mine", place: "home", title: null, empty: "Join a topic and everything new in it shows up here." },
-  new: { listing: "new", place: "home", title: null, empty: "Nobody has started a discussion yet. Yours could be the first." },
-  popular: { listing: "week", place: "popular", title: "Popular this week", empty: "Nobody has started a discussion yet. Yours could be the first." },
+  new: { listing: "new", place: "home", title: null, empty: EMPTY },
+  popular: { listing: "week", place: "popular", title: "Popular this week", empty: EMPTY },
   news: { listing: "news", place: "news", title: "This week's news", empty: "No story from this week is being discussed yet. Open one and start." },
   saved: { listing: "bookmarks", place: "saved", title: "Saved", empty: "Nothing saved yet. Press Save under a post to keep it here. Only you can see it." },
 } as const;

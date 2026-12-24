@@ -53,7 +53,8 @@ In **Authentication**:
   (type "Web application"), add
   `https://<ref>.supabase.co/auth/v1/callback` as an authorised redirect URI,
   and paste the client ID and secret into **Authentication → Providers →
-  Google**.
+  Google**. Then set the repository variable `EXPO_PUBLIC_GOOGLE_SIGNIN` to `on`:
+  the button stays hidden until then.
 - **Rate limits and CAPTCHA:** Supabase's default sign-up and email rate limits
   are fine to start with. Turning on its hCaptcha/Turnstile protection for
   sign-up is recommended before an open launch.

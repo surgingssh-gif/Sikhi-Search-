@@ -33,9 +33,10 @@ supabase db push
 ```
 
 This applies `supabase/migrations/20261221000001_discussions.sql`,
-`20261221000002_moderation.sql` and `20261224000003_topics.sql` (topics members create): the tables, row-level security, the
+`20261221000002_moderation.sql`, `20261224000003_topics.sql` (topics members
+create) and `20261224000004_community.sql` (joining, polls and the home feed): the tables, row-level security, the
 functions every action goes through, and `posting_mode = 'off'`. (Or paste the
-two files, in order, into the SQL editor.)
+four files, in order, into the SQL editor.)
 
 ## 3. Sign-in settings
 

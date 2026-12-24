@@ -15,7 +15,7 @@ export function useDebounced<T>(value: T, ms = 350): T {
 }
 
 /** A search field with a clear button. Gurmukhi typed into it is shown in the Gurmukhi font. */
-export function SearchBox({ value, onChange, placeholder, label, plain = false }: { value: string; onChange: (v: string) => void; placeholder: string; label: string; plain?: boolean }) {
+export function SearchBox({ value, onChange, placeholder, label, plain = false, onSubmit }: { value: string; onChange: (v: string) => void; placeholder: string; label: string; plain?: boolean; onSubmit?: () => void }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.line }, plain && styles.plain]}>
@@ -28,6 +28,7 @@ export function SearchBox({ value, onChange, placeholder, label, plain = false }
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
+        onSubmitEditing={onSubmit}
         accessibilityLabel={label}
         style={[styles.input, { color: colors.ink, fontFamily: /[਀-੿]/.test(value) ? FONT.gurmukhi : FONT.sans }, plain && styles.plainInput]}
       />

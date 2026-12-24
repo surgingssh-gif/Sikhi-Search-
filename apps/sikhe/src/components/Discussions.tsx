@@ -56,12 +56,12 @@ export function TextAction({ label, onPress, active, danger, disabled, accessibi
   );
 }
 
-/** A plain bordered button for the one main action on a page. */
+/** The filled button for the one main action on a page. */
 export function PrimaryAction({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" style={({ pressed }) => ({ borderWidth: 1, borderColor: colors.ink, backgroundColor: disabled ? colors.sunken : colors.ink, paddingHorizontal: 14, paddingVertical: 8, opacity: pressed ? 0.8 : 1, alignSelf: "flex-start" })}>
-      <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.4, color: disabled ? colors.inkFaint : colors.bg }}>{label}</Text>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" style={({ pressed }) => ({ backgroundColor: disabled ? colors.sunken : colors.accent, paddingHorizontal: 16, paddingVertical: 9, opacity: pressed ? 0.8 : 1, alignSelf: "flex-start" })}>
+      <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.4, color: disabled ? colors.inkFaint : colors.onAccent }}>{label}</Text>
     </Pressable>
   );
 }

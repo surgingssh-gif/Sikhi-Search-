@@ -24,6 +24,7 @@ export default function NewDiscussionScreen() {
   const forArticle = params.article && params.headline ? params.article : null;
   const [title, setTitle] = useState("");
   const [topic, setTopic] = useState(params.topic ?? "");
+  const [poll, setPoll] = useState<string[] | null>(null);
   const similar = useSimilarTopics(useDebounced(topic.trim(), 250));
   const [category, setCategory] = useState<string>(params.category && CATEGORIES.some((c) => c.slug === params.category) ? params.category : forArticle ? "diaspora" : "");
 
@@ -107,6 +108,28 @@ export default function NewDiscussionScreen() {
             </View>
           </View>
         )}
+        {article ? null : poll ? (
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <Text variant="label">Poll, open for 3 days</Text>
+              <TextAction label="Remove the poll" onPress={() => setPoll(null)} />
+            </View>
+            {poll.map((o, n) => (
+              <TextInput
+                key={n}
+                value={o}
+                onChangeText={(t) => setPoll(poll.map((x, i) => (i === n ? t.slice(0, 80) : x)))}
+                placeholder={`Option ${n + 1}`}
+                placeholderTextColor={colors.inkFaint}
+                accessibilityLabel={`Poll option ${n + 1}`}
+                style={[styles.title, { borderColor: colors.line, color: colors.ink, fontSize: 15, fontFamily: /[\u0A00-\u0A7F]/.test(o) ? FONT.gurmukhi : FONT.serif, paddingVertical: 9 }]}
+              />
+            ))}
+            {poll.length < 5 ? <TextAction label="Add another option" onPress={() => setPoll([...poll, ""])} /> : null}
+          </View>
+        ) : (
+          <TextAction label="Add a poll (optional)" onPress={() => setPoll(["", ""])} />
+        )}
         <Composer
           placeholder={article ? "Start the conversation: what stood out to you?" : "Your opening post. Add sources as links where you can."}
           submitLabel="Post discussion"
@@ -120,7 +143,9 @@ export default function NewDiscussionScreen() {
               if (title.trim().length < 8) throw new Error("Give the discussion a title of at least 8 characters.");
               if (!existing && !category) throw new Error("Choose a subject for the new topic.");
               if (topic.trim().length < 2) throw new Error("Add a topic: pick one that exists, or name a new one.");
-              const id = await start.mutateAsync({ category: existing?.category ?? category, title: title.trim(), body, topic: topic.trim() });
+              const options = poll?.map((o) => o.trim()).filter(Boolean) ?? null;
+              if (options && options.length < 2) throw new Error("Give the poll at least 2 options, or remove it.");
+              const id = await start.mutateAsync({ category: existing?.category ?? category, title: title.trim(), body, topic: topic.trim(), poll: options });
               router.replace(`/discussions/${id}`);
             }
           }}

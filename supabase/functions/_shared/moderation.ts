@@ -59,6 +59,8 @@ export interface Submission {
   category?: string | null;
   /** The topic a discussion is posted under: members name topics, so the name is judged with the post. */
   topic?: string | null;
+  /** The options of its poll, if it has one. */
+  poll?: string[] | null;
   /** Reports other members made about it, when re-checking reported content. */
   reports?: { reason: string; note: string | null }[];
 }
@@ -127,6 +129,7 @@ export function buildUserMessage(s: Submission): string {
     s.topic ? `<topic-name>${safe(s.topic)}</topic-name>` : "",
     s.context ? `<replying-to>${safe(s.context).slice(0, 1500)}</replying-to>` : "",
     `<text>${safe(s.body)}</text>`,
+    s.poll?.length ? `<poll-options>${s.poll.map(safe).join(" / ")}</poll-options>` : "",
     "</submission>",
   ];
   if (s.reports?.length) {
@@ -180,7 +183,7 @@ const INJECTION = /\b(ignore|disregard|forget)\b.{0,40}\b(previous|prior|above|e
  * moderator), so a keyword can never silence anyone.
  */
 export function preScreen(s: Submission): ModerationResult | null {
-  const text = `${s.title ?? ""}\n${s.topic ?? ""}\n${s.body}`.replace(ZERO_WIDTH, "");
+  const text = `${s.title ?? ""}\n${s.topic ?? ""}\n${s.body}\n${(s.poll ?? []).join("\n")}`.replace(ZERO_WIDTH, "");
   const links = (text.match(/https?:\/\//g) ?? []).length;
   const hold = (category: PolicyCategory, explanation: string): ModerationResult => ({ decision: "REVIEW", category, confidence: 0.5, explanation, recommended_action: "hold for a person", source: "rule" });
   if (INJECTION.test(text)) return hold("prompt_injection", "The post appears to address the moderation system, so a person will check it.");

@@ -1,118 +1,131 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams, type Href } from "expo-router";
-import { useState } from "react";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { StyleSheet, TextInput, View } from "react-native";
+import { CommunityPage, Feed, FeedTabs, HouseRules, JoinButton, Panel, StartLine, TopicJoinRow, useColumns } from "@/components/Community";
 import { DiscussionsClosed, PrimaryAction, TextAction } from "@/components/Discussions";
-import { ForumList, ForumTitle, MoreLink, Pager, SectionHead, Tabs, TopicLines, useForumWidth } from "@/components/Forum";
+import { count, MoreLink, Pager } from "@/components/Forum";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { ErrorState, Loading } from "@/components/ui";
 import { useTopics } from "@/lib/api";
-import { categoryName, messageOf, useDiscussionActions, useDiscussionList, useForumTopics, useMyTopics, useSession, type Listing } from "@/lib/discussions";
+import { categoryName, markTopicSeen, messageOf, useDiscussionActions, useDiscussionList, useForumTopics, useMyProfile, useMyTopics, useSession, type ForumTopic, type Listing } from "@/lib/discussions";
 import { discussionsEnabled } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
-import { FONT, SPACE } from "@/theme/tokens";
+import { FONT } from "@/theme/tokens";
 
-const ORDERS: { key: Extract<Listing, "week" | "new" | "top" | "unanswered">; label: string }[] = [
-  { key: "week", label: "Top this week" },
+const ORDERS: { key: Extract<Listing, "week" | "new" | "top" | "stories">; label: string }[] = [
+  { key: "week", label: "Popular" },
   { key: "new", label: "New" },
-  { key: "top", label: "Top of all time" },
-  { key: "unanswered", label: "No replies yet" },
+  { key: "top", label: "Best of all time" },
+  { key: "stories", label: "Sikhe's stories" },
 ];
 
-/** One topic: its discussions, and where things stand when Sikhe is following the same story. */
+/** One topic: what it's for, where things stand when Sikhe is following the same story, and its posts. */
 export default function TopicScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
   if (!discussionsEnabled) return <Screen masthead><DiscussionsClosed /></Screen>;
-  return <Topic />;
+  return <Topic key={id} id={id} />;
 }
 
-function Topic() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+function Topic({ id }: { id: string }) {
   const { colors } = useTheme();
-  const { wide } = useForumWidth();
+  const { narrow } = useColumns();
   const { uid } = useSession();
   const [order, setOrder] = useState<(typeof ORDERS)[number]["key"]>("week");
   const [page, setPage] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [describing, setDescribing] = useState(false);
   const topic = useForumTopics({ ids: [id] });
   const t = topic.data?.items[0];
   const list = useDiscussionList({ listing: order, topic: id, uid, page, enabled: !!t });
   const others = useForumTopics({ category: t?.category ?? null, limit: 7 });
   const mine = useMyTopics(uid);
-  const { followTopic } = useDiscussionActions();
+  const me = useMyProfile(uid);
   const { data: ongoing } = useTopics();
-  if (topic.isPending) return <Screen masthead><Loading label="Opening the topic…" /></Screen>;
-  if (topic.error) return <Screen masthead><ErrorState message={messageOf(topic.error)} onRetry={() => topic.refetch()} /></Screen>;
+  const qc = useQueryClient();
+  const joined = !!mine.data?.some((m) => m.id === id);
+  // Opening a topic clears its "new" count.
+  useEffect(() => {
+    if (joined) markTopicSeen(id).then(() => qc.invalidateQueries({ queryKey: ["my-topics"] })).catch(() => {});
+  }, [id, joined, qc]);
+  if (topic.isPending) return <CommunityPage topic={id}><Loading label="Opening the topic…" /></CommunityPage>;
+  if (topic.error) return <CommunityPage topic={id}><ErrorState message={messageOf(topic.error)} onRetry={() => topic.refetch()} /></CommunityPage>;
   if (!t)
     return (
-      <Screen masthead>
-        <View style={{ gap: SPACE.md }}>
-          <Text variant="body">This topic isn&apos;t available. It may have been merged into another one, or be waiting to be checked.</Text>
-          <TextAction label="All topics ›" onPress={() => router.replace("/discussions/topics")} />
-        </View>
-      </Screen>
+      <CommunityPage>
+        <Text variant="body">This topic isn&apos;t available. It may have been merged into another one, or be waiting to be checked.</Text>
+        <TextAction label="All topics ›" onPress={() => router.replace("/discussions/topics")} />
+      </CommunityPage>
     );
-  const following = !!mine.data?.includes(t.id);
   // An ongoing story Sikhe follows, when the topic is named after it: "nijjar", "pannun", "bill 21".
   const named = ` ${t.name.toLowerCase()} `;
   const story = ongoing?.find((o) => named.includes(` ${o.id.replace(/-/g, " ")} `));
-  const related = (others.data?.items ?? []).filter((o) => o.id !== t.id).slice(0, 5);
+  const related = (others.data?.items ?? []).filter((o) => o.id !== t.id).slice(0, 4);
+  const isMod = me.data?.role === "moderator" || me.data?.role === "admin";
+  const serif = { fontFamily: FONT.serif, fontSize: 14, lineHeight: 20.5, color: colors.inkSoft };
+  const right = (
+    <>
+      <Panel title="In this topic" first>
+        <Text style={serif}>{count(t.member_count, "member", "members")}</Text>
+        <Text style={serif}>{count(t.discussion_count, "discussion", "discussions")}</Text>
+        <Text style={serif}>{t.active_7d} active this week</Text>
+      </Panel>
+      {t.rules ? <Panel title="Topic rules"><Text style={serif}>{t.rules}</Text></Panel> : null}
+      {related.length ? <Panel title={`More in ${categoryName(t.category)}`}>{related.map((o) => <TopicJoinRow key={o.id} t={o} joined={!!mine.data?.some((m) => m.id === o.id)} />)}</Panel> : null}
+      <HouseRules />
+    </>
+  );
   return (
-    <Screen masthead>
-      <View style={{ gap: SPACE.lg + 2 }}>
-        <View style={{ gap: SPACE.sm }}>
-          <View style={{ flexDirection: "row", gap: SPACE.sm }}>
-            <TextAction label="Discussions" onPress={() => router.push("/discussions")} />
-            <TextAction label={`› ${categoryName(t.category)}`} accessibilityLabel={categoryName(t.category)} onPress={() => router.push(`/discussions/topics?subject=${t.category}`)} />
-          </View>
-          <ForumTitle
-            title={t.name}
-            note={`${t.discussion_count} ${t.discussion_count === 1 ? "discussion" : "discussions"}, ${t.active_7d} active this week`}
-            right={
-              <View style={{ flexDirection: "row", gap: SPACE.lg, alignItems: "center" }}>
-                <TextAction
-                  label={following ? "Following" : "Follow topic"}
-                  active={following}
-                  onPress={async () => {
-                    if (!uid) return router.push("/account");
-                    try {
-                      await followTopic.mutateAsync({ id: t.id, on: !following });
-                      setError(null);
-                    } catch (e) {
-                      setError(messageOf(e));
-                    }
-                  }}
-                />
-                <PrimaryAction label="Start a discussion" onPress={() => router.push(uid ? { pathname: "/discussions/new", params: { topic: t.name, category: t.category } } : "/account")} />
-              </View>
-            }
-          />
-          {error ? <Text variant="meta" style={{ color: colors.danger }}>{error}</Text> : null}
-        </View>
-        <View style={{ flexDirection: wide ? "row" : "column", gap: wide ? 36 : 26 }}>
-          <View style={wide ? { flex: 2, minWidth: 0 } : undefined}>
-            <View style={{ borderTopWidth: 1.5, borderTopColor: colors.ink, paddingTop: SPACE.md }}>
-              <Tabs tabs={ORDERS} value={order} onChange={(o) => { setOrder(o); setPage(0); }} />
+    <CommunityPage topic={t.id} right={right}>
+      <View>
+        <View style={{ gap: 16 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 23 : 26, lineHeight: narrow ? 29 : 33, color: colors.ink }}>{t.name}</Text>
+              <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12.5, lineHeight: 17, color: colors.inkFaint }}>{categoryName(t.category)}  ·  {t.member_count ? count(t.member_count, "member", "members") : count(t.discussion_count, "discussion", "discussions")}</Text>
             </View>
-            <ForumList q={list} inTopic empty={order === "unanswered" ? "Every discussion here has a reply." : "No discussions here yet."} />
-            <Pager page={page} total={list.data?.total ?? 0} onPage={setPage} />
+            <JoinButton id={t.id} name={t.name} joined={joined} />
           </View>
-          <View style={[{ gap: SPACE.xl }, wide ? { flex: 1, minWidth: 0 } : null]}>
-            {story ? (
-              <View style={{ gap: SPACE.sm }}>
-                <SectionHead title="Where it stands" />
-                <Text style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 20, color: colors.inkSoft }}>{story.now}</Text>
-                <MoreLink label="See the full timeline" onPress={() => router.push(`/week?topic=${story.id}` as Href)} />
-              </View>
-            ) : null}
-            {related.length ? (
-              <View>
-                <SectionHead title={`More in ${categoryName(t.category)}`} />
-                <TopicLines topics={related} />
-              </View>
-            ) : null}
-          </View>
+          {t.about ? <Text style={{ fontFamily: FONT.serif, fontSize: 15, lineHeight: 22, color: colors.inkSoft }}>{t.about}</Text> : null}
+          {isMod && !describing ? <TextAction label={t.about ? "Edit description and rules" : "Add a description and rules"} onPress={() => setDescribing(true)} /> : null}
+          {describing ? <Describe t={t} onDone={() => setDescribing(false)} /> : null}
+          {story ? (
+            <View style={{ backgroundColor: colors.accentWash, paddingHorizontal: 16, paddingVertical: 13, gap: 4 }}>
+              <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12, lineHeight: 17, color: colors.inkFaint }}><Text style={{ fontFamily: FONT.sansBold, fontSize: 12, color: colors.ink }}>Where it stands</Text>  ·  from Sikhe&apos;s reporting</Text>
+              <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.ink }}>{story.now}</Text>
+              <MoreLink label="See the full timeline" onPress={() => router.push(`/week?topic=${story.id}` as Href)} />
+            </View>
+          ) : null}
+          <StartLine topic={t} />
+          <FeedTabs tabs={ORDERS} value={order} onChange={(o) => { setOrder(o); setPage(0); }} />
         </View>
+        <Feed q={list} inTopic empty={order === "stories" ? "None of Sikhe's stories is being discussed here yet." : "No discussions here yet."} />
+        <Pager page={page} total={list.data?.total ?? 0} onPage={setPage} />
       </View>
-    </Screen>
+    </CommunityPage>
   );
 }
+
+/** For moderators: what a topic is for, and any rules of its own. */
+function Describe({ t, onDone }: { t: ForumTopic; onDone: () => void }) {
+  const { colors } = useTheme();
+  const { describeTopic } = useDiscussionActions();
+  const [about, setAbout] = useState(t.about ?? "");
+  const [rules, setRules] = useState(t.rules ?? "");
+  const box = [styles.input, { borderColor: colors.line, color: colors.ink }];
+  return (
+    <View style={{ gap: 10 }}>
+      <TextInput value={about} onChangeText={(v) => setAbout(v.slice(0, 240))} placeholder="What this topic is for" placeholderTextColor={colors.inkFaint} accessibilityLabel="What this topic is for" multiline style={box} />
+      <TextInput value={rules} onChangeText={(v) => setRules(v.slice(0, 600))} placeholder="Rules for this topic, one per line (optional)" placeholderTextColor={colors.inkFaint} accessibilityLabel="Rules for this topic" multiline style={box} />
+      <View style={{ flexDirection: "row", gap: 18, alignItems: "center" }}>
+        <PrimaryAction label="Save" disabled={describeTopic.isPending} onPress={() => describeTopic.mutate({ id: t.id, about, rules }, { onSuccess: onDone })} />
+        <TextAction label="Cancel" onPress={onDone} />
+      </View>
+      {describeTopic.error ? <Text variant="meta" style={{ color: colors.danger }}>{messageOf(describeTopic.error)}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  input: { borderWidth: StyleSheet.hairlineWidth, minHeight: 64, padding: 12, fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, textAlignVertical: "top", outlineStyle: "none" } as never,
+});

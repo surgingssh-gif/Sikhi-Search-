@@ -9,7 +9,7 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql", "20261224000003_topics.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
+const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql", "20261224000003_topics.sql", "20261224000004_community.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
 
 const AUTH_STUB = `
 create role anon nologin;
@@ -274,6 +274,69 @@ describe("Discussions database", () => {
     await as(DEV, "select public.delete_my_profile()");
     expect(await service("select id from public.topics where created_by = $1", [DEV])).toHaveLength(0);
     expect(await service("select topic_id from public.topic_follows where user_id = $1", [DEV])).toHaveLength(0);
+  });
+
+  it("runs polls with one private vote each, and shows the split only after voting", async () => {
+    const start = (poll: unknown) => as<{ id: string }>(CARA, "select public.start_discussion('punjab', 'What should Punjab fix first?', 'Tell us why', 'Punjab priorities', $1::jsonb) as id", [JSON.stringify(poll)]);
+    await fails(start(["Only one"]), /2 to 5 options/);
+    await fails(start(["Water", " water "]), /are the same/);
+    await fails(start(["Water", "https://spam.example"]), /without links/);
+    const id = (await start(["Water", "Jobs", "Drugs"]))[0]!.id;
+    const vote = (who: string | null, n: number) => as(who, "select public.vote_poll($1, $2)", [id, n]);
+    const poll = async (who: string | null) => (await as<{ poll: Record<string, unknown> | null }>(who, "select poll from public.discussion_list where id = $1", [id]))[0]?.poll;
+    await fails(vote(BOB, 1), /Not found/); // still waiting to be checked
+    expect(await as(BOB, "select public.poll_of($1) as p", [id])).toEqual([{ p: null }]);
+    expect((await as<{ body: string }>(MOD, "select body from public.moderation_queue() where target_id = $1", [id]))[0]!.body).toContain("Poll: Water / Jobs / Drugs");
+    await approve("discussions", id);
+    await fails(vote(null, 1), /permission denied/);
+    await fails(vote(UNVERIFIED, 1), /Verify your email/);
+    await fails(vote(BOB, 4), /Pick one/);
+    await vote(BOB, 1);
+    await vote(BOB, 2);
+    await vote(ADMIN, 2);
+    expect(await poll(BOB)).toMatchObject({ mine: 2, votes: 2, counts: [0, 2, 0] });
+    expect(await poll(null)).toMatchObject({ mine: null, votes: 2, counts: null });
+    await fails(as(BOB, "select * from public.poll_votes"), /permission denied/);
+    await service("update public.polls set closes_at = now() - interval '1 minute' where discussion_id = $1", [id]);
+    await fails(vote(CARA, 1), /has closed/);
+    expect(await poll(null)).toMatchObject({ counts: [0, 2, 0] });
+  });
+
+  it("counts members and what is new without showing who joined, and lets moderators describe a topic", async () => {
+    const [t] = await service<{ id: string }>("select id from public.topics where key = 'punjab priorities'");
+    await as(BOB, "select public.set_topic_follow($1, true)", [t!.id]);
+    await as(ADMIN, "select public.set_topic_follow($1, true)", [t!.id]);
+    expect(await as(null, "select member_count::int as n from public.topic_list where id = $1", [t!.id])).toEqual([{ n: 2 }]);
+    expect(await as(CARA, "select * from public.topic_follows where topic_id = $1", [t!.id])).toHaveLength(0);
+    await service("update public.topic_follows set seen_at = now() - interval '1 day' where topic_id = $1", [t!.id]);
+    expect(await as(BOB, "select name, fresh::int as fresh from public.my_topics()")).toEqual([{ name: "Punjab priorities", fresh: 1 }]);
+    await as(BOB, "select public.mark_topic_seen($1)", [t!.id]);
+    expect(await as(BOB, "select fresh::int as fresh from public.my_topics()")).toEqual([{ fresh: 0 }]);
+    expect(await as(ADMIN, "select fresh::int as fresh from public.my_topics()")).toEqual([{ fresh: 1 }]);
+    await fails(as(null, "select * from public.my_topics()"), /permission denied/);
+    await fails(as(CARA, "select public.describe_topic($1, 'Mine now')", [t!.id]), /Moderators only/);
+    await as(MOD, "select public.describe_topic($1, 'What Punjab needs, from people who know it.', 'Link a source.')", [t!.id]);
+    expect(await as(null, "select about, rules from public.topic_list where id = $1", [t!.id])).toEqual([{ about: "What Punjab needs, from people who know it.", rules: "Link a source." }]);
+  });
+
+  it("shows the most upvoted reply with a post, lifts joined topics, and leaves out muted people", async () => {
+    const [t] = await service<{ id: string }>("select id from public.topics where key = 'punjab priorities'");
+    const [d] = await service<{ id: string }>("select id from public.discussions where topic_id = $1", [t!.id]);
+    const add = async (who: string, body: string, score: number, status = "approved") => service("insert into public.replies (discussion_id, author_id, body, status, score) values ($1, $2, $3, $4, $5)", [d!.id, who, body, status, score]);
+    const top = async (who: string | null) => (await as<{ b: string | null }>(who, "select top_reply ->> 'body' as b from public.discussion_list where id = $1", [d!.id]))[0]?.b;
+    await add(MOD, "Nobody upvoted this", 0);
+    expect(await top(null)).toBeNull();
+    await add(ADMIN, "Water first", 5);
+    await add(MOD, "Jobs first", 3);
+    await add(MOD, "Held back", 99, "review");
+    expect(await top(null)).toBe("Water first");
+    await as(BOB, "select public.set_mute($1, true)", [ADMIN]);
+    expect(await top(BOB)).toBe("Jobs first");
+    await as(BOB, "select public.set_mute($1, true)", [CARA]);
+    expect(await top(BOB)).toBeUndefined();
+    await as(BOB, "select public.set_mute($1, false)", [CARA]);
+    const rank = async (who: string | null) => (await as<{ f: number }>(who, "select for_you as f from public.discussion_list where id = $1", [d!.id]))[0]!.f;
+    expect(await rank(BOB)).toBeGreaterThan((await rank(null)) + 2);
   });
 
   it("shows the moderation queue and flagged accounts to moderators only", async () => {

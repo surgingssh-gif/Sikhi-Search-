@@ -58,9 +58,9 @@ Deno.serve(async (req) => {
 
   let done = 0;
   // 1. Pending posts.
-  const discussions = (await db.from("discussions").select("id, title, body, category, topics(name)").eq("status", "pending").is("deleted_at", null).order("created_at").limit(BATCH)).data ?? [];
+  const discussions = (await db.from("discussions").select("id, title, body, category, topics(name), polls(options)").eq("status", "pending").is("deleted_at", null).order("created_at").limit(BATCH)).data ?? [];
   for (const d of discussions) {
-    const j = await judge({ kind: "discussion", title: d.title, body: d.body, category: d.category, topic: topicName(d.topics) });
+    const j = await judge({ kind: "discussion", title: d.title, body: d.body, category: d.category, topic: topicName(d.topics), poll: pollOptions(d.polls) });
     if (!j) continue;
     await record("discussion", d.id, j.result, j.cost, j.model);
     await db.from("discussions").update({ status: statusFor(j.result), status_reason: j.result.decision === "APPROVE" ? null : j.result.explanation }).eq("id", d.id).eq("status", "pending");
@@ -97,8 +97,8 @@ Deno.serve(async (req) => {
     if (last && rs.every((r) => r.created_at < last.created_at)) continue;
     let s: Submission | null = null;
     if (type === "discussion") {
-      const d = (await db.from("discussions").select("title, body, category, status, topics(name)").eq("id", id).single()).data;
-      if (d?.status === "approved") s = { kind: "discussion", title: d.title, body: d.body, category: d.category, topic: topicName(d.topics) };
+      const d = (await db.from("discussions").select("title, body, category, status, topics(name), polls(options)").eq("id", id).single()).data;
+      if (d?.status === "approved") s = { kind: "discussion", title: d.title, body: d.body, category: d.category, topic: topicName(d.topics), poll: pollOptions(d.polls) };
     } else if (type === "reply") {
       const r = (await db.from("replies").select("body, status").eq("id", id).single()).data;
       if (r?.status === "approved") s = { kind: "reply", body: r.body };
@@ -120,6 +120,12 @@ Deno.serve(async (req) => {
 function topicName(t: unknown): string | null {
   const one = Array.isArray(t) ? t[0] : t;
   return (one as { name?: string } | null)?.name ?? null;
+}
+
+/** The options of the poll joined to a discussion, if it has one. */
+function pollOptions(p: unknown): string[] | null {
+  const one = Array.isArray(p) ? p[0] : p;
+  return (one as { options?: string[] } | null)?.options ?? null;
 }
 
 /** Compares two secrets in constant time, so the check doesn't leak how much of a guess was right. */

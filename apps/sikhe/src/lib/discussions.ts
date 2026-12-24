@@ -55,6 +55,18 @@ export interface DiscussionSummary {
   /** How many different people replied in the last two days, and that weighted by how recently. */
   people_48h: number;
   trend: number;
+  /** The reply people upvoted most, if anyone upvoted one. */
+  top_reply: { id: string; author_id: string | null; body: string; score: number } | null;
+  poll: Poll | null;
+}
+
+/** A poll as this reader may see it: counts only once they have voted or it has closed. */
+export interface Poll {
+  options: string[];
+  closes_at: string;
+  mine: number | null;
+  votes: number;
+  counts: number[] | null;
 }
 
 /** What members talk about, inside the nine subjects. Members create them by posting. */
@@ -65,9 +77,12 @@ export interface ForumTopic {
   discussion_count: number;
   active_7d: number;
   last_activity_at: string;
+  member_count: number;
+  about: string | null;
+  rules: string | null;
 }
 
-export interface Discussion extends Omit<DiscussionSummary, "excerpt" | "replies_48h" | "replies_7d" | "topic_name" | "people_48h" | "trend"> {
+export interface Discussion extends Omit<DiscussionSummary, "excerpt" | "replies_48h" | "replies_7d" | "topic_name" | "people_48h" | "trend" | "top_reply" | "poll"> {
   body: string;
   status_reason: string | null;
   slow_mode_seconds: number;
@@ -111,11 +126,11 @@ export interface Profile extends Omit<PublicProfile, "is_moderator"> {
 }
 
 /**
- * trending: most different people replying lately. news: this week's stories.
- * week, top, unanswered: the orders on a topic's own page. mine: everything
- * the reader follows, by topic or one at a time.
+ * foryou: lively discussions, leaning toward the reader's topics. trending: most
+ * different people replying lately. news: this week's stories. week, top,
+ * stories: the orders on a topic's own page. mine: the topics the reader joined.
  */
-export type Listing = "latest" | "trending" | "news" | "new" | "week" | "top" | "unanswered" | "mine" | "bookmarks";
+export type Listing = "foryou" | "trending" | "news" | "new" | "week" | "top" | "stories" | "mine" | "bookmarks";
 
 /** "Trending" needs at least this many discussions with this many different people in them, so a quiet week never looks busy. */
 export const TRENDING_MIN = { discussions: 3, people: 3 };
@@ -215,22 +230,19 @@ export function useDiscussionList({ listing, category = null, topic = null, sear
       if (search.trim()) q = q.textSearch("search", search.trim(), { type: "websearch", config: "simple" });
       if (listing === "bookmarks" || listing === "mine") {
         if (!uid) return { items: [] as DiscussionSummary[], total: 0 };
-        const own = async (table: "bookmarks" | "follows" | "topic_follows", column: "discussion_id" | "topic_id") => {
-          const { data, error } = await sb.from(table).select(column).eq("user_id", uid).order("created_at", { ascending: false }).limit(200);
-          if (error) throw error;
-          return (data as unknown as Record<string, string>[]).map((r) => r[column]!);
-        };
-        const ids = await own(listing === "mine" ? "follows" : "bookmarks", "discussion_id");
-        const topics = listing === "mine" ? await own("topic_follows", "topic_id") : [];
-        if (!ids.length && !topics.length) return { items: [], total: 0 };
-        q = topics.length && ids.length ? q.or(`id.in.(${ids.join(",")}),topic_id.in.(${topics.join(",")})`) : topics.length ? q.in("topic_id", topics) : q.in("id", ids);
+        const column = listing === "mine" ? "topic_id" : "discussion_id";
+        const { data: own, error: failed } = await sb.from(listing === "mine" ? "topic_follows" : "bookmarks").select(column).eq("user_id", uid).order("created_at", { ascending: false }).limit(200);
+        if (failed) throw failed;
+        if (!own.length) return { items: [], total: 0 };
+        q = q.in(listing === "mine" ? "topic_id" : "id", (own as unknown as Record<string, string>[]).map((r) => r[column]!));
       }
+      if (listing === "foryou") q = q.order("pinned", { ascending: false }).order("for_you", { ascending: false });
       if (listing === "trending") q = q.gte("people_48h", TRENDING_MIN.people).gte("last_activity_at", daysAgo(2)).order("trend", { ascending: false });
       if (listing === "news") q = q.not("article_key", "is", null).gte("article_key", daysAgo(7).slice(0, 10)).order("replies_7d", { ascending: false });
       if (listing === "week") q = q.order("replies_7d", { ascending: false });
       if (listing === "top") q = q.order("reply_count", { ascending: false });
-      if (listing === "unanswered") q = q.eq("reply_count", 0);
-      q = q.order(listing === "new" || listing === "unanswered" ? "created_at" : "last_activity_at", { ascending: false }).range(page * size, page * size + size - 1);
+      if (listing === "stories") q = q.not("article_key", "is", null);
+      q = q.order(listing === "new" ? "created_at" : "last_activity_at", { ascending: false }).range(page * size, page * size + size - 1);
       const { data, error, count } = await q;
       if (error) throw error;
       return { items: (data ?? []) as DiscussionSummary[], total: count ?? 0 };
@@ -274,15 +286,15 @@ export function useSimilarTopics(name: string) {
   });
 }
 
-/** The topics the signed-in reader follows. Private to them. */
+/** The topics the signed-in reader joined, with how much is new in each since they last looked. Private to them. */
 export function useMyTopics(uid: string | null) {
   return useQuery({
     queryKey: ["my-topics", uid],
     enabled: !!uid,
     queryFn: async () => {
-      const { data, error } = await client().from("topic_follows").select("topic_id").eq("user_id", uid!);
+      const { data, error } = await client().rpc("my_topics");
       if (error) throw error;
-      return (data ?? []).map((r) => r.topic_id as string);
+      return (data ?? []) as { id: string; name: string; category: string; fresh: number }[];
     },
   });
 }
@@ -357,6 +369,52 @@ export function useMyMarks(discussionId: string | undefined, uid: string | null)
   });
 }
 
+/** What the reader has upvoted and saved, for a whole page of posts at once. */
+export function useMyVotes(uid: string | null) {
+  return useQuery({
+    queryKey: ["my-votes", uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const sb = client();
+      const [v, b] = await Promise.all([sb.from("votes").select("target_id").eq("user_id", uid!).eq("target_type", "discussion"), sb.from("bookmarks").select("discussion_id").eq("user_id", uid!)]);
+      for (const r of [v, b]) if (r.error) throw r.error;
+      return { voted: new Set((v.data ?? []).map((x) => x.target_id as string)), saved: new Set((b.data ?? []).map((x) => x.discussion_id as string)) };
+    },
+  });
+}
+
+/** People the reader muted or blocked, whose replies start folded away. */
+export function useHiddenPeople(uid: string | null) {
+  return useQuery({
+    queryKey: ["hidden-people", uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const sb = client();
+      const [m, b] = await Promise.all([sb.from("mutes").select("muted_id"), sb.from("blocks").select("blocked_id")]);
+      for (const r of [m, b]) if (r.error) throw r.error;
+      return new Set([...(m.data ?? []).map((x) => x.muted_id as string), ...(b.data ?? []).map((x) => x.blocked_id as string)]);
+    },
+  });
+}
+
+/** The poll on one discussion, if it has one. */
+export function usePoll(id: string | undefined) {
+  return useQuery({
+    queryKey: ["poll", id],
+    enabled: !!id,
+    queryFn: async () => {
+      const { data, error } = await client().rpc("poll_of", { p_discussion: id });
+      if (error) throw error;
+      return data as Poll | null;
+    },
+  });
+}
+
+/** Clears a topic's "new" count once the reader has opened it. */
+export async function markTopicSeen(id: string) {
+  await client().rpc("mark_topic_seen", { p_topic: id });
+}
+
 /** The related discussions: the same topic if it has one, otherwise the same subject, most recently active. */
 export function useRelated(d: Discussion | null | undefined) {
   return useQuery({
@@ -396,7 +454,7 @@ export function useDiscussionActions() {
   const refresh = () => qc.invalidateQueries();
   const m = <A,>(fn: (a: A) => Promise<unknown>) => useMutation({ mutationFn: fn, onSuccess: refresh });
   return {
-    start: m((a: { category: string; title: string; body: string; topic: string }) => rpc<string>("start_discussion", { p_category: a.category, p_title: a.title, p_body: a.body, p_topic: a.topic })),
+    start: m((a: { category: string; title: string; body: string; topic: string; poll: string[] | null }) => rpc<string>("start_discussion", { p_category: a.category, p_title: a.title, p_body: a.body, p_topic: a.topic, p_poll: a.poll })),
     startForArticle: m((a: { articleKey: string; article: ArticleSnapshot; category: string; body: string; topic: string | null }) =>
       rpc<string>("start_article_discussion", { p_article_key: a.articleKey, p_article: a.article, p_category: a.category, p_body: a.body, p_topic: a.topic }),
     ),
@@ -406,6 +464,8 @@ export function useDiscussionActions() {
     vote: m((a: { type: "discussion" | "reply"; id: string }) => rpc<boolean>("toggle_vote", { p_type: a.type, p_id: a.id })),
     follow: m((a: { id: string; on: boolean }) => rpc("set_follow", { p_discussion: a.id, p_on: a.on })),
     followTopic: m((a: { id: string; on: boolean }) => rpc("set_topic_follow", { p_topic: a.id, p_on: a.on })),
+    describeTopic: m((a: { id: string; about: string; rules: string }) => rpc("describe_topic", { p_id: a.id, p_about: a.about, p_rules: a.rules })),
+    votePoll: m((a: { id: string; choice: number }) => rpc("vote_poll", { p_discussion: a.id, p_choice: a.choice })),
     bookmark: m((a: { id: string; on: boolean }) => rpc("set_bookmark", { p_discussion: a.id, p_on: a.on })),
     report: m((a: { type: "discussion" | "reply" | "profile"; id: string; reason: string; note: string }) => rpc("report", { p_type: a.type, p_id: a.id, p_reason: a.reason, p_note: a.note || null })),
   };
@@ -449,11 +509,13 @@ export function linkify(text: string): { text: string; href?: string }[] {
   return out;
 }
 
-/** Arranges replies into threads. The first level can put the most upvoted or the newest first; answers under a reply stay in order. */
-export function thread(replies: Reply[], order: "top" | "newest" = "newest"): { reply: Reply; children: ReturnType<typeof thread> }[] {
+/** Arranges replies into threads. The first level can put the most upvoted, the newest or the most answered first; answers under a reply stay in order. */
+export function thread(replies: Reply[], order: "top" | "newest" | "active" = "newest"): { reply: Reply; children: ReturnType<typeof thread> }[] {
   const byParent = new Map<string | null, Reply[]>();
   for (const r of replies) byParent.set(r.parent_id, [...(byParent.get(r.parent_id) ?? []), r]);
   const build = (parent: string | null): ReturnType<typeof thread> => (byParent.get(parent) ?? []).map((reply) => ({ reply, children: build(reply.id) }));
   const first = build(null);
+  const size = (n: { children: ReturnType<typeof thread> }): number => n.children.reduce((s, c) => s + 1 + size(c), 0);
+  if (order === "active") return first.sort((a, b) => size(b) - size(a) || b.reply.score - a.reply.score);
   return order === "top" ? first.sort((a, b) => b.reply.score - a.reply.score || a.reply.created_at.localeCompare(b.reply.created_at)) : first.reverse();
 }

@@ -805,7 +805,7 @@ function Below({ news, wide, narrow }: { news: ReturnType<typeof belowPlan>; wid
 
 
 /** A small picture beside a compact story. */
-export function Thumb({ image, width, aspect }: { image: NonNullable<FrontImage>; width: number; aspect: number }) {
+export function Thumb({ image, width, aspect }: { image: { file: string; alt: string }; width: number | `${number}%`; aspect: number }) {
   const { colors } = useTheme();
   return (
     <View style={{ width }}>

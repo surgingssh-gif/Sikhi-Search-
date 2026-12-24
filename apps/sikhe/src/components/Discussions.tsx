@@ -111,7 +111,7 @@ export function DiscussionRow({ d, author, compact = false }: { d: DiscussionSum
           <>
             <View style={{ flexDirection: "row", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
               {d.pinned && <Label color={colors.ink}>Pinned</Label>}
-              <Label>{categoryName(d.category)}</Label>
+              <Label>{d.topic_name ?? categoryName(d.category)}</Label>
               {d.article && <Label color={colors.inkFaint}>On the article</Label>}
               {d.locked && <Label color={colors.inkFaint}>Locked</Label>}
             </View>

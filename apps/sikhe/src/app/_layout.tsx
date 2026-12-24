@@ -108,6 +108,8 @@ function Root() {
         <Stack.Screen name="discussions/index" />
         <Stack.Screen name="discussions/new" />
         <Stack.Screen name="discussions/[id]" />
+        <Stack.Screen name="discussions/topics" />
+        <Stack.Screen name="discussions/topic/[id]" />
         <Stack.Screen name="account" />
         <Stack.Screen name="admin" />
       </Stack>

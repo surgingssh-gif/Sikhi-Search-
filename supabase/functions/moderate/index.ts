@@ -58,9 +58,9 @@ Deno.serve(async (req) => {
 
   let done = 0;
   // 1. Pending posts.
-  const discussions = (await db.from("discussions").select("id, title, body, category").eq("status", "pending").is("deleted_at", null).order("created_at").limit(BATCH)).data ?? [];
+  const discussions = (await db.from("discussions").select("id, title, body, category, topics(name)").eq("status", "pending").is("deleted_at", null).order("created_at").limit(BATCH)).data ?? [];
   for (const d of discussions) {
-    const j = await judge({ kind: "discussion", title: d.title, body: d.body, category: d.category });
+    const j = await judge({ kind: "discussion", title: d.title, body: d.body, category: d.category, topic: topicName(d.topics) });
     if (!j) continue;
     await record("discussion", d.id, j.result, j.cost, j.model);
     await db.from("discussions").update({ status: statusFor(j.result), status_reason: j.result.decision === "APPROVE" ? null : j.result.explanation }).eq("id", d.id).eq("status", "pending");
@@ -97,8 +97,8 @@ Deno.serve(async (req) => {
     if (last && rs.every((r) => r.created_at < last.created_at)) continue;
     let s: Submission | null = null;
     if (type === "discussion") {
-      const d = (await db.from("discussions").select("title, body, category, status").eq("id", id).single()).data;
-      if (d?.status === "approved") s = { kind: "discussion", title: d.title, body: d.body, category: d.category };
+      const d = (await db.from("discussions").select("title, body, category, status, topics(name)").eq("id", id).single()).data;
+      if (d?.status === "approved") s = { kind: "discussion", title: d.title, body: d.body, category: d.category, topic: topicName(d.topics) };
     } else if (type === "reply") {
       const r = (await db.from("replies").select("body, status").eq("id", id).single()).data;
       if (r?.status === "approved") s = { kind: "reply", body: r.body };
@@ -115,6 +115,12 @@ Deno.serve(async (req) => {
 
   return Response.json({ screened: done, spent_today_usd: Number(spent.toFixed(4)), budget_usd: budget });
 });
+
+/** The name of the topic joined to a discussion (typed as a list, sent as one object). */
+function topicName(t: unknown): string | null {
+  const one = Array.isArray(t) ? t[0] : t;
+  return (one as { name?: string } | null)?.name ?? null;
+}
 
 /** Compares two secrets in constant time, so the check doesn't leak how much of a guess was right. */
 function sameSecret(given: string, expected: string): boolean {

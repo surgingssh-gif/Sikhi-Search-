@@ -9,7 +9,7 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
+const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql", "20261224000003_topics.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
 
 const AUTH_STUB = `
 create role anon nologin;
@@ -27,6 +27,8 @@ const BOB = "00000000-0000-4000-8000-00000000000b";
 const MOD = "00000000-0000-4000-8000-00000000000c";
 const ADMIN = "00000000-0000-4000-8000-00000000000d";
 const UNVERIFIED = "00000000-0000-4000-8000-00000000000e";
+const CARA = "00000000-0000-4000-8000-0000000000c1";
+const DEV = "d1000000-0000-4000-8000-0000000000d1";
 
 let db: PGlite;
 
@@ -48,13 +50,15 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(AUTH_STUB);
   for (const m of MIGRATIONS) await db.exec(await readFile(m, "utf8"));
-  for (const [id, confirmed] of [[ALICE, true], [BOB, true], [MOD, true], [ADMIN, true], [UNVERIFIED, false]] as const)
+  for (const [id, confirmed] of [[ALICE, true], [BOB, true], [MOD, true], [ADMIN, true], [UNVERIFIED, false], [CARA, true], [DEV, true]] as const)
     await service(`insert into auth.users (id, email, email_confirmed_at) values ($1, $2, ${confirmed ? "now()" : "null"})`, [id, `${id.slice(-1)}@example.test`]);
   await as(ALICE, "select public.save_profile('alice', 'Alice K')");
   await as(BOB, "select public.save_profile('bob')");
   await as(MOD, "select public.save_profile('mod_one')");
   await as(ADMIN, "select public.save_profile('admin_one')");
   await as(UNVERIFIED, "select public.save_profile('newcomer')");
+  await as(CARA, "select public.save_profile('cara')");
+  await as(DEV, "select public.save_profile('dev_one')");
   await service(`update public.profiles set role = 'moderator' where id = $1`, [MOD]);
   await service(`update public.profiles set role = 'admin' where id = $1`, [ADMIN]);
 }, 60_000);
@@ -195,6 +199,81 @@ describe("Discussions database", () => {
     await as(ALICE, "select public.delete_my_profile()");
     expect(await service("select author_id from public.discussions where id = $1", [id])).toEqual([{ author_id: null }]);
     expect(await service("select username like 'deleted_%' as gone, display_name from public.profiles where id = $1", [ALICE])).toEqual([{ gone: true, display_name: null }]);
+  });
+
+  it("lets members create topics by posting, public only once a post in them is approved", async () => {
+    const start = async (uid: string, topic: string, title: string) => (await as<{ id: string }>(uid, "select public.start_discussion('politics', $1, 'What do people think?', $2) as id", [title, topic]))[0]!.id;
+    const a = await start(CARA, "The Nijjar case", "Will there ever be a trial?");
+    expect(await as(null, "select name from public.topic_list")).toHaveLength(0);
+    expect(await as(DEV, "select name from public.topics where key = 'nijjar case'")).toHaveLength(0);
+    expect(await as(MOD, "select title from public.moderation_queue() where target_id = $1", [a])).toEqual([{ title: "Will there ever be a trial? (topic: The Nijjar case)" }]);
+    // The same name in another spelling is the same topic, and takes the topic's subject.
+    const [b] = await as<{ id: string }>(DEV, "select public.start_discussion('general', 'Secret evidence in the trial', 'Text', '  NIJJAR   case! ') as id");
+    await approve("discussions", b!.id);
+    expect(await as(null, "select name, category, discussion_count::int as n from public.topic_list")).toEqual([{ name: "The Nijjar case", category: "politics", n: 1 }]);
+    expect(await as(null, "select category, topic_name from public.discussion_list where id = $1", [b!.id])).toEqual([{ category: "politics", topic_name: "The Nijjar case" }]);
+    await approve("discussions", a);
+    expect(await as(null, "select discussion_count::int as n from public.topic_list")).toEqual([{ n: 2 }]);
+    // Near matches are offered; the creator is never shown.
+    expect((await as<{ name: string }>(null, "select name from public.similar_topics('Hardeep Nijjar')")).map((t) => t.name)).toEqual(["The Nijjar case"]);
+    expect(await as(null, "select name from public.similar_topics('100%')")).toHaveLength(0);
+    await fails(as(DEV, "select created_by from public.topics"), /permission denied/);
+    // A topic goes with its posts.
+    await service("update public.discussions set status = 'blocked' where topic_id is not null");
+    expect(await as(null, "select name from public.topic_list")).toHaveLength(0);
+    await service("update public.discussions set status = 'approved' where topic_id is not null");
+  });
+
+  it("keeps Gurmukhi topic names whole, and refuses bad names, floods and direct writes", async () => {
+    expect(await service("select public.topic_key('ਨਿਤਨੇਮ ਦੀ ਬਾਣੀ') as k")).toEqual([{ k: "ਨਿਤਨੇਮ ਦੀ ਬਾਣੀ" }]);
+    const start = (topic: string) => as(DEV, "select public.start_discussion('sikhi', 'A question for everyone', 'Text', $1)", [topic]);
+    await fails(start("x".repeat(41)), /2 to 40/);
+    await fails(start("!!!"), /2 to 40/);
+    await fails(start("https://spam.example"), /cannot be a link/);
+    for (const t of ["Nitnem", "ਕੀਰਤਨ", "Langar seva"]) await start(t);
+    await fails(start("A fourth new one"), /most new topics allowed today/);
+    await start("nitnem"); // an existing topic is still fine
+    await fails(as(DEV, "insert into public.topics (name, key, category, status) values ('Sneaky', 'sneaky', 'general', 'approved')"), /permission denied/);
+    await fails(as(DEV, "select public.resolve_topic($1, 'Sneaky', 'general')", [DEV]), /permission denied/);
+    await fails(as(null, "select public.start_discussion('sikhi', 'Anonymous person posting', 'Hello', 'Nitnem')"), /permission denied/);
+  });
+
+  it("ranks trending by how many different people replied lately, not by how many replies", async () => {
+    const ids: string[] = [];
+    for (const title of ["Two people going back and forth", "Several people taking part"])
+      ids.push((await service<{ id: string }>("insert into public.discussions (author_id, category, title, body, status) values ($1, 'general', $2, 'x', 'approved') returning id", [MOD, title]))[0]!.id);
+    const reply = (d: string, who: string, hours: number) => service(`insert into public.replies (discussion_id, author_id, body, status, created_at) values ($1, $2, 'x', 'approved', now() - make_interval(hours => $3))`, [d, who, hours]);
+    for (let n = 0; n < 10; n++) await reply(ids[0]!, n % 2 ? BOB : DEV, 1);
+    for (const who of [BOB, DEV, CARA, ADMIN]) await reply(ids[1]!, who, 2);
+    const rows = await as<{ id: string; people: number; replies: number }>(null, "select id, people_48h::int as people, replies_48h::int as replies from public.discussion_list where id = any($1) order by trend desc", [ids]);
+    expect(rows).toEqual([{ id: ids[1], people: 4, replies: 4 }, { id: ids[0], people: 2, replies: 10 }]);
+    await service("update public.replies set created_at = now() - interval '3 days' where discussion_id = $1", [ids[1]]);
+    expect(await as(null, "select trend from public.discussion_list where id = $1", [ids[1]])).toEqual([{ trend: 0 }]);
+  });
+
+  it("lets people follow topics privately, and only moderators merge, rename or remove them", async () => {
+    const id = async (key: string) => (await service<{ id: string }>("select id from public.topics where key = $1", [key]))[0]!.id;
+    await service("update public.discussions set status = 'approved' where topic_id is not null");
+    const [nijjar, nitnem, langar] = [await id("nijjar case"), await id("nitnem"), await id("langar seva")];
+    await as(DEV, "select public.set_topic_follow($1, true)", [langar]);
+    expect(await as(BOB, "select topic_id from public.topic_follows")).toHaveLength(0);
+    await fails(as(null, "select public.set_topic_follow($1, true)", [langar]), /permission denied/);
+    await fails(as(DEV, "select public.edit_topic($1, 'I would like it gone', p_remove => true)", [nijjar]), /Moderators only/);
+    await fails(as(MOD, "select public.edit_topic($1, 'no', p_remove => true)", [nijjar]), /short reason/);
+    await as(MOD, "select public.edit_topic($1, 'Same thing as Nitnem here', p_merge_into => $2)", [langar, nitnem]);
+    expect(await as(DEV, "select topic_id from public.topic_follows")).toEqual([{ topic_id: nitnem }]);
+    // The merged name now leads to the topic it was merged into.
+    const [d] = await as<{ id: string }>(MOD, "select public.start_discussion('general', 'Posting under the old name', 'x', 'Langar Seva') as id");
+    expect(await service("select topic_id from public.discussions where id = $1", [d!.id])).toEqual([{ topic_id: nitnem }]);
+    await as(MOD, "select public.edit_topic($1, 'Clearer name for readers', p_name => 'Bhai Hardeep Singh Nijjar')", [nijjar]);
+    expect((await as<{ name: string }>(null, "select name from public.similar_topics('the Nijjar case')")).map((t) => t.name)).toEqual(["Bhai Hardeep Singh Nijjar"]);
+    await as(MOD, "select public.edit_topic($1, 'Taken down as a test here', p_remove => true)", [nijjar]);
+    await fails(as(MOD, "select public.start_discussion('general', 'Bringing it back again', 'x', 'Bhai Hardeep Singh Nijjar')"), /not available/);
+    expect((await as(ADMIN, "select action from public.audit_log where action = 'topic.edit'")).length).toBe(3);
+    // Deleting an account forgets which topics it created and followed.
+    await as(DEV, "select public.delete_my_profile()");
+    expect(await service("select id from public.topics where created_by = $1", [DEV])).toHaveLength(0);
+    expect(await service("select topic_id from public.topic_follows where user_id = $1", [DEV])).toHaveLength(0);
   });
 
   it("shows the moderation queue and flagged accounts to moderators only", async () => {

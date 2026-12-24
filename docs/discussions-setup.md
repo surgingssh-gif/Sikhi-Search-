@@ -32,8 +32,8 @@ supabase link --project-ref <ref>
 supabase db push
 ```
 
-This applies `supabase/migrations/20261221000001_discussions.sql` and
-`20261221000002_moderation.sql`: the tables, row-level security, the
+This applies `supabase/migrations/20261221000001_discussions.sql`,
+`20261221000002_moderation.sql` and `20261224000003_topics.sql` (topics members create): the tables, row-level security, the
 functions every action goes through, and `posting_mode = 'off'`. (Or paste the
 two files, in order, into the SQL editor.)
 

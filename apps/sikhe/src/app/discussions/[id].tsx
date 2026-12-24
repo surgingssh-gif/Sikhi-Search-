@@ -5,15 +5,15 @@ import {
   BetaNote,
   Byline,
   Composer,
-  DiscussionList,
   DiscussionsClosed,
-  Head,
   Label,
   PostBody,
   ReportForm,
   StatusNote,
   TextAction,
 } from "@/components/Discussions";
+import { articleImage, ForumRow, MoreLink, SectionHead, Tabs, topicHref } from "@/components/Forum";
+import { Thumb } from "@/components/Magazine";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { ErrorState, Loading } from "@/components/ui";
@@ -28,6 +28,8 @@ import {
   useMyProfile,
   useRelated,
   useReplies,
+  useDiscussionList,
+  useForumTopics,
   useSession,
   type PublicProfile,
   type Reply,
@@ -54,6 +56,9 @@ function DiscussionPage() {
   const replies = useReplies(id);
   const marks = useMyMarks(id, uid);
   const related = useRelated(d.data);
+  const topics = useForumTopics({ ids: d.data?.topic_id ? [d.data.topic_id] : [] });
+  const active = useDiscussionList({ listing: "week", uid, size: 6 });
+  const [order, setOrder] = useState<"top" | "newest">("top");
   const authors = useAuthors([d.data?.author_id ?? null, ...(replies.data ?? []).map((r) => r.author_id), ...(related.data ?? []).map((r) => r.author_id)]);
   const actions = useDiscussionActions();
   const [reporting, setReporting] = useState(false);
@@ -73,6 +78,9 @@ function DiscussionPage() {
     );
 
   const disc = d.data;
+  const topic = topics.data?.items[0];
+  const same = (disc.topic_id ? related.data ?? [] : []).slice(0, 3);
+  const others = (active.data?.items ?? []).filter((r) => r.id !== disc.id && !same.some((x) => x.id === r.id)).slice(0, 4);
   const mine = !!uid && disc.author_id === uid;
   const act = async (f: () => Promise<unknown>) => {
     setError(null);
@@ -97,12 +105,13 @@ function DiscussionPage() {
           <BetaNote />
           <View style={{ gap: SPACE.sm }}>
             <View style={{ flexDirection: "row", gap: SPACE.sm, flexWrap: "wrap" }}>
-              <Label>{categoryName(disc.category)}</Label>
+              <TextAction label="Discussions" onPress={() => router.push("/discussions")} />
+              <TextAction label={`› ${topic?.name ?? categoryName(disc.category)}`} accessibilityLabel={topic?.name ?? categoryName(disc.category)} onPress={() => router.push((topic ? `/discussions/topic/${topic.id}` : `/discussions/topics?subject=${disc.category}`) as never)} />
               {disc.pinned && <Label color={colors.ink}>Pinned</Label>}
               {disc.locked && <Label color={colors.inkFaint}>Locked</Label>}
               {disc.slow_mode_seconds > 0 && <Label color={colors.inkFaint}>Slow mode</Label>}
             </View>
-            <Text style={{ fontFamily: FONT.display, fontSize: wide ? 32 : 26, lineHeight: wide ? 38 : 31, letterSpacing: -0.3 }} accessibilityRole="header">
+            <Text style={{ fontFamily: FONT.display, fontSize: wide ? 28 : 23, lineHeight: wide ? 35 : 29, letterSpacing: -0.2 }} accessibilityRole="header">
               {disc.title}
             </Text>
             <Byline author={disc.author_id ? authors.data?.get(disc.author_id) : undefined} authorId={disc.author_id} at={disc.created_at} edited={disc.edited_at} />
@@ -111,9 +120,11 @@ function DiscussionPage() {
 
           {disc.article && (
             <View style={[styles.article, { borderColor: colors.line }]}>
-              <Text variant="label">The article</Text>
-              <TextAction label={disc.article.headline} onPress={() => router.push(disc.article!.url as never)} />
-              {!!disc.article.published && <Text variant="meta" color="inkFaint">Published {disc.article.published}</Text>}
+              {articleImage(disc.article) ? <Thumb image={articleImage(disc.article)!} width={104} aspect={1.6} /> : null}
+              <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                <Text style={{ fontFamily: FONT.headline, fontSize: 15, lineHeight: 20 }}>{disc.article.headline}</Text>
+                {disc.article_key ? <MoreLink label="Read the story" onPress={() => router.push(`/issue/${disc.article_key}` as never)} /> : null}
+              </View>
             </View>
           )}
 
@@ -131,7 +142,7 @@ function DiscussionPage() {
               }}
             />
           ) : (
-            <PostBody text={disc.body} size={16.5} />
+            <PostBody text={disc.body} size={16} />
           )}
 
           <View style={[styles.bar, { borderColor: colors.line }]}>
@@ -155,29 +166,40 @@ function DiscussionPage() {
           {error && <Text variant="meta" style={{ color: colors.danger }} accessibilityLiveRegion="polite">{error}</Text>}
 
           <View style={{ gap: SPACE.md }}>
-            <Head title={disc.reply_count === 1 ? "1 reply" : `${disc.reply_count} replies`} />
+            {disc.status === "approved" && !disc.locked ? (
+              uid ? (
+                <Composer placeholder="What do you think?" submitLabel="Reply" onSubmit={(body) => actions.reply.mutateAsync({ discussion: disc.id, parent: null, body })} />
+              ) : (
+                <View style={{ backgroundColor: colors.sunken, padding: SPACE.lg }}><TextAction label="Sign in to reply ›" onPress={() => router.push("/account")} /></View>
+              )
+            ) : disc.locked ? (
+              <Text variant="small" color="inkFaint">This discussion is locked: no new replies.</Text>
+            ) : null}
+            <SectionHead title={disc.reply_count === 1 ? "1 reply" : `${disc.reply_count} replies`} />
+            {disc.reply_count > 1 ? <Tabs tabs={[{ key: "top", label: "Top" }, { key: "newest", label: "Newest" }]} value={order} onChange={setOrder} /> : null}
             {replies.isPending ? (
               <Loading />
             ) : replies.error ? (
               <ErrorState message={messageOf(replies.error)} onRetry={() => replies.refetch()} />
             ) : (
-              <Threads nodes={thread(replies.data)} authors={authors.data} uid={uid} isMod={isMod} voted={marks.data?.voted} locked={disc.locked} discussionId={disc.id} />
+              <Threads nodes={thread(replies.data, order)} authors={authors.data} uid={uid} isMod={isMod} voted={marks.data?.voted} locked={disc.locked} discussionId={disc.id} />
             )}
-            {disc.status === "approved" && !disc.locked ? (
-              uid ? (
-                <Composer placeholder="Add a reply" submitLabel="Reply" onSubmit={(body) => actions.reply.mutateAsync({ discussion: disc.id, parent: null, body })} />
-              ) : (
-                <TextAction label="Sign in to reply ›" onPress={() => router.push("/account")} />
-              )
-            ) : disc.locked ? (
-              <Text variant="small" color="inkFaint">This discussion is locked: no new replies.</Text>
-            ) : null}
           </View>
         </View>
 
-        <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : "100%", gap: SPACE.xs }}>
-          <Head title="Related discussions" />
-          <DiscussionList items={related.data ?? []} authors={authors.data} compact empty="Nothing related yet." />
+        <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : "100%", gap: SPACE.xl }}>
+          {topic && same.length ? (
+            <View>
+              <SectionHead title={`More in ${topic.name}`} link={topic.discussion_count > same.length + 1 ? "All" : undefined} href={topicHref(topic.id)} />
+              {same.map((r, n) => <ForumRow key={r.id} d={{ ...r, excerpt: "", article: null }} first={n === 0} inTopic />)}
+            </View>
+          ) : null}
+          {others.length ? (
+            <View>
+              <SectionHead title="Also being discussed" />
+              {others.map((r, n) => <ForumRow key={r.id} d={{ ...r, excerpt: "", article: null }} first={n === 0} />)}
+            </View>
+          ) : null}
         </View>
       </View>
     </Screen>
@@ -253,6 +275,6 @@ function ReplyView({ node, authors, uid, isMod, voted, locked, discussionId }: {
 }
 
 const styles = StyleSheet.create({
-  article: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: SPACE.sm, gap: 4 },
+  article: { flexDirection: "row", gap: SPACE.md + 2, alignItems: "flex-start", borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: SPACE.md },
   bar: { flexDirection: "row", gap: SPACE.lg, flexWrap: "wrap", borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: SPACE.sm },
 });

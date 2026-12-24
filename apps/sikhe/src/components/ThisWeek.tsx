@@ -158,6 +158,42 @@ function Results({ query, first }: { query: string; first: string | null }) {
   );
 }
 
+/** The week's stories as four pictures and headlines, for another page. Nothing while there's no list yet. */
+export function WeekStories({ title }: { title: string }) {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const narrow = width < NARROW;
+  const week = useWeek();
+  const issues = useEditionsOn(week.data?.stories.map((s) => s.date) ?? []);
+  const stories = (week.data?.stories ?? []).flatMap((s) => {
+    const article = issues.editions.find((e) => e.date === s.date)?.articles.find((a) => a.slug === s.slug);
+    return article ? [{ ...s, article, image: imageOf(article) }] : [];
+  }).slice(0, 4);
+  if (!stories.length) return null;
+  return (
+    <View style={{ gap: SPACE.md }}>
+      <View style={{ borderTopWidth: 1.5, borderTopColor: colors.ink, paddingTop: SPACE.md }}>
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 18, lineHeight: 24, color: colors.ink }}>{title}</Text>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: narrow ? "wrap" : "nowrap", gap: narrow ? SPACE.lg : 22 }}>
+        {stories.map((s) => (
+          <View key={s.slug} style={narrow ? { width: "47%" } : { flex: 1, minWidth: 0 }}>
+            <RowLink href={articleHref(s.date, s.slug)}>
+              {(hovered) => (
+                <View style={{ gap: 6 }}>
+                  {s.image ? <Thumb image={s.image} width="100%" aspect={narrow ? 1.6 : 2.2} /> : null}
+                  <Headline size={15} hovered={hovered}>{s.article.headline}</Headline>
+                  <Small label={s.article.kicker}>{dayLabel(s.date)}</Small>
+                </View>
+              )}
+            </RowLink>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export function ThisWeek() {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();

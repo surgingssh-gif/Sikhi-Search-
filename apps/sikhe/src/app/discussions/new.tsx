@@ -4,8 +4,9 @@ import { StyleSheet, TextInput, View } from "react-native";
 import { Composer, DiscussionsClosed, TextAction } from "@/components/Discussions";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
+import { useDebounced } from "@/components/SearchBox";
 import { Loading } from "@/components/ui";
-import { CATEGORIES, useDiscussionActions, usePostingMode, useSession, type ArticleSnapshot } from "@/lib/discussions";
+import { CATEGORIES, categoryName, useSimilarTopics, useDiscussionActions, usePostingMode, useSession, type ArticleSnapshot } from "@/lib/discussions";
 import { discussionsEnabled } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
@@ -15,14 +16,16 @@ import { FONT, SPACE } from "@/theme/tokens";
  * (opened from the article with its key and details in the address).
  */
 export default function NewDiscussionScreen() {
-  const params = useLocalSearchParams<{ article?: string; headline?: string; kicker?: string; image?: string; published?: string; category?: string }>();
+  const params = useLocalSearchParams<{ article?: string; headline?: string; kicker?: string; image?: string; published?: string; category?: string; topic?: string }>();
   const { colors } = useTheme();
   const { uid, ready, verified } = useSession();
   const mode = usePostingMode();
   const { start, startForArticle } = useDiscussionActions();
   const forArticle = params.article && params.headline ? params.article : null;
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<string>(params.category && CATEGORIES.some((c) => c.slug === params.category) ? params.category : forArticle ? "diaspora" : "general");
+  const [topic, setTopic] = useState(params.topic ?? "");
+  const similar = useSimilarTopics(useDebounced(topic.trim(), 250));
+  const [category, setCategory] = useState<string>(params.category && CATEGORIES.some((c) => c.slug === params.category) ? params.category : forArticle ? "diaspora" : "");
 
   if (!discussionsEnabled) return <Screen masthead title="Start a discussion"><DiscussionsClosed /></Screen>;
   if (!ready) return <Screen masthead title="Start a discussion"><Loading /></Screen>;
@@ -35,6 +38,10 @@ export default function NewDiscussionScreen() {
         </View>
       </Screen>
     );
+
+  // The topic already exists when a suggestion has this name, whatever the capitals or a leading "the".
+  const plain = (t: string) => t.trim().toLowerCase().replace(/^the /, "").replace(/\s+/g, " ");
+  const existing = similar.data?.find((t) => plain(t.name) === plain(topic));
 
   const article: ArticleSnapshot | null = forArticle
     ? { headline: params.headline!, kicker: params.kicker ?? null, image: params.image ?? null, published: params.published ?? "", url: `/issue/${forArticle}` }
@@ -65,13 +72,41 @@ export default function NewDiscussionScreen() {
           </View>
         )}
         <View style={{ gap: 6 }}>
-          <Text variant="label">Category</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.md }}>
-            {CATEGORIES.map((c) => (
-              <TextAction key={c.slug} label={c.name} active={category === c.slug} onPress={() => setCategory(c.slug)} />
-            ))}
-          </View>
+          <Text variant="label">Topic</Text>
+          <TextInput
+            value={topic}
+            onChangeText={(t) => setTopic(t.slice(0, 40))}
+            placeholder="What it's about, like Nitnem or Trucking"
+            placeholderTextColor={colors.inkFaint}
+            accessibilityLabel="Topic"
+            style={[styles.title, { borderColor: colors.line, color: colors.ink, fontSize: 16, fontFamily: /[\u0A00-\u0A7F]/.test(topic) ? FONT.gurmukhi : FONT.serif }]}
+          />
+          {existing ? (
+            <Text variant="meta" color="inkSoft">
+              Goes under {existing.name}, in {categoryName(existing.category)}: {existing.discussion_count} {existing.discussion_count === 1 ? "discussion" : "discussions"} so far.
+            </Text>
+          ) : topic.trim().length >= 2 && similar.data ? (
+            <View style={{ gap: 6 }}>
+              {similar.data.length ? (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.md, alignItems: "baseline" }}>
+                  <Text variant="meta" color="inkSoft">Already here:</Text>
+                  {similar.data.map((t) => <TextAction key={t.id} label={`${t.name} (${t.discussion_count})`} onPress={() => setTopic(t.name)} />)}
+                </View>
+              ) : null}
+              <Text variant="meta" color="inkSoft">“{topic.trim()}” will be a new topic, created with your post.</Text>
+            </View>
+          ) : null}
         </View>
+        {!existing && (
+          <View style={{ gap: 6 }}>
+            <Text variant="label">Subject</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.md }}>
+              {CATEGORIES.map((c) => (
+                <TextAction key={c.slug} label={c.name} active={category === c.slug} onPress={() => setCategory(c.slug)} />
+              ))}
+            </View>
+          </View>
+        )}
         <Composer
           placeholder={article ? "Start the conversation: what stood out to you?" : "Your opening post. Add sources as links where you can."}
           submitLabel="Post discussion"
@@ -79,11 +114,13 @@ export default function NewDiscussionScreen() {
           note="Plain text. Links are shown as links. Leave a blank line between paragraphs."
           onSubmit={async (body) => {
             if (article) {
-              const id = await startForArticle.mutateAsync({ articleKey: forArticle!, article, category, body });
+              const id = await startForArticle.mutateAsync({ articleKey: forArticle!, article, category, body, topic: topic.trim() || null });
               router.replace(`/discussions/${id}`);
             } else {
               if (title.trim().length < 8) throw new Error("Give the discussion a title of at least 8 characters.");
-              const id = await start.mutateAsync({ category, title: title.trim(), body });
+              if (!existing && !category) throw new Error("Choose a subject for the new topic.");
+              if (topic.trim().length < 2) throw new Error("Add a topic: pick one that exists, or name a new one.");
+              const id = await start.mutateAsync({ category: existing?.category ?? category, title: title.trim(), body, topic: topic.trim() });
               router.replace(`/discussions/${id}`);
             }
           }}

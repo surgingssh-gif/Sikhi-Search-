@@ -43,7 +43,7 @@ export function SearchBox({ value, onChange, placeholder, label, outlined = fals
 const styles = StyleSheet.create({
   search: { flexDirection: "row", alignItems: "center", gap: SPACE.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md },
   // Stands out by its ink outline, not its size.
-  outlined: { borderWidth: 1, borderRadius: 0, width: "100%", maxWidth: 560 },
+  outlined: { borderWidth: 1, borderRadius: 0 },
   outlinedInput: { paddingVertical: 9 },
   input: { flex: 1, fontSize: 16, paddingVertical: SPACE.md, outlineStyle: "none" } as never,
 });

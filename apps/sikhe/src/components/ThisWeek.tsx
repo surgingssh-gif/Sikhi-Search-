@@ -188,15 +188,16 @@ export function ThisWeek() {
   const others = topics.filter((t) => !follows.followed?.[t.id]);
   return (
     <View style={{ gap: SPACE.xl }}>
-      <View style={{ gap: SPACE.lg }}>
-        <View style={{ gap: 2 }}>
+      {/* The search sits beside the title, over the lead story's headline. */}
+      <View style={narrow ? { gap: SPACE.lg } : { flexDirection: "row", alignItems: "flex-start", gap: width >= WIDE ? SPACE.xxl + 4 : SPACE.xl }}>
+        <View style={[{ gap: 2 }, !narrow && { flex: 1.2, minWidth: 0 }]}>
           <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 30, lineHeight: 38, color: colors.ink }}>{searching ? "Past news" : "This Week"}</Text>
           <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft }}>
             {searching ? `Everything Sikhe has published${first ? ` since ${shortDay(first)}` : ""}` : `The news that mattered most${week.data ? `, ${shortDay(week.data.from)} to ${shortDay(week.data.to)}` : ""}`}
           </Text>
         </View>
-        <View style={{ gap: SPACE.sm + 2 }}>
-          <SearchBox outlined value={query} onChange={setQuery} placeholder={narrow ? "Search all past news" : "Search all past news: a name, a place or an event"} label="Search past news" />
+        <View style={[{ gap: SPACE.sm }, !narrow && { flex: 1, minWidth: 0 }]}>
+          <SearchBox outlined value={query} onChange={setQuery} placeholder="Search all past news" label="Search past news" />
           {searching ? null : (
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: SPACE.lg, rowGap: SPACE.xs }}>
               <Small>Try</Small>

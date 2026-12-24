@@ -11,6 +11,7 @@ import { outletName } from "./StoryCard";
 import { ArticleDiscussion, MostDiscussed, TextAction } from "./Discussions";
 import { DIASPORA_REGIONS, fileStory, type Filing, PUNJAB_TOPICS } from "@/lib/desks";
 import { Text } from "./Text";
+import { FollowStory } from "./Topics";
 
 /**
  * The day's paper, set like a printed broadsheet. The front page has a
@@ -1211,6 +1212,7 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
       <View style={column}>
         {!beside && keyPoints(false)}
         {article.paragraphs.map((p, n) => paragraph(p, n))}
+        <FollowStory article={article} />
 
         <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl, marginTop: SPACE.md, gap: SPACE.md }}>
           <Text style={[label, { color: colors.ink }]}>{`Sources  ·  ${article.sources.length}`}</Text>

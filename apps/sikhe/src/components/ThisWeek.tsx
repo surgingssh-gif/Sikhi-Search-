@@ -3,8 +3,8 @@ import { matchScore, searchStories } from "@ask-sikhi/core/search";
 import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import { friendlyError, useEditions, useEditionsOn, useSearchIndex, useWeek } from "@/lib/api";
-import { TOPICS, useFollowed } from "@/lib/topics";
+import { friendlyError, useEditions, useEditionsOn, useSearchIndex, useTopics, useWeek } from "@/lib/api";
+import { useFollowed } from "@/lib/topics";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
 import { articleHref, clampWords, dayLabel, FrontPicture, imageOf, PaperNote, Thumb } from "./Magazine";
@@ -164,6 +164,7 @@ export function ThisWeek() {
   const narrow = width < NARROW;
   const { q, topic } = useLocalSearchParams<{ q?: string; topic?: string }>();
   const follows = useFollowed();
+  const { data: ongoing } = useTopics();
   const [query, setQuery] = useState(q ?? "");
   const settled = useDebounced(query.trim(), 300);
   const week = useWeek();
@@ -181,8 +182,10 @@ export function ThisWeek() {
   }, [q]);
   const searching = settled.length >= 2;
   if (topic && !searching) return <TopicPage id={topic} follows={follows} />;
-  const mine = TOPICS.filter((t) => follows.followed?.[t.id]);
-  const others = TOPICS.filter((t) => !follows.followed?.[t.id]);
+  // Those with the newest developments first.
+  const topics = follows.followed ? [...(ongoing ?? [])].sort((a, b) => b.changed.localeCompare(a.changed)) : [];
+  const mine = topics.filter((t) => follows.followed?.[t.id]);
+  const others = topics.filter((t) => !follows.followed?.[t.id]);
   return (
     <View style={{ gap: SPACE.xl }}>
       <View style={{ gap: SPACE.lg }}>

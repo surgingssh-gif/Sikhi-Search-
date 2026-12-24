@@ -15,6 +15,7 @@
  */
 import { adoptArt } from "./adopt-art";
 import { adoptArticles } from "./adopt-articles";
+import { updateTopicFile } from "./topics";
 import { updateSearch, updateWeek } from "./week";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { jantriIcs } from "@ask-sikhi/core/calendar";
@@ -235,6 +236,12 @@ try {
   if (llm) await updateWeek(editionsDir, llm, (m) => console.log(m));
 } catch (err) {
   console.error("The week's stories couldn't be chosen:", err);
+}
+// The ongoing stories readers follow: checked for news once per issue.
+try {
+  if (llm) await updateTopicFile(editionsDir, llm, (m) => console.log(m));
+} catch (err) {
+  console.error("The ongoing stories couldn't be checked:", err);
 }
 try {
   console.log(`${await updateSearch(editionsDir)} articles can be searched.`);

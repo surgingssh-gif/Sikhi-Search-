@@ -26,7 +26,10 @@ import {
   type Edition,
   type EditionSummary,
   type SearchEntry,
+  type TopicFile,
   type Week,
+  currentTopics,
+  TOPIC_BASES,
   type JsonLlm,
   type LibraryEntry,
   type Stage,
@@ -55,6 +58,8 @@ export interface AppDeps {
     file?(date: string, name: string): Promise<Uint8Array | null>;
     /** The week's most important stories. */
     week?(): Promise<Week | null>;
+    /** The ongoing stories, as the topic desk last left them. */
+    topics?(): Promise<TopicFile | null>;
     /** Every article, for searching. */
     search?(): Promise<SearchEntry[] | null>;
   };
@@ -174,6 +179,11 @@ export function createApp({ banidb, llm, library, news, wikipedia, editions, all
     if (!week) return c.json({ error: "not_found" }, 404);
     c.header("cache-control", "public, max-age=600");
     return c.json(week);
+  });
+  app.get("/v1/topics", async (c) => {
+    const topics = currentTopics((await editions?.topics?.()) ?? null, TOPIC_BASES).map(({ seen: _, ...t }) => t);
+    c.header("cache-control", "public, max-age=600");
+    return c.json({ topics });
   });
   app.get("/v1/search-index", async (c) => {
     c.header("cache-control", "public, max-age=600");

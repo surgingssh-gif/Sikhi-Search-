@@ -42,6 +42,7 @@ jobs:
           REWRITE: ${{ inputs.rewrite }}
           WEEK: ${{ inputs.week }}
         run: |
+          if [ "$WEEK" = topics ]; then npx tsx scripts/topics.ts edition-trial; exit; fi
           if [ -n "$WEEK" ]; then npx tsx scripts/week.ts edition-trial $WEEK; exit; fi
           if [ -n "$REWRITE" ]; then npx tsx scripts/rewrite-articles.ts edition-trial $REWRITE; exit; fi
           npx tsx scripts/edition-trial.ts edition-trial ${DATES:-2026-12-18 2026-12-19 2026-12-20}

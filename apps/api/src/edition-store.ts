@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { Edition, EditionSummary, SearchEntry, Week } from "@ask-sikhi/core";
+import type { Edition, EditionSummary, SearchEntry, TopicFile, Week } from "@ask-sikhi/core";
 
 /**
  * The magazine's issues, as the news job writes them: one file per day,
@@ -36,6 +36,10 @@ export class FileEditionStore {
 
   week() {
     return this.read<Week>("week.json");
+  }
+
+  topics() {
+    return this.read<TopicFile>("topics.json");
   }
 
   search() {

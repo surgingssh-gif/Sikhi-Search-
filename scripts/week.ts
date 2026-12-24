@@ -19,7 +19,7 @@ const readJson = async <T>(file: string): Promise<T | null> => {
   }
 };
 
-async function readEditions(dir: string): Promise<Edition[]> {
+export async function readEditions(dir: string): Promise<Edition[]> {
   const index = (await readJson<EditionSummary[]>(path.join(dir, "index.json"))) ?? [];
   return (await Promise.all(index.map((e) => readJson<Edition>(path.join(dir, `${e.date}.json`))))).filter((e): e is Edition => !!e);
 }

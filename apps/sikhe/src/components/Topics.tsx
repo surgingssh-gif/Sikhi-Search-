@@ -1,17 +1,21 @@
 import { Link, type Href } from "expo-router";
 import { useEffect } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import { TOPICS, type Topic, type useFollowed } from "@/lib/topics";
+import { topicDay, topicOf, type Topic } from "@ask-sikhi/core/topics";
+import { friendlyError, useTopics } from "@/lib/api";
+import { useFollowed } from "@/lib/topics";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
+import { openStory } from "@/lib/stories";
 import { articleHref } from "./Magazine";
+import { outletName } from "./StoryCard";
 import { Text } from "./Text";
+import { ErrorState, Loading } from "./ui";
 
 type Follows = ReturnType<typeof useFollowed>;
 const topicHref = (id: string) => `/week?topic=${id}` as Href;
-const day = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
-function FollowButton({ topic, follows }: { topic: Topic; follows: Follows }) {
+function FollowButton({ topic, follows }: { topic: Pick<Topic, "id" | "name">; follows: Follows }) {
   const { colors } = useTheme();
   const on = !!follows.followed?.[topic.id];
   return (
@@ -33,8 +37,8 @@ function Tag({ topic, follows }: { topic: Topic; follows: Follows }) {
   const seen = follows.followed?.[topic.id];
   return (
     <Text style={{ fontFamily: FONT.sansMedium, fontSize: 11.5, lineHeight: 16, color: colors.inkFaint }}>
-      {seen && topic.updated > seen ? <Text style={{ fontFamily: FONT.sansBold, fontSize: 11.5, color: colors.accentInk }}>{"New   "}</Text> : null}
-      {`Updated ${day(topic.updated)}`}
+      {seen && topic.changed > seen ? <Text style={{ fontFamily: FONT.sansBold, fontSize: 11.5, color: colors.accentInk }}>{"New   "}</Text> : null}
+      {`Latest: ${topicDay(topic.updates[0]!.date)}`}
     </Text>
   );
 }
@@ -91,13 +95,17 @@ export function TopicPage({ id, follows }: { id: string; follows: Follows }) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const narrow = width < NARROW;
-  const topic = TOPICS.find((t) => t.id === id);
-  const ready = !!follows.followed;
+  const { data, error, isPending, refetch } = useTopics();
+  const topic = data?.find((t) => t.id === id);
+  const ready = !!follows.followed && !!topic;
   useEffect(() => {
     if (ready) follows.opened(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the topic opens
   }, [id, ready]);
+  if (isPending) return <Loading label="Opening the story…" />;
+  if (error) return <ErrorState message={friendlyError(error)} onRetry={() => refetch()} />;
   if (!topic) return <Text variant="small" color="inkFaint">We don&apos;t follow that topic.</Text>;
+  const sources = [...new Map(topic.updates.flatMap((u) => u.sources).map((x) => [x.url, x])).values()];
   const label = (text: string) => <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, lineHeight: 16, color: colors.accentInk }}>{text}</Text>;
   return (
     <View style={{ gap: SPACE.xl, maxWidth: 780 }}>
@@ -124,15 +132,55 @@ export function TopicPage({ id, follows }: { id: string; follows: Follows }) {
       <View>
         <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 20, lineHeight: 26, color: colors.ink, marginBottom: SPACE.md }}>How it got here</Text>
         {topic.updates.map((u) => (
-          <View key={u.day + u.text} style={{ flexDirection: narrow ? "column" : "row", gap: narrow ? 4 : SPACE.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: SPACE.lg }}>
-            <Text style={{ fontFamily: FONT.sansBold, fontSize: 13, lineHeight: 23, color: colors.ink, width: narrow ? undefined : 150 }}>{u.day}</Text>
+          <View key={u.date + u.text} style={{ flexDirection: narrow ? "column" : "row", gap: narrow ? 4 : SPACE.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: SPACE.lg }}>
+            <Text style={{ fontFamily: FONT.sansBold, fontSize: 13, lineHeight: 23, color: colors.ink, width: narrow ? undefined : 150 }}>{topicDay(u.date)}</Text>
             <View style={{ flex: narrow ? undefined : 1, gap: 5 }}>
               <Text style={{ fontFamily: FONT.serif, fontSize: 16, lineHeight: 24, color: colors.ink }}>{u.text}</Text>
-              <Link href={articleHref(u.article.date, u.article.slug)}><Text style={{ fontFamily: FONT.sansMedium, fontSize: 12.5, color: colors.accentInk }}>Read the story ›</Text></Link>
+              {u.sources.length ? <Text style={{ fontFamily: FONT.sans, fontSize: 12.5, lineHeight: 18, color: colors.inkFaint }}>{`Source: ${[...new Set(u.sources.map((x) => outletName(x.outlet)))].join(", ")}`}</Text> : null}
+              {u.article ? <Link href={articleHref(u.article.date, u.article.slug)}><Text style={{ fontFamily: FONT.sansMedium, fontSize: 12.5, lineHeight: 18, color: colors.accentInk }}>Read our story ›</Text></Link> : null}
             </View>
           </View>
         ))}
       </View>
+      <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg, gap: SPACE.sm }}>
+        <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, lineHeight: 16, color: colors.ink }}>Sources</Text>
+        {sources.map((x) => (
+          <Pressable key={x.url} accessibilityRole="link" onPress={() => openStory(x)} style={{ paddingVertical: 4 }}>
+            <Text style={{ fontFamily: FONT.sans, fontSize: 13, lineHeight: 19, color: colors.inkSoft }}>
+              <Text style={{ fontFamily: FONT.sansBold, fontSize: 13, color: colors.ink }}>{outletName(x.outlet)}</Text>
+              {`  ${x.title}`}
+            </Text>
+          </Pressable>
+        ))}
+        <Text style={{ fontFamily: FONT.sans, fontSize: 12, lineHeight: 17, color: colors.inkFaint, marginTop: SPACE.xs }}>
+          {`Last checked for news ${topicDay(topic.checked)}. Updates are written with AI from the reports named here, and each one is checked against them. People accused of a crime are presumed innocent unless convicted.`}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** On an article that belongs to an ongoing story: what the story is, and a button to follow it. */
+export function FollowStory({ article }: { article: { headline: string; dek: string } }) {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const follows = useFollowed();
+  const topic = topicOf(article);
+  if (!topic) return null;
+  return (
+    <View style={{ borderTopWidth: 1.5, borderTopColor: colors.ink, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingVertical: SPACE.lg, marginBottom: SPACE.xl, gap: SPACE.md, flexDirection: width < NARROW ? "column" : "row", alignItems: width < NARROW ? "flex-start" : "center", justifyContent: "space-between" }}>
+      <Link href={topicHref(topic.id)} asChild>
+        <Pressable accessibilityRole="link" style={{ flexShrink: 1 }}>
+          {(state) => (
+            <View style={{ gap: 3 }}>
+              <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, lineHeight: 16, color: colors.accentInk }}>Follow this story</Text>
+              <Text style={{ fontFamily: FONT.serifBold, fontSize: 18, lineHeight: 24, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>{topic.name}</Text>
+              <Text style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 20, color: colors.inkSoft }}>See where it stands and how it got here ›</Text>
+            </View>
+          )}
+        </Pressable>
+      </Link>
+      <FollowButton topic={topic} follows={follows} />
     </View>
   );
 }

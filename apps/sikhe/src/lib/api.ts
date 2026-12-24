@@ -1,4 +1,4 @@
-import type { CalendarEvent, DatedHistoryEvent, Edition, EditionSummary, Hukamnama, NanakshahiDate, NewsItem, SearchEntry, Week } from "@ask-sikhi/core";
+import type { CalendarEvent, DatedHistoryEvent, Edition, EditionSummary, Hukamnama, NanakshahiDate, NewsItem, SearchEntry, Topic, Week } from "@ask-sikhi/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
@@ -141,6 +141,11 @@ export function useWeek() {
     },
     staleTime: 10 * 60_000,
   });
+}
+
+/** The ongoing stories a reader can follow. */
+export function useTopics() {
+  return useQuery({ queryKey: ["topics"], queryFn: async () => (await getJson<{ topics: Topic[] }>("/v1/topics")).topics, staleTime: 10 * 60_000 });
 }
 
 /** Every article, for searching. Downloaded only when a reader searches. */

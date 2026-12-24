@@ -73,30 +73,30 @@ function WeekList() {
     <View>
       <RowLink href={articleHref(lead.date, lead.slug)}>
         {(hovered) => (
-          <View style={narrow || !lead.image ? { gap: SPACE.md } : { flexDirection: "row", alignItems: "center", gap: wide ? SPACE.xxl + 4 : SPACE.xl }}>
-            {lead.image ? <View style={narrow ? undefined : { flex: 1.2, minWidth: 0 }}><FrontPicture image={lead.image} aspect={wide ? 2.1 : 1.8} artTop="30%" /></View> : null}
-            <View style={[{ gap: SPACE.md }, narrow || !lead.image ? null : { flex: 1, minWidth: 0 }]}>
+          <View style={narrow || !lead.image ? { gap: SPACE.md } : { flexDirection: "row", alignItems: "center", gap: wide ? SPACE.xxl : SPACE.xl }}>
+            {lead.image ? <View style={narrow ? undefined : { flex: wide ? 0.85 : 1, minWidth: 0 }}><FrontPicture image={lead.image} aspect={wide ? 2.15 : 1.8} artTop="30%" /></View> : null}
+            <View style={[{ gap: SPACE.sm + 1 }, narrow || !lead.image ? null : { flex: 1, minWidth: 0 }]}>
               <Small label={lead.article.kicker}>{dayLabel(lead.date)}</Small>
-              <Headline size={wide ? 29 : 24} hovered={hovered}>{lead.article.headline}</Headline>
-              <Text style={{ fontFamily: FONT.serif, fontSize: wide ? 16 : 15, lineHeight: wide ? 24 : 22, color: colors.inkSoft }}>{why(lead, 36)}</Text>
+              <Headline size={wide ? 25 : 21} hovered={hovered}>{lead.article.headline}</Headline>
+              <Text style={{ fontFamily: FONT.serif, fontSize: wide ? 15 : 14.5, lineHeight: wide ? 22 : 21, color: colors.inkSoft }}>{why(lead, 36)}</Text>
             </View>
           </View>
         )}
       </RowLink>
-      <View style={{ marginTop: narrow ? SPACE.xl : SPACE.xxl }}>
+      <View style={{ marginTop: narrow ? SPACE.lg : SPACE.xl }}>
         {rest.map((s, n) => (
-          <View key={`${s.date}/${s.slug}`} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: narrow ? SPACE.lg : SPACE.xl }}>
+          <View key={`${s.date}/${s.slug}`} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: narrow ? SPACE.md + 2 : SPACE.lg }}>
             <RowLink href={articleHref(s.date, s.slug)}>
               {(hovered) => (
                 <View style={{ flexDirection: "row", alignItems: "flex-start", gap: narrow ? SPACE.md : SPACE.xl }}>
-                  <Text accessibilityLabel={`Number ${n + 2}`} style={{ fontFamily: FONT.serif, fontSize: narrow ? 22 : 34, lineHeight: narrow ? 26 : 38, width: narrow ? 20 : 40, color: colors.inkFaint }}>{String(n + 2)}</Text>
-                  <View style={{ flex: 1, minWidth: 0, gap: 7 }}>
-                    <Headline size={narrow ? 17 : 21} hovered={hovered}>{s.article.headline}</Headline>
+                  <Text accessibilityLabel={`Number ${n + 2}`} style={{ fontFamily: FONT.serif, fontSize: narrow ? 19 : 25, lineHeight: narrow ? 22 : 27, width: narrow ? 18 : 28, color: colors.inkFaint }}>{String(n + 2)}</Text>
+                  <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+                    <Headline size={narrow ? 16 : 18} hovered={hovered}>{s.article.headline}</Headline>
                     {/* On a phone the line under the headline would leave no room beside the picture. */}
-                    <Text numberOfLines={narrow && !s.why ? 3 : undefined} style={{ fontFamily: FONT.serif, fontSize: narrow ? 14 : 15.5, lineHeight: narrow ? 20 : 23, color: colors.inkSoft, maxWidth: 640 }}>{why(s, 28)}</Text>
+                    <Text numberOfLines={narrow && !s.why ? 3 : undefined} style={{ fontFamily: FONT.serif, fontSize: narrow ? 13.5 : 14.5, lineHeight: narrow ? 19 : 21, color: colors.inkSoft, maxWidth: 640 }}>{why(s, 28)}</Text>
                     <Small label={s.article.kicker}>{dayLabel(s.date)}</Small>
                   </View>
-                  {s.image ? <Thumb image={s.image} width={narrow ? 84 : wide ? 210 : 160} aspect={narrow ? 1.1 : 1.65} /> : null}
+                  {s.image ? <Thumb image={s.image} width={narrow ? 80 : wide ? 160 : 136} aspect={narrow ? 1.1 : 1.65} /> : null}
                 </View>
               )}
             </RowLink>
@@ -122,13 +122,13 @@ function Results({ query, first }: { query: string; first: string | null }) {
     .map((r) => r.e);
   const heading = (title: string) => <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 20, lineHeight: 26, color: colors.ink, marginBottom: SPACE.sm }}>{title}</Text>;
   const row = (key: string, href: Href, title: string, text: string, label: string, day: string) => (
-    <View key={key} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: SPACE.lg }}>
+    <View key={key} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: SPACE.md + 2 }}>
       <RowLink href={href}>
         {(hovered) => (
           <View style={{ gap: 6, maxWidth: 760 }}>
             <Small label={label}>{day}</Small>
-            <Headline size={18} hovered={hovered}>{title}</Headline>
-            <Text numberOfLines={2} style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft }}>{text}</Text>
+            <Headline size={16.5} hovered={hovered}>{title}</Headline>
+            <Text numberOfLines={2} style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 20, color: colors.inkSoft }}>{text}</Text>
           </View>
         )}
       </RowLink>
@@ -187,7 +187,7 @@ export function ThisWeek() {
   const mine = topics.filter((t) => follows.followed?.[t.id]);
   const others = topics.filter((t) => !follows.followed?.[t.id]);
   return (
-    <View style={{ gap: SPACE.xl }}>
+    <View style={{ gap: SPACE.lg + 2 }}>
       {/* One slim grey bar: the search itself, with a few searches to start from. */}
       <View style={[{ backgroundColor: colors.sunken }, narrow ? { paddingBottom: SPACE.md } : { flexDirection: "row", alignItems: "center", paddingRight: SPACE.lg }]}>
         <View style={narrow ? undefined : { flex: 1, minWidth: 0 }}>
@@ -202,8 +202,8 @@ export function ThisWeek() {
         </View>
       </View>
       <View style={{ gap: 2 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 30, lineHeight: 38, color: colors.ink }}>{searching ? "Past news" : "This Week"}</Text>
-        <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft }}>
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 26, lineHeight: 33, color: colors.ink }}>{searching ? "Past news" : "This Week"}</Text>
+        <Text style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 20, color: colors.inkSoft }}>
           {searching ? `Everything Sikhe has published${first ? ` since ${shortDay(first)}` : ""}` : `The news that mattered most${week.data ? `, ${shortDay(week.data.from)} to ${shortDay(week.data.to)}` : ""}`}
         </Text>
       </View>

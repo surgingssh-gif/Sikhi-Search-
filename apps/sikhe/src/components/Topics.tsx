@@ -25,9 +25,9 @@ function FollowButton({ topic, follows }: { topic: Pick<Topic, "id" | "name">; f
       accessibilityState={{ selected: on }}
       accessibilityLabel={`${on ? "Stop following" : "Follow"}: ${topic.name}`}
       hitSlop={8}
-      style={{ alignSelf: "flex-start", borderWidth: 1, borderColor: on ? colors.line : colors.ink, paddingHorizontal: 12, paddingVertical: 6 }}
+      style={{ alignSelf: "flex-start", borderWidth: 1, borderColor: on ? colors.line : colors.ink, paddingHorizontal: 11, paddingVertical: 4 }}
     >
-      <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, lineHeight: 16, color: on ? colors.inkFaint : colors.ink }}>{on ? "Following ✓" : "Follow"}</Text>
+      <Text style={{ fontFamily: FONT.sansBold, fontSize: 11.5, lineHeight: 16, color: on ? colors.inkFaint : colors.ink }}>{on ? "Following ✓" : "Follow"}</Text>
     </Pressable>
   );
 }
@@ -54,8 +54,8 @@ export function TopicRow({ title, note, topics, follows }: { title: string; note
   return (
     <View style={{ gap: SPACE.lg }}>
       <View style={{ borderTopWidth: 1.5, borderTopColor: colors.ink, paddingTop: SPACE.md, gap: 2 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 20, lineHeight: 26, color: colors.ink }}>{title}</Text>
-        <Text style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 20, color: colors.inkSoft }}>{note}</Text>
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 18, lineHeight: 24, color: colors.ink }}>{title}</Text>
+        <Text style={{ fontFamily: FONT.serif, fontSize: 13.5, lineHeight: 19, color: colors.inkSoft }}>{note}</Text>
       </View>
       {rows.map((row) => (
         <View key={row[0]!.id} style={{ flexDirection: narrow ? "column" : "row" }}>
@@ -74,8 +74,8 @@ export function TopicRow({ title, note, topics, follows }: { title: string; note
                   {(state) => (
                     <View style={{ gap: 7 }}>
                       <Tag topic={t} follows={follows} />
-                      <Text style={{ fontFamily: FONT.serifBold, fontSize: 17, lineHeight: 22, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>{t.name}</Text>
-                      <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft, maxWidth: 720 }}>{t.now}</Text>
+                      <Text style={{ fontFamily: FONT.serifBold, fontSize: 15.5, lineHeight: 20, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>{t.name}</Text>
+                      <Text style={{ fontFamily: FONT.serif, fontSize: 13.5, lineHeight: 19.5, color: colors.inkSoft, maxWidth: 720 }}>{t.now}</Text>
                     </View>
                   )}
                 </Pressable>

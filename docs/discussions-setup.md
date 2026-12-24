@@ -35,9 +35,10 @@ supabase db push
 This applies `supabase/migrations/20261221000001_discussions.sql`,
 `20261221000002_moderation.sql`, `20261224000003_topics.sql` (topics members
 create), `20261224000004_community.sql` (joining, polls and the home feed) and
-`20261224000005_worker_secret.sql` (the worker's password, kept in Vault): the tables, row-level security, the
+`20261224000005_worker_secret.sql` (the worker's password, kept in Vault) and
+`20261224000006_worker_access.sql` (what the worker may read and set): the tables, row-level security, the
 functions every action goes through, and `posting_mode = 'off'`. (Or paste the
-five files, in order, into the SQL editor.)
+six files, in order, into the SQL editor.)
 
 ## 3. Sign-in settings
 

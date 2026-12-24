@@ -9,7 +9,7 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql", "20261224000003_topics.sql", "20261224000004_community.sql", "20261224000005_worker_secret.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
+const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql", "20261224000003_topics.sql", "20261224000004_community.sql", "20261224000005_worker_secret.sql", "20261224000006_worker_access.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
 
 const AUTH_STUB = `
 create role anon nologin;
@@ -354,5 +354,25 @@ describe("Discussions database", () => {
     expect(await service("select public.clean_text($1) as t", ["ha\u200Bte\u0007 "])).toEqual([{ t: "hate" }]);
     const links = Array.from({ length: 7 }, (_, n) => `https://spam.example/${n}`).join(" ");
     await fails(as(MOD, "select public.restrict_account($1, 'warning', 'Just a warning for testing')", [UNVERIFIED]).then(() => as(BOB, "select public.start_discussion('general', 'Many many links here', $1)", [links])), /Too many links/);
+  });
+
+  it("gives the moderation worker just enough access to screen posts, and no more", async () => {
+    const worker = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) => {
+      await db.exec("reset role; set role service_role;");
+      try {
+        return (await db.query<T>(sql, params)).rows;
+      } finally {
+        await db.exec("reset role;");
+      }
+    };
+    const [{ id }] = (await as<{ id: string }>(CARA, "select public.start_discussion('culture', 'A post for the worker to read', 'Hello', 'Worker access') as id")) as [{ id: string }];
+    expect(await worker("select d.body, t.name from public.discussions d join public.topics t on t.id = d.topic_id left join public.polls p on p.discussion_id = d.id where d.id = $1", [id])).toEqual([{ body: "Hello", name: "Worker access" }]);
+    await worker("insert into public.moderation_decisions (target_type, target_id, source, decision, category, confidence, explanation, recommended_action, model, cost_usd) values ('discussion', $1, 'ai', 'APPROVE', 'none', 0.9, 'Fine', 'publish', 'test', 0.001)", [id]);
+    await worker("update public.discussions set status = 'approved', status_reason = null where id = $1", [id]);
+    expect(await as(null, "select title from public.discussion_list where id = $1", [id])).toHaveLength(1);
+    for (const t of ["reports", "app_settings", "replies", "profiles"]) await worker(`select 1 from public.${t} limit 1`);
+    await fails(worker("update public.discussions set body = 'Changed' where id = $1", [id]), /permission denied/);
+    await fails(worker("update public.profiles set role = 'admin' where id = $1", [CARA]), /permission denied/);
+    await fails(worker("select * from public.poll_votes"), /permission denied/);
   });
 });

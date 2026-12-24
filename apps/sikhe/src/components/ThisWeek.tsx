@@ -20,6 +20,9 @@ import { ErrorState, Loading } from "./ui";
 
 const shortDay = (date: string, year = false) => new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}) });
 
+/** Searches to start from. */
+const TRY = ["Nijjar", "Bill 21", "1984", "Akal Takht"];
+
 /** How many results are shown before "Show more". */
 const FIRST = 12;
 
@@ -156,7 +159,7 @@ function Results({ query, first }: { query: string; first: string | null }) {
 export function ThisWeek() {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
-  const wide = width >= WIDE;
+  const narrow = width < NARROW;
   const { q } = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState(q ?? "");
   const settled = useDebounced(query.trim(), 300);
@@ -176,15 +179,21 @@ export function ThisWeek() {
   const searching = settled.length >= 2;
   return (
     <View style={{ gap: SPACE.xl }}>
-      <View style={{ flexDirection: wide ? "row" : "column", alignItems: wide ? "flex-end" : "stretch", justifyContent: "space-between", gap: SPACE.md }}>
+      <View style={{ gap: SPACE.lg }}>
         <View style={{ gap: 2 }}>
           <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 30, lineHeight: 38, color: colors.ink }}>{searching ? "Past news" : "This Week"}</Text>
           <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft }}>
             {searching ? `Everything Sikhe has published${first ? ` since ${shortDay(first)}` : ""}` : `The news that mattered most${week.data ? `, ${shortDay(week.data.from)} to ${shortDay(week.data.to)}` : ""}`}
           </Text>
         </View>
-        <View style={wide ? { width: 380 } : undefined}>
-          <SearchBox value={query} onChange={setQuery} placeholder="Search past news: a name, place or event" label="Search past news" />
+        <View style={{ gap: SPACE.sm + 2 }}>
+          <SearchBox large value={query} onChange={setQuery} placeholder={narrow ? "Search all past news" : "Search all past news: a name, a place or an event"} label="Search past news" />
+          {searching ? null : (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: SPACE.lg, rowGap: SPACE.xs }}>
+              <Small>Try</Small>
+              {TRY.map((t) => <TextAction key={t} label={t} onPress={() => setQuery(t)} />)}
+            </View>
+          )}
         </View>
       </View>
       {searching ? <Results key={settled} query={settled} first={first} /> : <WeekList />}

@@ -7,7 +7,7 @@ import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { Loading } from "@/components/ui";
 import { ago, messageOf, useMyProfile, useSession, type DiscussionSummary, type Profile } from "@/lib/discussions";
-import { safeNext } from "@/lib/signin";
+import { linkNotice, safeNext, type LinkNotice } from "@/lib/signin";
 import { authRedirect, googleSignIn, discussionsEnabled, discussionsMode, supabase } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
@@ -25,7 +25,7 @@ export default function AccountScreen() {
 function Account() {
   const { session, ready, uid, verified } = useSession();
   const profile = useMyProfile(uid);
-  const params = useLocalSearchParams<{ next?: string; join?: string }>();
+  const params = useLocalSearchParams<{ next?: string; join?: string; code?: string; error?: string; error_code?: string; reset?: string }>();
   const next = safeNext(params.next);
   // Signed in with a username: back to where they were about to join in.
   const back = !!session && !!profile.data && !!next;
@@ -36,7 +36,7 @@ function Account() {
   return (
     <Screen masthead title="Account" width={760}>
       {!session ? (
-        <SignIn join={params.join === "1"} next={next} />
+        <SignIn join={params.join === "1"} next={next} notice={linkNotice(params)} />
       ) : profile.isPending ? (
         <Loading />
       ) : !profile.data ? (
@@ -71,9 +71,9 @@ function Field({ label, value, onChange, secure, placeholder, auto }: { label: s
   );
 }
 
-function SignIn({ join, next }: { join: boolean; next: string | null }) {
+function SignIn({ join, next, notice }: { join: boolean; next: string | null; notice: LinkNotice | null }) {
   const { colors } = useTheme();
-  const [mode, setMode] = useState<"in" | "up" | "reset">(join ? "up" : "in");
+  const [mode, setMode] = useState<"in" | "up" | "reset">(notice?.start ?? (join ? "up" : "in"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,14 +86,27 @@ function SignIn({ join, next }: { join: boolean; next: string | null }) {
     setNote(null);
     const { error: e } = await f();
     setBusy(false);
-    if (e) setError(/invalid login/i.test(e.message) ? "That email and password don't match an account. New here? Choose Create an account." : messageOf(e));
+    if (e)
+      setError(
+        /invalid login/i.test(e.message)
+          ? "That email and password don't match an account. New here? Choose Create an account."
+          : /not confirmed/i.test(e.message)
+            ? "This email isn't confirmed yet. Open the link we sent you, or choose Create an account to get a new one."
+            : messageOf(e),
+      );
     else if (ok) setNote(ok);
   };
   return (
     <View style={{ gap: SPACE.lg, maxWidth: 420 }}>
-      <Text variant="body">
+      {notice && (
+        <View style={{ backgroundColor: colors.sunken, padding: SPACE.md, gap: 2 }}>
+          <Text variant="body" style={{ fontFamily: FONT.sansBold }}>{notice.title}</Text>
+          <Text variant="body">{notice.body}</Text>
+        </View>
+      )}
+      {!notice && <Text variant="body">
         Anyone can read Discussions. You need a free account to post, reply, vote or join topics.{discussionsMode === "beta" ? " During the private beta, only invited members can post." : ""}
-      </Text>
+      </Text>}
       <View style={{ flexDirection: "row", gap: SPACE.lg }}>
         <TextAction label="Sign in" active={mode === "in"} onPress={() => setMode("in")} />
         <TextAction label="Create an account" active={mode === "up"} onPress={() => setMode("up")} />
@@ -106,7 +119,7 @@ function SignIn({ join, next }: { join: boolean; next: string | null }) {
         <PrimaryAction
           label={busy ? "Creating…" : "Create account"}
           disabled={busy || !email || password.length < 10}
-          onPress={() => run(() => sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: authRedirect(next ? `/account?next=${encodeURIComponent(next)}` : "/account") } }), "Check your email and open the link in this same browser to verify your address. Then you can choose a username.")}
+          onPress={() => run(() => sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: authRedirect(next ? `/account?next=${encodeURIComponent(next)}` : "/account") } }), "Check your email, and your spam folder, and open the link we sent. If it opens in another app or browser, sign in there with this password. Then choose a username.")}
         />
       )}
       {mode === "reset" && (

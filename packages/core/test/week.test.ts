@@ -81,6 +81,11 @@ describe("the weekly briefing", () => {
       { text: "The Ninth Circuit ruled.", date: "2026-12-23", slug: "asylum" },
     ]);
   });
+  it("sends back a sentence too long to read at a glance", async () => {
+    const { llm, asked } = editor(both, () => true, { W3: "Four men will be tried in Surrey.", W1: "The Ninth Circuit ruled on Tuesday. ".repeat(5) });
+    expect((await pickWeek(EDITIONS, llm))!.week.briefing).toBeNull();
+    expect(asked.filter((a) => a.step === "week-briefing").at(-1)!.content).toContain("it has 30 words");
+  });
   it("is left out, and the list kept, when only one sentence holds up", async () => {
     const { llm } = editor(both, (line) => !line.includes("invented"), { W3: "Four men will be tried in Surrey.", W1: "Something invented." });
     const picked = await pickWeek(EDITIONS, llm);

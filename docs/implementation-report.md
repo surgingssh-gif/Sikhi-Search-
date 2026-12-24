@@ -156,7 +156,7 @@ decorative.
 | Site build | `EXPO_PUBLIC_BASE_URL`, `EXPO_PUBLIC_STATIC` | Already set in `site.yml` |
 | Site build, when Discussions launch | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_DISCUSSIONS` (`off`, `beta` or `on`) | Public values only |
 | Optional | `EXPO_PUBLIC_SITE_URL` | Lets the phone app link to the calendar feed |
-| Supabase function secrets | `ANTHROPIC_API_KEY`, `MODERATION_SECRET`, `SITE_ORIGIN` | Moderation worker and account deletion. `SUPABASE_SERVICE_ROLE_KEY` is supplied by Supabase and never leaves it |
+| Supabase function secrets | `ANTHROPIC_API_KEY`, `SITE_ORIGIN` | Moderation worker and account deletion. `SUPABASE_SERVICE_ROLE_KEY` is supplied by Supabase and never leaves it |
 
 ## Supabase setup
 

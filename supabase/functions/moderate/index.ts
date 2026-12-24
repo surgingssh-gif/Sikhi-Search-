@@ -6,7 +6,7 @@
  *   3. records every decision, with its cost, in moderation_decisions.
  *
  * It holds the service-role key and the Anthropic key as function secrets;
- * neither ever reaches the app. Callers must send the shared MODERATION_SECRET.
+ * neither ever reaches the app. Callers must show the password kept in the database's vault.
  * If Claude can't be reached or the day's budget is spent, posts stay pending
  * or go to people: nothing is published without a check.
  */
@@ -17,10 +17,11 @@ const BATCH = 25;
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("POST only", { status: 405 });
-  const secret = Deno.env.get("MODERATION_SECRET");
-  if (!secret || !sameSecret(req.headers.get("x-moderation-secret") ?? "", secret)) return new Response("Forbidden", { status: 403 });
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  // Only the database's scheduler may call this: it alone knows the password, and the database checks it.
+  const { data: allowed } = await db.rpc("is_worker_secret", { p_secret: req.headers.get("x-moderation-secret") ?? "" });
+  if (allowed !== true) return new Response("Forbidden", { status: 403 });
 
   const budget = Number((await db.from("app_settings").select("value").eq("key", "moderation_daily_budget_usd").single()).data?.value ?? 2);
   const since = new Date(Date.now() - 86_400_000).toISOString();
@@ -126,13 +127,4 @@ function topicName(t: unknown): string | null {
 function pollOptions(p: unknown): string[] | null {
   const one = Array.isArray(p) ? p[0] : p;
   return (one as { options?: string[] } | null)?.options ?? null;
-}
-
-/** Compares two secrets in constant time, so the check doesn't leak how much of a guess was right. */
-function sameSecret(given: string, expected: string): boolean {
-  const a = new TextEncoder().encode(given);
-  const b = new TextEncoder().encode(expected);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ b[i]!;
-  return diff === 0;
 }

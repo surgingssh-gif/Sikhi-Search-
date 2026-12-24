@@ -9,7 +9,7 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql", "20261224000003_topics.sql", "20261224000004_community.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
+const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql", "20261224000003_topics.sql", "20261224000004_community.sql", "20261224000005_worker_secret.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
 
 const AUTH_STUB = `
 create role anon nologin;

@@ -34,9 +34,10 @@ supabase db push
 
 This applies `supabase/migrations/20261221000001_discussions.sql`,
 `20261221000002_moderation.sql`, `20261224000003_topics.sql` (topics members
-create) and `20261224000004_community.sql` (joining, polls and the home feed): the tables, row-level security, the
+create), `20261224000004_community.sql` (joining, polls and the home feed) and
+`20261224000005_worker_secret.sql` (the worker's password, kept in Vault): the tables, row-level security, the
 functions every action goes through, and `posting_mode = 'off'`. (Or paste the
-four files, in order, into the SQL editor.)
+five files, in order, into the SQL editor.)
 
 ## 3. Sign-in settings
 
@@ -74,11 +75,12 @@ Set their secrets (Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY` and
 `SUPABASE_SERVICE_ROLE_KEY` to functions itself):
 
 ```bash
-supabase secrets set ANTHROPIC_API_KEY=<your key> MODERATION_SECRET=<a long random string> SITE_ORIGIN=https://surgingssh-gif.github.io
+supabase secrets set ANTHROPIC_API_KEY=<your key> SITE_ORIGIN=https://surgingssh-gif.github.io
 ```
 
 `moderate` is deployed without JWT checking because the scheduler calls it;
-it refuses any call without the `x-moderation-secret` header.
+it refuses any call without the password the fifth migration makes and keeps in
+Vault. Nobody needs to see or copy that password.
 
 ## 5. Schedule the moderation worker
 
@@ -92,7 +94,7 @@ select cron.schedule(
   $$
   select net.http_post(
     url := 'https://<ref>.supabase.co/functions/v1/moderate',
-    headers := jsonb_build_object('content-type', 'application/json', 'x-moderation-secret', '<the same MODERATION_SECRET>'),
+    headers := jsonb_build_object('content-type', 'application/json', 'x-moderation-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'moderation_secret')),
     body := '{}'::jsonb
   );
   $$

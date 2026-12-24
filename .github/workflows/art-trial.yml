@@ -16,13 +16,10 @@ on:
         description: "Paint versions for one story only: its slug (give its one date)"
         type: string
         default: ""
-      redraw:
-        description: "With a story: redraw its own photograph as artwork"
+      collages:
+        description: "Only remake those issues' photographs as collages, as the daily build would"
         type: boolean
         default: false
-      style:
-        description: "With redraw: one of the paper's own pieces to match, e.g. 2026-12-23/the-slug-art.webp"
-        default: ""
 
 permissions:
   contents: read
@@ -44,11 +41,10 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPEN_AI_KEY || secrets.OPENAI_API_KEY }}
           DATES: ${{ inputs.dates }}
           STORY: ${{ inputs.story }}
-          REDRAW: ${{ inputs.redraw }}
-          STYLE_FROM: ${{ inputs.style }}
+          COLLAGES: ${{ inputs.collages }}
         run: |
-          if [ -n "$STORY" ] && [ "$REDRAW" = true ]; then
-            npx tsx scripts/redraw-photo.ts art-trial "$DATES" "$STORY"
+          if [ "$COLLAGES" = true ]; then
+            npx tsx scripts/collage-issues.ts art-trial $DATES
           elif [ -n "$STORY" ]; then
             npx tsx scripts/art-one.ts art-trial "$DATES" "$STORY"
           else

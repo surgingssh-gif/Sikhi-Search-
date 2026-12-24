@@ -216,7 +216,9 @@ if (llm && latest?.articles.some((a) => a.map === undefined || (!a.artTried && !
   const images = process.env.OPENAI_API_KEY ? new OpenAiImages(process.env.OPENAI_API_KEY) : undefined;
   console.log(images ? "Drawing the issue's maps and illustrations." : "Drawing the issue's maps (no OPENAI_API_KEY, so no illustrations).");
   try {
-    const usages = await illustrateEdition(latest, { llm, images, dir: editionsDir, log: (m) => console.log(m) });
+    // The piece whose look the paper's collages match.
+    const style = { data: await readFile(path.join(import.meta.dirname, "house-style.webp")), mediaType: "image/webp" as const };
+    const usages = await illustrateEdition(latest, { llm, images, style, dir: editionsDir, log: (m) => console.log(m) });
     await writeFile(path.join(editionsDir, "latest.json"), JSON.stringify(latest));
     await writeFile(path.join(editionsDir, `${latest.date}.json`), JSON.stringify(latest));
     const pictures = latest.articles.filter((a) => a.art?.medium).length;

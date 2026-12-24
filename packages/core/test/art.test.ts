@@ -1,8 +1,8 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { artLabel, drawMap, illustrateEdition, mapPlaceOf, MEDIA, openMedia, varied, type ImageMaker } from "../src/magazine/art";
+import { artLabel, collageLabel, drawMap, illustrateEdition, mapPlaceOf, MEDIA, openMedia, varied, type ImageMaker } from "../src/magazine/art";
 import type { Edition, EditionArticle } from "../src";
 import { fakeLlm } from "./fakes";
 
@@ -99,14 +99,14 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
     expect(images.prompts[0]).toContain(MEDIA.collage.prompt);
     expect(images.prompts[0]).toContain("maroon (#6B2430)");
     expect(images.prompts[0]).toContain(brief.scene);
-    // The second story's art director is told what the issue already uses, and the
-    // same medium is not used twice even when the art director asks for it.
+    // The second story's art director is told what the issue already uses; the
+    // house collage stays open, and its leading colour changes.
     const directions = calls.filter((c) => c.step === "edition-art").map((c) => String(c.messages[0]!.content));
-    expect(directions[0]).toContain("Media still open: risograph, collage,");
-    expect(directions[1]).not.toMatch(/Media still open:[^\n]*collage/);
+    expect(directions[0]).toContain("Media still open: collage, concept,");
+    expect(directions[1]).toMatch(/Media still open: collage/);
     expect(directions[1]).toContain(`Already shows: ${brief.alt}`);
     expect(directions[1]).toContain("Colours already led with: maroon");
-    expect(images.prompts[1]).not.toContain(MEDIA.collage.prompt);
+    expect(images.prompts[1]).toContain("Colours: sandstone");
 
     // A second run leaves what was tried alone.
     await illustrateEdition(e, { llm, images, dir });
@@ -115,7 +115,7 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
 
   const photo = (caption: string) => ({ file: "x.jpg", alt: "", caption, credit: "", author: "", license: "", licenseUrl: null, sourceUrl: caption });
   const passes = { "edition-art": () => brief, "edition-art-review": () => ({ ok: true, problems: [] }) };
-  const five = (): Edition => ({ ...edition(), articles: ["a", "b", "c", "d", "e"].map((slug) => article({ slug, headline: `Story ${slug}`, photo: photo(slug) })) });
+  const five = (): Edition => ({ ...edition(), articles: ["a", "b", "c", "d", "e"].map((slug) => article({ slug, headline: `Story ${slug}`, photo: photo(slug), map: null })) });
 
   it("waits until the photo desk has looked at every story", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "sikhe-art-"));
@@ -128,28 +128,72 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
     expect(images.prompts).toHaveLength(0);
   });
 
-  it("fills gaps first, then gives the most generic photographs to artwork, keeping the photographs", async () => {
+  /** An image model that can also remake photographs, in a folder that has them. */
+  const remaker = async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "sikhe-art-"));
-    const images = painter();
+    await writeFile(path.join(dir, "x.jpg"), "photograph");
+    const p = painter();
+    const redraws: { prompt: string; from: string[] }[] = [];
+    const images: ImageMaker = {
+      paint: p.paint,
+      async redraw(prompt, from) {
+        redraws.push({ prompt, from: from.map((f) => f.data.toString()) });
+        return { data: Buffer.from("collage"), mediaType: "image/webp" };
+      },
+    };
+    return { dir, images, redraws, prompts: p.prompts };
+  };
+  const style = { data: Buffer.from("house style"), mediaType: "image/webp" as const };
+  const collages = { ...passes, "edition-collage-review": () => ({ ok: true, problems: [], alt: "A paper collage of a gurdwara." }) };
+
+  it("remakes at most two photographs as credited collages on different papers, and keeps the rest", async () => {
+    const { dir, images, redraws, prompts } = await remaker();
     const e = five();
     // Marked as having no artwork by the build from before the art desk.
     Object.assign(e.articles[3]!, { photo: null, art: null });
-    const { llm } = fakeLlm({ ...passes, "edition-art-choice": () => ({ order: ["made-up", "b", "a", "c", "e"] }) });
-    await illustrateEdition(e, { llm, images, dir });
-    expect(e.articles.filter((a) => a.art?.medium).map((a) => a.slug)).toEqual(["b", "d"]);
-    expect(e.articles[1]).toMatchObject({ prefersArt: true, photo: { caption: "b" } });
+    Object.assign(e.articles[1]!.photo!, { credit: "Photograph: A. Singh / Wikimedia Commons, CC BY-SA 4.0", license: "CC BY-SA 4.0", caption: "Takht Sri Kesgarh Sahib." });
+    const { llm } = fakeLlm({ ...collages, "edition-art-choice": () => ({ order: ["made-up", "b", "a", "c", "e"] }) });
+    await illustrateEdition(e, { llm, images, dir, style });
+    expect(e.articles.filter((a) => a.prefersArt).map((a) => a.slug)).toEqual(["a", "b"]);
+    expect(e.articles.filter((a) => a.art?.medium).map((a) => a.slug)).toEqual(["a", "b", "d"]);
+    expect(e.articles[1]!.art).toMatchObject({
+      medium: "collage",
+      alt: "A paper collage of a gurdwara.",
+      caption: "Takht Sri Kesgarh Sahib. A paper collage.",
+      label: "Photographic collage: AI-generated for Sikhe, not a photograph of the event. Made from a photograph by A. Singh / Wikimedia Commons, CC BY-SA 4.0. The artwork is shared under the same licence.",
+    });
+    expect(redraws[0]!.from).toEqual(["photograph", "house style"]);
+    expect(e.articles[0]!.art!.colours![0]).not.toBe(e.articles[1]!.art!.colours![0]);
+    // The story with no photograph is made in the house style too.
+    expect(redraws).toHaveLength(3);
+    expect(prompts).toHaveLength(0);
     expect(e.articles.every((a) => a.artTried)).toBe(true);
-    await illustrateEdition(e, { llm, images, dir });
-    expect(images.prompts).toHaveLength(2);
+    await illustrateEdition(e, { llm, images, dir, style });
+    expect(redraws).toHaveLength(3);
   });
 
-  it("tries again next time when a painting couldn't be made, without choosing again", async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), "sikhe-art-"));
+  it("keeps the photograph when no collage passes, never offers archival ones, and may choose none", async () => {
+    const { dir, images, redraws } = await remaker();
     const e = five();
-    const { llm, calls } = fakeLlm({ ...passes, "edition-art-choice": () => ({ order: ["a", "b", "c", "d", "e"] }) });
-    await illustrateEdition(e, { llm, images: { paint: async () => Promise.reject(new Error("busy")) }, dir });
+    e.articles[4]!.photo!.archival = true;
+    const { llm, calls } = fakeLlm({ "edition-art-choice": () => ({ order: ["a", "e"] }), "edition-collage-review": () => ({ ok: false, problems: ["A dome is missing"], alt: "" }) });
+    await illustrateEdition(e, { llm, images, dir, style });
+    expect(redraws).toHaveLength(2);
+    expect(e.articles[0]).toMatchObject({ art: null, artTried: true, photo: { caption: "a" } });
+    expect(String(calls[0]!.messages[0]!.content)).not.toContain('slug="e"');
+
+    const none = five();
+    await illustrateEdition(none, { llm: fakeLlm({ "edition-art-choice": () => ({ order: [] }) }).llm, images, dir, style });
+    expect(none.articles.every((a) => a.artTried && !a.art)).toBe(true);
+  });
+
+  it("tries again next time when a collage couldn't be made, without choosing again", async () => {
+    const { dir, images } = await remaker();
+    const e = five();
+    const { llm, calls } = fakeLlm({ ...collages, "edition-art-choice": () => ({ order: ["a", "b"] }) });
+    await illustrateEdition(e, { llm, images: { ...images, redraw: async () => Promise.reject(new Error("busy")) }, dir });
     expect(e.articles[0]!.artTried).toBeUndefined();
-    await illustrateEdition(e, { llm, images: painter(), dir });
+    await illustrateEdition(e, { llm, images, dir });
     expect(e.articles.filter((a) => a.art?.medium).map((a) => a.slug)).toEqual(["a", "b"]);
     expect(calls.filter((c) => c.step === "edition-art-choice")).toHaveLength(1);
   });
@@ -164,22 +208,23 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
 });
 
 describe("the art desk's variety rules", () => {
-  it("uses every medium once before any repeats", () => {
-    expect(openMedia([])).toHaveLength(7);
-    expect(openMedia(["collage", "linocut"])).not.toContain("collage");
-    expect(openMedia(Object.keys(MEDIA) as never)).toHaveLength(7);
+  it("keeps the house collage open, and each other medium once", () => {
+    expect(openMedia([])).toEqual(["collage", "concept", "gouache", "risograph", "reportage"]);
+    expect(openMedia(["collage", "concept"])).toEqual(["collage", "gouache", "risograph", "reportage"]);
   });
 
-  it("moves a used medium and a used leading colour, and caps cultural details", () => {
-    const issue = { media: ["collage" as const], leads: ["maroon" as const], cultural: 2, shows: [] };
-    const v = varied({ medium: "collage", colours: ["maroon", "ochre"], cultural: true }, issue);
-    expect(v.medium).not.toBe("collage");
+  it("moves a medium that isn't open and a used leading colour, and caps cultural details", () => {
+    const issue = { media: ["concept" as const], leads: ["maroon" as const], cultural: 2, shows: [] };
+    const v = varied({ medium: "concept", colours: ["maroon", "ochre"], cultural: true }, issue);
+    expect(v.medium).toBe("collage");
     expect(v.colours).toEqual(["ochre", "maroon"]);
     expect(v.cultural).toBe(false);
+    expect(varied({ medium: "linocut", colours: ["ochre"], cultural: false }, issue).medium).toBe("collage");
   });
 
   it("labels each medium, saying collage is not a photograph", () => {
     expect(artLabel("linocut")).toBe("Linocut-style print: AI-generated for Sikhe.");
     expect(artLabel("poster")).toContain("Not a photograph of the event.");
+    expect(collageLabel({ credit: "Photograph: NASA / Wikimedia Commons, Public domain", license: "Public domain" })).not.toContain("licence");
   });
 });

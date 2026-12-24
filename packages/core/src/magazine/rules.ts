@@ -45,7 +45,7 @@ export function readerInterest(story: { interest?: number; headline: string; kic
 /**
  * Whether the art desk may make AI artwork for a story: once the photo desk
  * has looked and found no photograph worth running, or when the art desk
- * chose the story for artwork because its photograph is only a generic view.
+ * chose the story's photograph to be remade as a collage.
  */
 export const mayIllustrate = (article: Pick<EditionArticle, "photo" | "prefersArt">) => article.photo === null || (!!article.photo && !!article.prefersArt);
 

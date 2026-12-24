@@ -188,23 +188,22 @@ export function ThisWeek() {
   const others = topics.filter((t) => !follows.followed?.[t.id]);
   return (
     <View style={{ gap: SPACE.xl }}>
-      {/* The search sits beside the title, over the lead story's headline. */}
-      <View style={narrow ? { gap: SPACE.lg } : { flexDirection: "row", alignItems: "flex-start", gap: width >= WIDE ? SPACE.xxl + 4 : SPACE.xl }}>
-        <View style={[{ gap: 2 }, !narrow && { flex: 1.2, minWidth: 0 }]}>
-          <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 30, lineHeight: 38, color: colors.ink }}>{searching ? "Past news" : "This Week"}</Text>
-          <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft }}>
-            {searching ? `Everything Sikhe has published${first ? ` since ${shortDay(first)}` : ""}` : `The news that mattered most${week.data ? `, ${shortDay(week.data.from)} to ${shortDay(week.data.to)}` : ""}`}
-          </Text>
+      {/* The search has a grey box of its own above the page. */}
+      <View style={[{ backgroundColor: colors.sunken, padding: SPACE.lg, gap: SPACE.md }, !narrow && { flexDirection: "row", alignItems: "center", gap: SPACE.xl }]}>
+        {width >= WIDE ? <Text style={{ fontFamily: FONT.serifBold, fontSize: 17, lineHeight: 23, color: colors.ink }}>Search past news</Text> : null}
+        <View style={narrow ? undefined : { flex: 1, minWidth: 0 }}>
+          <SearchBox outlined value={query} onChange={setQuery} placeholder={width >= WIDE ? "A name, a place or an event" : "Search past news"} label="Search past news" />
         </View>
-        <View style={[{ gap: SPACE.sm }, !narrow && { flex: 1, minWidth: 0 }]}>
-          <SearchBox outlined value={query} onChange={setQuery} placeholder="Search all past news" label="Search past news" />
-          {searching ? null : (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: SPACE.lg, rowGap: SPACE.xs }}>
-              <Small>Try</Small>
-              {TRY.map((t) => <TextAction key={t} label={t} onPress={() => setQuery(t)} />)}
-            </View>
-          )}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: SPACE.lg, rowGap: SPACE.xs }}>
+          <Small>Try</Small>
+          {TRY.map((t) => <TextAction key={t} label={t} onPress={() => setQuery(t)} />)}
         </View>
+      </View>
+      <View style={{ gap: 2 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 30, lineHeight: 38, color: colors.ink }}>{searching ? "Past news" : "This Week"}</Text>
+        <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft }}>
+          {searching ? `Everything Sikhe has published${first ? ` since ${shortDay(first)}` : ""}` : `The news that mattered most${week.data ? `, ${shortDay(week.data.from)} to ${shortDay(week.data.to)}` : ""}`}
+        </Text>
       </View>
       {searching ? <Results key={settled} query={settled} first={first} /> : (
         <>

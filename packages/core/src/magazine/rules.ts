@@ -36,7 +36,7 @@ export type StoryRegion = "na" | "diaspora" | "punjab" | "sikhi";
 export function readerInterest(story: { interest?: number; headline: string; kicker: string; region: StoryRegion }): number {
   if (typeof story.interest === "number") return story.interest;
   const abroad = story.region === "na" || story.region === "diaspora";
-  if (OFFICIAL_CLAIMS.test(story.headline)) return 0.5;
+  if (OFFICIAL_CLAIMS.test(story.headline)) return 0;
   if (!abroad && PARTY_POLITICS.test(story.headline)) return 0.5;
   const base = { na: 2.5, diaspora: 2, sikhi: 1.5, punjab: 1 }[story.region];
   return Math.min(3, base + (CAUSES.test(`${story.kicker} ${story.headline}`) ? 0.75 : 0));

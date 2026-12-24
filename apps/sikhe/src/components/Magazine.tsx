@@ -284,7 +284,7 @@ export function Magazine({ edition }: { edition: Edition }) {
   const wide = width >= WIDE;
   const narrow = width < NARROW;
   const art = useSourceArt();
-  // Two weeks of issues: the last three days lead, the week fills Latest and the sections, and features may be up to two weeks old.
+  // Two weeks of issues: the last three days lead, the rest fill the sections, and features may be up to two weeks old.
   const earlier = useEarlierEditions(edition.date, 14);
   if (!edition.articles.length) return null;
   const plan = frontPlan(edition, earlier);
@@ -662,7 +662,7 @@ function Ruled({ items, render }: { items: Piece[]; render: (p: Piece) => ReactN
 /**
  * What runs under the featured stories, none of it repeated from them: up to
  * three stories for each part of the diaspora, the same for Punjab under three
- * plain headings, and the newest of everything else.
+ * plain headings, and a few more of the paper's own articles.
  */
 export function belowPlan(featured: FrontStory[], issues: Edition[]) {
   const newest = issues[0]!.date;
@@ -707,10 +707,18 @@ export function belowPlan(featured: FrontStory[], issues: Edition[]) {
   // Pictures only when every box has one, so the boxes always match.
   const pictures = subjects.every((b) => b.pictured);
 
-  const at = (p: Piece) => (p.kind === "brief" ? p.at : `${p.date}T12:00:00Z`);
-  // Party politics and officials' gestures stay in the Punjab section.
-  const latest = all.filter((p) => !taken.has(pieceKey(p)) && pullOf(p, p.date) >= 1).sort((a, b) => at(b).localeCompare(at(a))).slice(0, 9);
-  return { places, subjects, pictures, latest };
+  // More Articles: what is left that readers would most want, each with a picture the page doesn't show yet, in full rows
+  // of three. Party politics and officials' gestures stay in the Punjab section.
+  const left = all.filter((p) => !taken.has(pieceKey(p)) && pullOf(p, p.date) >= 1).sort((a, b) => pullOf(b, newest) - pullOf(a, newest));
+  const pictured: Piece[] = [];
+  for (const p of left) {
+    if (pictured.length >= 6 || p.kind !== "article" || !p.image || used.has(keyOf(p.image))) continue;
+    used.add(keyOf(p.image));
+    pictured.push(p);
+  }
+  const rows = Math.floor(pictured.length / 3) * 3;
+  const more = rows ? pictured.slice(0, rows) : left.slice(0, 6);
+  return { places, subjects, pictures, more };
 }
 
 /** One place or subject in its box: its name, a lead with a short summary, two more headlines, and the way to the rest. */
@@ -734,7 +742,7 @@ function NewsBox({ label, items, more, picture = false }: { label: string; items
   );
 }
 
-/** Everything under the featured stories: the diaspora by place, Punjab by subject, and the newest reports. */
+/** Everything under the featured stories: the diaspora by place, Punjab by subject, and more articles. */
 function Below({ news, wide, narrow }: { news: ReturnType<typeof belowPlan>; wide: boolean; narrow: boolean }) {
   const { colors } = useTheme();
   const rowsOf = <T,>(items: T[], perRow: number) => Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, (r + 1) * perRow));
@@ -768,19 +776,17 @@ function Below({ news, wide, narrow }: { news: ReturnType<typeof belowPlan>; wid
           )}
         </View>
       ) : null}
-      {news.latest.length ? (
+      {news.more.length ? (
         <View style={{ gap: SPACE.md }}>
-          <SectionHead title="Latest" note="Newest first" />
+          <SectionHead title="More Articles" />
           {narrow ? (
-            <Ruled items={news.latest} render={(p) => <DeskLine piece={p} />} />
+            <Ruled items={news.more} render={(p) => <DeskLine piece={p} />} />
           ) : (
-            <View style={{ gap: SPACE.md }}>
-              {rowsOf(news.latest, 3).map((row, r) => (
-                <View key={r} style={{ flexDirection: "row", gap: SPACE.xl, ...(r > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md } : {}) }}>
-                  {[0, 1, 2].map((n) => <View key={n} style={{ flex: 1, minWidth: 0 }}>{row[n] ? <DeskLine piece={row[n]} /> : null}</View>)}
-                </View>
-              ))}
-            </View>
+            rowsOf(news.more, 3).map((row, r) => (
+              <View key={r} style={{ flexDirection: "row", gap: SPACE.md }}>
+                {[0, 1, 2].map((n) => <View key={n} style={{ flex: 1, minWidth: 0 }}>{row[n] ? <View style={boxed(colors, false)}><DeskLead piece={row[n]} size={16} aspect={2.1} dek={false} /></View> : null}</View>)}
+              </View>
+            ))
           )}
         </View>
       ) : null}
@@ -997,7 +1003,7 @@ function sameStory(a: string, b: string) {
 
 /** The small line under a story: its day, and who wrote it or where it was reported. */
 function PieceMeta({ piece }: { piece: Piece }) {
-  const text = piece.kind === "article" ? `${whenLabel(piece)}  ·  By Sikhe  ·  ${piece.story.article.readMinutes} min read` : `${whenLabel(piece)}  ·  ${outletName(piece.brief.source.outlet)} ›`;
+  const text = piece.kind === "article" ? `${whenLabel(piece)}  ·  ${piece.story.article.readMinutes} min read` : `${whenLabel(piece)}  ·  ${outletName(piece.brief.source.outlet)} ›`;
   return (
     <Text variant="meta" color="inkFaint" style={{ fontFamily: FONT.sansBold, fontSize: 10, letterSpacing: 0.6, textTransform: "uppercase" }}>
       {text}
@@ -1316,7 +1322,7 @@ const DESK_PAGE = 14;
 export type DeskKind = "punjab" | "diaspora";
 type Category = { key: string; label: string; items: Piece[] };
 
-/** The issues' stories and briefs, newest first, each story once; `taken` are stories already on the page. */
+/** The stories Sikhe wrote, newest first, each story once, so nothing on the news pages leads off the site; `taken` are stories already on the page. */
 function distinctPieces(issues: Edition[], accept: (piece: Piece) => boolean, taken: FrontStory[] = []): Piece[] {
   const seen = new Set(taken.flatMap((f) => f.article.sources.map((s) => s.id)));
   const heads = taken.map((f) => f.article.headline);
@@ -1327,15 +1333,9 @@ function distinctPieces(issues: Edition[], accept: (piece: Piece) => boolean, ta
     heads.push(piece.headline);
     out.push(piece);
   };
-  // Newest issue first, so the newest telling of a story wins; within one, the stories Sikhe wrote come before the briefs.
+  // Newest issue first, so the newest telling of a story wins.
   for (const e of [...issues].sort((a, b) => b.date.localeCompare(a.date))) {
     for (const a of e.articles) add({ kind: "article", story: { edition: e, article: a }, image: imageOf(a), date: e.date, place: a.sources[0]?.place ?? null, kicker: a.kicker, headline: a.headline }, a.sources.map((s) => s.id));
-    for (const b of e.briefs) {
-      if (GOVERNMENT_LINE.test(b.source.outlet)) continue;
-      const at = b.source.publishedAt ?? `${e.date}T12:00:00Z`;
-      const day = isoDay(new Date(at));
-      add({ kind: "brief", brief: b, date: day > e.date ? e.date : day, at, place: b.source.place ?? null, kicker: b.kicker, headline: b.headline }, [b.source.id]);
-    }
   }
   return out;
 }
@@ -1453,7 +1453,7 @@ function PunjabFront({ categories, open, wide, narrow }: { categories: Category[
             {c.items.length > 1 ? <TextAction label={moreLabel(c)} onPress={() => open(c.key)} /> : null}
           </View>
         );
-        const main = <DeskLead piece={first} size={18} aspect={1.5} beside={wide && lines.length > 0} dek={!narrow} />;
+        const main = <DeskLead piece={first} size={18} aspect={1.5} beside={wide} dek={!narrow} />;
         const ruled = (items: Piece[]) => <Ruled items={items} render={(p) => <DeskLine piece={p} />} />;
         // Without a picture the lead is short, so the headlines run in two columns beside it.
         const pictured = first.kind === "article" && !!first.image;
@@ -1464,7 +1464,8 @@ function PunjabFront({ categories, open, wide, narrow }: { categories: Category[
               <>{heading}{main}{lines.length ? ruled(lines) : null}</>
             ) : (
               <Columns gap={20} rules={false} weights={[wide ? 0.95 : 1.1, wide ? 4.6 : 4]}>
-                {[heading, lines.length ? <Columns key="in" gap={20} weights={across.length > 1 ? [1.25, 1, 1] : [1.35, 1]}>{[main, ...across.map(ruled)]}</Columns> : main]}
+                {/* The same columns when the lead is the subject's only story, so its picture stays the size of the others. */}
+                {[heading, <Columns key="in" gap={20} rules={lines.length > 0} weights={across.length > 1 ? [1.25, 1, 1] : [1.35, 1]}>{[main, ...across.map(ruled)]}</Columns>]}
               </Columns>
             )}
           </View>

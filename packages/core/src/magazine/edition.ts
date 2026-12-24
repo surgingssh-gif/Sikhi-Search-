@@ -45,6 +45,8 @@ export interface EditionArt {
   cultural?: boolean;
   /** For AI artwork: the label printed under it, e.g. "Photographic collage: AI-generated for Sikhe. Not a photograph of the event." */
   label?: string;
+  /** For artwork redrawn from a licensed photograph: where that photograph is, linked from the label that credits it. */
+  sourceUrl?: string;
 }
 
 export interface EditionParagraph {

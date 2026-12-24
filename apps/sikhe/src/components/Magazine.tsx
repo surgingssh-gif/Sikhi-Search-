@@ -45,7 +45,7 @@ type PictureOf = { art: EditionArt; kind: "photo" | "illustration" | "map"; cred
  */
 const pictureOf = (article: EditionArticle): PictureOf | null =>
   showsArt(article)
-    ? { art: article.art!, kind: "illustration", credit: article.art!.label }
+    ? { art: article.art!, kind: "illustration", credit: article.art!.label, href: article.art!.sourceUrl }
     : article.photo
       ? { art: article.photo, kind: "photo", credit: article.photo.credit, href: article.photo.sourceUrl }
       : article.map
@@ -395,7 +395,7 @@ function imageOf(article: EditionArticle): FrontImage {
 }
 
 /** A story's picture on the news pages. Its caption, credit or AI label is on the article page it opens. */
-function FrontPicture({ image, aspect }: { image: NonNullable<FrontImage>; aspect: number }) {
+function FrontPicture({ image, aspect, artTop }: { image: NonNullable<FrontImage>; aspect: number; artTop?: `${number}%` }) {
   const { colors } = useTheme();
   const concept = image.kind === "art" && image.medium === "concept";
   return (
@@ -405,7 +405,7 @@ function FrontPicture({ image, aspect }: { image: NonNullable<FrontImage>; aspec
         source={editionFileUrl(image.file)}
         style={{ width: "100%", aspectRatio: aspect, backgroundColor: colors.sunken }}
         contentFit="cover"
-        contentPosition={{ top: concept ? "60%" : image.kind === "art" ? (aspect > 2.7 ? "50%" : "18%") : aspect > 1.9 ? "3%" : "30%", left: "50%" }}
+        contentPosition={{ top: concept ? "60%" : image.kind === "art" ? (artTop ?? (aspect > 2.7 ? "50%" : "18%")) : aspect > 1.9 ? "3%" : "30%", left: "50%" }}
         transition={250}
         accessibilityLabel={image.alt}
       />
@@ -1358,7 +1358,12 @@ function deskPicker() {
   return (items: Piece[]): { lead: Piece; rest: Piece[] } => {
     const fresh = items.find((p) => p.kind === "article" && p.image && !used.has(keyOf(p.image)));
     const lead = fresh ?? items.find((p) => p.kind === "article") ?? items[0]!;
-    if (fresh?.kind === "article" && fresh.image) used.add(keyOf(fresh.image));
+    if (fresh?.kind === "article" && fresh.image) {
+      used.add(keyOf(fresh.image));
+      // Artwork redrawn from a photograph counts as that photograph, so the two never run together.
+      const from = fresh.story.article.art?.sourceUrl;
+      if (fresh.image.kind === "art" && from) used.add(from);
+    }
     return { lead: !fresh && lead.kind === "article" ? { ...lead, image: null } : lead, rest: items.filter((p) => pieceKey(p) !== pieceKey(lead)) };
   };
 }
@@ -1423,8 +1428,8 @@ function DeskBox({ piece, summary }: { piece: Piece; summary: 0 | 1 | 2 }) {
 type Open = (key: string) => void;
 const moreLabel = (c: Category) => `All ${c.items.length} stories ›`;
 
-/** One of the Punjab page's columns: its name, a story with its picture, then more stories with a short summary, divided by thin rules. */
-function PunjabColumn({ label, lead, rest }: { label: string; lead: Piece; rest: Piece[] }) {
+/** One of the Punjab page's columns: its name, a story with its picture, then more stories with a small picture beside each, divided by thin rules. */
+function PunjabColumn({ label, lead, rest, thumb }: { label: string; lead: Piece; rest: Piece[]; thumb: number }) {
   const { colors } = useTheme();
   const image = lead.kind === "article" ? lead.image : null;
   return (
@@ -1446,12 +1451,12 @@ function PunjabColumn({ label, lead, rest }: { label: string; lead: Piece; rest:
         <View key={pieceKey(p)} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg }}>
           <PieceLink piece={p}>
             {(hovered) => (
-              <View style={{ gap: 6 }}>
-                <PieceHeadline piece={p} size={17} hovered={hovered} lines={3} />
-                <Text numberOfLines={2} style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 20, color: colors.inkSoft }}>
-                  {p.kind === "article" ? p.story.article.dek : p.brief.text}
-                </Text>
-                <QuietDate piece={p} />
+              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: thumb < 100 ? SPACE.md : SPACE.lg }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 7 }}>
+                  <PieceHeadline piece={p} size={thumb < 100 ? 15.5 : 17} hovered={hovered} lines={5} />
+                  <QuietDate piece={p} />
+                </View>
+                {p.kind === "article" && p.image ? <Thumb image={p.image} width={thumb} aspect={1.35} /> : null}
               </View>
             )}
           </PieceLink>
@@ -1495,14 +1500,17 @@ function PunjabFront({ categories, wide, narrow }: { categories: Category[]; ope
     const left = items.filter((p) => pieceKey(p) !== pieceKey(lead));
     if (!left.length) return [];
     const { lead: first, rest } = pick(left);
-    return [{ label, lead: first, rest: rest.slice(0, 3) }];
+    // Of the newest few, those with a picture of their own come first; the rest run as plain headlines.
+    const few = rest.slice(0, 6).map((p) => pick([p]).lead);
+    const pictured = few.filter((p) => p.kind === "article" && p.image);
+    return [{ label, lead: first, rest: [...pictured, ...few.filter((p) => !pictured.includes(p))].slice(0, 3) }];
   });
   return (
     <View style={{ gap: narrow ? SPACE.xxl : SPACE.xxl + 4 }}>
       <PieceLink piece={lead}>
         {(hovered) => (
           <View style={narrow || !image ? { gap: SPACE.md } : { flexDirection: "row", alignItems: "center", gap: wide ? SPACE.xxl + 4 : SPACE.xl }}>
-            {image ? <View style={narrow ? undefined : { flex: 1.35, minWidth: 0 }}><FrontPicture image={image} aspect={wide ? 2.5 : 2.1} /></View> : null}
+            {image ? <View style={narrow ? undefined : { flex: 1.35, minWidth: 0 }}><FrontPicture image={image} aspect={wide ? 2.5 : 2.1} artTop="9%" /></View> : null}
             <View style={[{ gap: SPACE.md }, narrow || !image ? null : { flex: 1, minWidth: 0 }]}>
               <QuietDate piece={lead} subject={subject} />
               <PieceHeadline piece={lead} size={wide ? 29 : 23} hovered={hovered} lines={5} />
@@ -1516,7 +1524,7 @@ function PunjabFront({ categories, wide, narrow }: { categories: Category[]; ope
       <View style={[{ gap: narrow ? SPACE.xxl : wide ? 36 : SPACE.xl }, narrow ? null : { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl }]}>
         {columns.map((c) => (
           <View key={c.label} style={narrow ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl } : { flex: 1, minWidth: 0 }}>
-            <PunjabColumn {...c} />
+            <PunjabColumn {...c} thumb={wide || narrow ? 112 : 76} />
           </View>
         ))}
       </View>

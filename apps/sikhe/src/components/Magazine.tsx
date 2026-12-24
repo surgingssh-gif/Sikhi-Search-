@@ -722,22 +722,24 @@ export function belowPlan(featured: FrontStory[], issues: Edition[]) {
 }
 
 /** One place or subject in its box: its name, a lead with a short summary, two more headlines, and the way to the rest. */
-function NewsBox({ label, items, more, picture = false }: { label: string; items: Piece[]; more: { label: string; href: Href }; picture?: boolean }) {
+function NewsBox({ label, items, more, picture = false, beside = false }: { label: string; items: Piece[]; more?: { label: string; href: Href } | { label: string; onPress: () => void }; picture?: boolean; beside?: boolean }) {
   const { colors } = useTheme();
   const [lead, ...rest] = items;
   if (!lead) return null;
   return (
     <View style={[boxed(colors, false), { gap: SPACE.md }]}>
       <Text accessibilityRole="header" style={{ fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.9, textTransform: "uppercase", color: colors.accentInk }}>{label}</Text>
-      <DeskLead piece={lead.kind === "article" && !picture ? { ...lead, image: null } : lead} size={17} aspect={1.75} />
+      <DeskLead piece={lead.kind === "article" && !picture ? { ...lead, image: null } : lead} size={17} aspect={beside ? 1.45 : 1.75} beside={beside} />
       {rest.map((p) => (
         <View key={pieceKey(p)} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md }}>
           <DeskLine piece={p} />
         </View>
       ))}
-      <View style={{ marginTop: "auto", paddingTop: SPACE.xs }}>
-        <MoreLink {...more} />
-      </View>
+      {more ? (
+        <View style={{ marginTop: "auto", paddingTop: SPACE.xs }}>
+          {"href" in more ? <MoreLink {...more} /> : <TextAction {...more} />}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1423,54 +1425,103 @@ function DeskBox({ piece, summary }: { piece: Piece; summary: 0 | 1 | 2 }) {
 type Open = (key: string) => void;
 const moreLabel = (c: Category) => `All ${c.items.length} stories ›`;
 
-/** Punjab, by subject. */
-function PunjabFront({ categories, open, wide, narrow }: { categories: Category[]; open: Open; wide: boolean; narrow: boolean }) {
+/** The Punjab page's top story: its picture on one side, the words on the other. */
+function PunjabLead({ piece, narrow }: { piece: Piece; narrow: boolean }) {
   const { colors } = useTheme();
-  const pick = deskPicker();
-  const home = categories.filter((c) => c.key !== "india").flatMap((c) => c.items).sort((a, b) => b.date.localeCompare(a.date));
-  if (!home.length) return null;
-  const top = pick(home);
-  const newest = top.rest.slice(0, 5);
-  const shown = new Set([top.lead, ...newest].map(pieceKey));
-  const lead = <DeskLead piece={top.lead} size={22} aspect={narrow ? 2 : 2.7} />;
-  const latest = (
-    <View>
-      <Text variant="label" color="accentInk" style={{ marginBottom: SPACE.sm }}>NEWEST FROM PUNJAB</Text>
-      <Ruled items={newest} render={(p) => <DeskLine piece={p} />} />
+  const image = piece.kind === "article" ? piece.image : null;
+  if (narrow || !image) return <DeskLead piece={piece} size={narrow ? 22 : 26} aspect={1.9} />;
+  return (
+    <PieceLink piece={piece}>
+      {(hovered) => (
+        <View style={{ flexDirection: "row", gap: SPACE.xl, alignItems: "center" }}>
+          <View style={{ flex: 1.25, minWidth: 0 }}><FrontPicture image={image} aspect={2.1} /></View>
+          <View style={{ flex: 1, minWidth: 0, gap: SPACE.sm }}>
+            <PieceHeadline piece={piece} size={25} hovered={hovered} lines={4} />
+            <Text numberOfLines={4} style={{ fontFamily: FONT.serif, fontSize: 15, lineHeight: 21.5, color: colors.inkSoft }}>
+              {clampWords(piece.kind === "article" ? piece.story.article.dek : piece.brief.text, 40)}
+            </Text>
+            <PieceMeta piece={piece} />
+          </View>
+        </View>
+      )}
+    </PieceLink>
+  );
+}
+
+/** One story in its box under the name of its subject, with its picture when it has one. */
+function SubjectCard({ label, piece }: { label: string; piece: Piece }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[boxed(colors, false), { flexGrow: 1, gap: SPACE.sm }]}>
+      <Text style={{ fontFamily: FONT.sansBold, fontSize: 11, letterSpacing: 0.9, textTransform: "uppercase", color: colors.accentInk }}>{label}</Text>
+      <DeskLead piece={piece} size={17} aspect={2.1} dek={!(piece.kind === "article" && piece.image)} />
     </View>
   );
+}
+
+/**
+ * Punjab in four plain steps: the top story, politics beside the Sikh
+ * institutions, life in Punjab, and the rest of India. Each story shows once.
+ */
+function PunjabFront({ categories, open, wide, narrow }: { categories: Category[]; open: Open; wide: boolean; narrow: boolean }) {
+  const pick = deskPicker();
+  const home = categories.filter((c) => c.key !== "india").flatMap((c) => c.items).sort((a, b) => b.date.localeCompare(a.date));
+  const all = home.length ? home : categories.flatMap((c) => c.items);
+  // The top story is the one readers would most want from the last week, not simply the newest.
+  const newest = all[0]!.date;
+  const week = all.filter((p) => daysBetween(newest, p.date) <= 7).sort((a, b) => pullOf(b, newest) - pullOf(a, newest));
+  const { lead } = pick(week);
+  const left = (c: Category | undefined) => (c ? c.items.filter((p) => pieceKey(p) !== pieceKey(lead)) : []);
+  const find = (key: string) => categories.find((c) => c.key === key);
+  const panel = (c: Category | undefined) => {
+    const items = left(c);
+    if (!c || !items.length) return null;
+    const { lead: first, rest } = pick(items);
+    // Without a picture the box holds two more headlines, so it fills like the one beside it.
+    const pictured = first.kind === "article" && !!first.image;
+    const shown = [first, ...rest.slice(0, narrow ? 2 : pictured ? 3 : 5)];
+    return <NewsBox key={c.key} label={c.label} items={shown} picture beside={!narrow} more={items.length > shown.length ? { label: moreLabel(c), onPress: () => open(c.key) } : undefined} />;
+  };
+  const panels = [panel(find("politics")), panel(find("institutions"))].filter((p) => p !== null);
+  // Every other subject shares one section: the newest from each first, then more, in full rows of three.
+  const life = categories.filter((c) => !["politics", "institutions", "india"].includes(c.key));
+  const turns = Math.max(0, ...life.map((c) => c.items.length));
+  const lives = Array.from({ length: turns }, (_, n) => life.flatMap((c) => { const p = left(c)[n]; return p ? [{ label: c.label, piece: p }] : []; })).flat();
+  const cards = lives.slice(0, lives.length >= 6 ? 6 : 3).map(({ label, piece }) => ({ label, piece: pick([piece]).lead }));
+  const rows = Array.from({ length: Math.ceil(cards.length / 3) }, (_, r) => cards.slice(r * 3, r * 3 + 3));
+  const india = find("india");
+  const elsewhere = left(india).slice(0, narrow ? 4 : 6);
+  const perRow = wide ? 3 : 2;
+  const indiaRows = Array.from({ length: Math.ceil(elsewhere.length / perRow) }, (_, r) => elsewhere.slice(r * perRow, (r + 1) * perRow));
   return (
     <View style={{ gap: SPACE.xl }}>
-      {narrow ? <View style={{ gap: SPACE.xl }}>{lead}{latest}</View> : <Columns gap={24} weights={[1.9, 1]}>{[lead, latest]}</Columns>}
-      {categories.map((c) => {
-        // What the top of the page already shows isn't repeated, unless it's all the category has.
-        const fresh = c.items.filter((p) => !shown.has(pieceKey(p)));
-        const { lead: first, rest } = pick(fresh.length ? fresh : c.items);
-        const lines = rest.slice(0, narrow ? 2 : 4);
-        const heading = (
-          <View style={narrow ? { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: SPACE.md } : { gap: 6 }}>
-            <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 18 : 19, lineHeight: 24, color: colors.ink, flexShrink: 1 }}>{c.label}</Text>
-            {c.items.length > 1 ? <TextAction label={moreLabel(c)} onPress={() => open(c.key)} /> : null}
-          </View>
-        );
-        const main = <DeskLead piece={first} size={18} aspect={1.5} beside={wide} dek={!narrow} />;
-        const ruled = (items: Piece[]) => <Ruled items={items} render={(p) => <DeskLine piece={p} />} />;
-        // Without a picture the lead is short, so the headlines run in two columns beside it.
-        const pictured = first.kind === "article" && !!first.image;
-        const across = !pictured && lines.length > 2 ? [lines.filter((_, n) => n % 2 === 0), lines.filter((_, n) => n % 2 === 1)] : [lines];
-        return (
-          <View key={c.key} style={{ borderTopWidth: 2, borderTopColor: colors.rule, paddingTop: SPACE.md, gap: SPACE.md }}>
-            {narrow ? (
-              <>{heading}{main}{lines.length ? ruled(lines) : null}</>
-            ) : (
-              <Columns gap={20} rules={false} weights={[wide ? 0.95 : 1.1, wide ? 4.6 : 4]}>
-                {/* The same columns when the lead is the subject's only story, so its picture stays the size of the others. */}
-                {[heading, <Columns key="in" gap={20} rules={lines.length > 0} weights={across.length > 1 ? [1.25, 1, 1] : [1.35, 1]}>{[main, ...across.map(ruled)]}</Columns>]}
-              </Columns>
-            )}
-          </View>
-        );
-      })}
+      <PunjabLead piece={lead} narrow={narrow} />
+      {panels.length ? <View style={{ flexDirection: narrow ? "column" : "row", gap: SPACE.md }}>{panels.map((p, n) => <View key={n} style={narrow ? undefined : { flex: 1, minWidth: 0 }}>{p}</View>)}</View> : null}
+      {cards.length ? (
+        <View style={{ gap: SPACE.md }}>
+          <SectionHead title="Life in Punjab" note={narrow ? undefined : life.map((c) => c.label).join(" · ")} />
+          {narrow
+            ? cards.map(({ label, piece }) => <SubjectCard key={pieceKey(piece)} label={label} piece={piece} />)
+            : rows.map((row, r) => (
+              <View key={r} style={{ flexDirection: "row", gap: SPACE.md }}>
+                {row.map(({ label, piece }) => <View key={pieceKey(piece)} style={{ flex: 1, minWidth: 0 }}><SubjectCard label={label} piece={piece} /></View>)}
+              </View>
+            ))}
+        </View>
+      ) : null}
+      {india && elsewhere.length ? (
+        <View style={{ gap: SPACE.md }}>
+          <SectionHead title={india.label} />
+          {narrow
+            ? elsewhere.map((p) => <DeskBox key={pieceKey(p)} piece={p} summary={0} />)
+            : indiaRows.map((row, r) => (
+              <View key={r} style={{ flexDirection: "row", gap: SPACE.md }}>
+                {Array.from({ length: perRow }, (_, n) => <View key={n} style={{ flex: 1, minWidth: 0 }}>{row[n] ? <DeskBox piece={row[n]} summary={2} /> : null}</View>)}
+              </View>
+            ))}
+          {india.items.length > elsewhere.length ? <TextAction label={moreLabel(india)} onPress={() => open(india.key)} /> : null}
+        </View>
+      ) : null}
     </View>
   );
 }

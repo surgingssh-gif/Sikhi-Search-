@@ -2,7 +2,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { artLabel, collageLabel, collagePrompt, drawMap, illustrateEdition, mapPlaceOf, MEDIA, openMedia, varied, type ImageMaker } from "../src/magazine/art";
+import { artLabel, collageLabel, collagePrompt, drawMap, illustrateEdition, mapPlaceOf, MEDIA, varied, type ImageMaker } from "../src/magazine/art";
 import type { Edition, EditionArticle } from "../src";
 import { fakeLlm } from "./fakes";
 
@@ -69,7 +69,7 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
     };
     return p;
   };
-  const brief = { medium: "collage" as const, colours: ["maroon", "sandstone"], cultural: true, scene: "Cut-out photographs of a track and running shoes on maroon paper.", alt: "A collage of a running track.", caption: "Artwork about a masters athletics meet." };
+  const brief = { colours: ["maroon", "sandstone"], cultural: true, scene: "Cut-out photographs of a track and running shoes on maroon paper.", alt: "A collage of a running track.", caption: "Artwork about a masters athletics meet." };
 
   it("makes and checks artwork labelled by medium, and leaves out a piece that fails twice", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "sikhe-art-"));
@@ -99,11 +99,10 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
     expect(images.prompts[0]).toContain(MEDIA.collage.prompt);
     expect(images.prompts[0]).toContain("maroon (#6B2430)");
     expect(images.prompts[0]).toContain(brief.scene);
-    // The second story's art director is told what the issue already uses; the
-    // house collage stays open, and its leading colour changes.
+    // The second story's art director is told what the issue already uses, its
+    // leading colour changes, and it is in the same house style.
     const directions = calls.filter((c) => c.step === "edition-art").map((c) => String(c.messages[0]!.content));
-    expect(directions[0]).toContain("Media still open: collage, concept,");
-    expect(directions[1]).toMatch(/Media still open: collage/);
+    expect(images.prompts[1]).toContain(MEDIA.collage.prompt);
     expect(directions[1]).toContain(`Already shows: ${brief.alt}`);
     expect(directions[1]).toContain("Colours already led with: maroon");
     expect(images.prompts[1]).toContain("Colours: sandstone");
@@ -214,18 +213,8 @@ describe("the art desk's variety rules", () => {
     expect(collagePrompt("indigo", true, "", ["A dome is missing"])).toContain("Put these right: A dome is missing");
   });
 
-  it("keeps the house collage open, and each other medium once", () => {
-    expect(openMedia([])).toEqual(["collage", "concept", "gouache", "risograph", "reportage"]);
-    expect(openMedia(["collage", "concept"])).toEqual(["collage", "gouache", "risograph", "reportage"]);
-  });
-
-  it("moves a medium that isn't open and a used leading colour, and caps cultural details", () => {
-    const issue = { media: ["concept" as const], leads: ["maroon" as const], cultural: 2, shows: [] };
-    const v = varied({ medium: "concept", colours: ["maroon", "ochre"], cultural: true }, issue);
-    expect(v.medium).toBe("collage");
-    expect(v.colours).toEqual(["ochre", "maroon"]);
-    expect(v.cultural).toBe(false);
-    expect(varied({ medium: "linocut", colours: ["ochre"], cultural: false }, issue).medium).toBe("collage");
+  it("moves a used leading colour, and caps cultural details", () => {
+    expect(varied({ colours: ["maroon", "ochre"], cultural: true }, { leads: ["maroon"], cultural: 2, shows: [] })).toEqual({ colours: ["ochre", "maroon"], cultural: false });
   });
 
   it("labels each medium, saying collage is not a photograph", () => {

@@ -12,9 +12,8 @@
  *   paper. Up to MAX_REDRAWS an issue; each credits its photographer. If none
  *   passes the check, the story keeps its photograph.
  * - Artwork, for stories the photo desk found no photograph for: Claude, as
- *   art director, picks a medium (usually the house collage; now and then
- *   risograph, gouache, ink and wash or conceptual artwork)
- *   and two or three colours from the paper's palette, never repeating what
+ *   art director, describes a collage in the same house style, in two or
+ *   three colours from the paper's palette, never repeating what
  *   the issue already uses, and describes a piece set in the story's real
  *   kind of place; an image model makes it; Claude then looks at it and checks
  *   it against the medium and the paper's rules (no faces, no text, no sacred
@@ -336,10 +335,8 @@ export const MEDIA = {
   },
 } as const;
 export type Medium = keyof typeof MEDIA;
-const MEDIUMS = Object.keys(MEDIA) as [Medium, ...Medium[]];
-/** The house style, open to every story, and the media that may each appear once beside it. Linocut and poster remain only for the labels of earlier pieces. */
+/** The one style new artwork is made in. The other media remain only for the labels of earlier pieces. */
 const HOUSE: Medium = "collage";
-const BESIDE: Medium[] = ["concept", "gouache", "risograph", "reportage"];
 const COLOURS = Object.keys(PALETTE) as [PaletteColour, ...PaletteColour[]];
 
 /** The line printed under a piece: what it is, and that AI made it. */
@@ -355,7 +352,6 @@ const PAPERS: PaletteColour[] = ["indigo", "maroon", "olive", "charcoal"];
 export const MAX_CULTURAL = 2;
 
 const ArtSchema = z.object({
-  medium: z.enum(MEDIUMS).describe("The medium, chosen from those still open in this issue"),
   colours: z.array(z.enum(COLOURS)).min(2).max(3).describe("Two or three palette colours, the leading one first"),
   cultural: z.boolean().describe("Whether the picture carries a South Asian or Punjabi cultural detail (phulkari, steel cups, film-poster design, a dastaar...)"),
   scene: z.string().describe("What to make, in 2-4 sentences: the setting, the objects, the composition, the light"),
@@ -364,7 +360,7 @@ const ArtSchema = z.object({
 });
 
 const ART_SYSTEM = `You are the art director of Sikhe, a contemporary global Sikh news and cultural publication. You commission one piece of editorial artwork for a story, as a professional art director would for a serious magazine: individually considered, never a generic AI news thumbnail.
-Medium: choose one from the list you are given (those still open in this issue). Collage is the paper's house style: a realistic, finely detailed cut-out of a place or objects against torn sheets of coloured paper, clean and calm. Choose it for most stories. Choose another only when it plainly suits the story better: ink and wash or gouache for warm community life, conceptual artwork for a pure idea, risograph for something lively.
+Style: every piece is a collage in the paper's house style: one realistic, finely detailed black-and-white photographic cut-out of a place or a few objects in a real setting, with soft natural light, against large torn sheets of plain coloured paper; clean, calm and uncluttered. Describe one simple scene that works in it, and which paper is behind it. What makes each piece different is its subject, setting and colours.
 Colours: two or three from the paper's palette (indigo, ochre, maroon, olive, terracotta, sandstone, charcoal), with natural tones. Do not lead with a colour the issue has already led with.
 Setting: show the story's real kind of place. A Canadian story looks like Canada (its streets, weather, buildings), a London story like London, a Punjab story like Punjab. The Sikh and Punjabi sensibility comes through the artistic choices, not through symbols: at most a small cultural detail (a phulkari border, steel cups, a film-poster layout), and only when the issue has room for one and it belongs in the scene.
 Subject: places, buildings, objects, interiors, landscapes, light. People only as small distant figures or from behind, never recognisable faces, never a named person. For hard news (courts, violence, deaths, rights abuses) show a quiet object, a building or an idea: a courthouse's steps, an empty chair, a closed gate. Never stage the event itself, and never show its aftermath: no collapsed, burnt, damaged or ruined buildings, rubble, wreckage or crime scenes, even without people. For a disaster or crime, show an intact everyday detail of the place instead, or a concept.
@@ -429,25 +425,19 @@ export interface ArtOptions {
 
 /** What the issue's pieces already use, so the next one is different. */
 export interface IssueArt {
-  media: Medium[];
   leads: PaletteColour[];
   cultural: number;
   shows: string[];
 }
 
-/** The media still open in an issue: the house collage always, and each of the others once. */
-export const openMedia = (taken: Medium[]): Medium[] => [HOUSE, ...BESIDE.filter((m) => !taken.includes(m))];
-
-/** Holds the art director to the issue's variety: an open medium, and a leading colour not yet led with. */
-export function varied(choice: { medium: Medium; colours: PaletteColour[]; cultural: boolean }, issue: IssueArt) {
-  const open = openMedia(issue.media);
-  const medium = open.includes(choice.medium) ? choice.medium : open[0]!;
+/** Holds the art director to the issue's variety: a leading colour not yet led with, and few cultural details. */
+export function varied(choice: { colours: PaletteColour[]; cultural: boolean }, issue: IssueArt) {
   let colours = [...choice.colours];
   if (issue.leads.includes(colours[0]!)) {
     const fresh = colours.find((c) => !issue.leads.includes(c));
     if (fresh) colours = [fresh, ...colours.filter((c) => c !== fresh)];
   }
-  return { medium, colours, cultural: choice.cultural && issue.cultural < MAX_CULTURAL };
+  return { colours, cultural: choice.cultural && issue.cultural < MAX_CULTURAL };
 }
 
 /** The image model's prompt for one piece. */
@@ -511,11 +501,9 @@ async function chooseForArt(edition: Edition, llm: JsonLlm, usages: LlmUsage[], 
 }
 
 /** Commissions, makes and checks one piece. Null when none passes the check. */
-export async function illustrate(article: EditionArticle, images: ImageMaker, llm: JsonLlm, usages: LlmUsage[], log: (m: string) => void, issue: IssueArt = { media: [], leads: [], cultural: 0, shows: [] }, style?: Picture) {
-  const open = openMedia(issue.media);
+export async function illustrate(article: EditionArticle, images: ImageMaker, llm: JsonLlm, usages: LlmUsage[], log: (m: string) => void, issue: IssueArt = { leads: [], cultural: 0, shows: [] }, style?: Picture) {
   const context = [
     `<this-issue>`,
-    `Media still open: ${open.join(", ")}`,
     issue.leads.length ? `Colours already led with: ${issue.leads.join(", ")}` : "No colours led with yet.",
     issue.cultural >= MAX_CULTURAL ? "No more cultural details in this issue." : `Cultural details so far: ${issue.cultural} of ${MAX_CULTURAL}.`,
     ...issue.shows.map((s) => `Already shows: ${s}`),
@@ -527,11 +515,12 @@ export async function illustrate(article: EditionArticle, images: ImageMaker, ll
     .join("\n\n")}\n</story>`;
   const brief = await llm.completeJson({ step: "edition-art", tier: "answer", system: ART_SYSTEM, messages: [{ role: "user", content: story }], schema: ArtSchema, maxTokens: 1500 });
   usages.push(brief.usage);
-  const { medium, colours, cultural } = varied(brief.data, issue);
+  const medium = HOUSE;
+  const { colours, cultural } = varied(brief.data, issue);
   for (let attempt = 1; attempt <= 2; attempt++) {
     const prompt = paintPrompt(medium, colours, cultural, brief.data.scene);
     const picture =
-      medium === HOUSE && style && images.redraw
+      style && images.redraw
         ? await images.redraw(`The picture given is a finished piece of editorial artwork. Make a new and different piece in exactly its style, as if the same artist made both. ${MATCH}\n\n${prompt}`, [style])
         : await images.paint(prompt);
     const review = await llm.completeJson({
@@ -593,7 +582,6 @@ export async function illustrateEdition(edition: Edition, { llm, images, dir, st
     }
     const done = pieces();
     const issue: IssueArt = {
-      media: done.map((p) => p.medium as Medium),
       leads: done.map((p) => p.colours?.[0] as PaletteColour).filter(Boolean),
       cultural: done.filter((p) => p.cultural).length,
       shows: done.map((p) => p.alt),

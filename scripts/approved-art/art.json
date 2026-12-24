@@ -113,16 +113,16 @@
   "prefersArt": true,
   "art": {
    "file": "2026-12-21/akal-takht-presses-chief-khalsa-diwan-on-baptism-of-its-memb-art.webp",
-   "alt": "A painted illustration of the Akal Takht: a white, many-storeyed building with a golden dome and four small domed kiosks under a blue sky with light clouds.",
-   "caption": "Akal Takht Sahib, Amritsar, the Sikh community's seat of temporal authority, redrawn as an illustration.",
-   "medium": "gouache",
+   "alt": "A paper collage of the Akal Takht: a white, many-storeyed building with a golden dome and four small domed kiosks, set against torn navy and sand-coloured paper.",
+   "caption": "Akal Takht Sahib, Amritsar, the Sikh community's seat of temporal authority, reimagined as a paper collage.",
+   "medium": "collage",
    "colours": [
+    "indigo",
     "sandstone",
-    "ochre",
-    "olive"
+    "charcoal"
    ],
    "cultural": false,
-   "label": "Illustration: AI-generated for Sikhe from a photograph by Amarpreet.singh.in at English Wikipedia / Wikimedia Commons, CC BY-SA 3.0. The artwork is shared under the same licence.",
+   "label": "Photographic collage: AI-generated for Sikhe, not a photograph of the event. Made from a photograph by Amarpreet.singh.in at English Wikipedia / Wikimedia Commons, CC BY-SA 3.0. The artwork is shared under the same licence.",
    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Akal_takhat_amritsar.jpg"
   }
  }

@@ -7,7 +7,7 @@ import { friendlyError, useEditions, useEditionsOn, useSearchIndex, useTopics, u
 import { useFollowed } from "@/lib/topics";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
-import { articleHref, clampWords, dayLabel, FrontPicture, imageOf, PaperNote, Thumb } from "./Magazine";
+import { articleHref, clampWords, dayLabel, imageOf, PaperNote, Thumb } from "./Magazine";
 import { SearchBox, useDebounced } from "./SearchBox";
 import { TextAction } from "./Discussions";
 import { Text } from "./Text";
@@ -15,8 +15,7 @@ import { TopicPage, TopicRow } from "./Topics";
 import { ErrorState, Loading } from "./ui";
 
 /**
- * The week's most important stories as one ranked list, the first with a
- * large picture, and a search over every article and Sikhe's own history of
+ * The week's most important stories as one ranked list, and a search over every article and Sikhe's own history of
  * the Panth. While something is searched, its results take the list's place.
  */
 
@@ -66,43 +65,28 @@ function WeekList() {
     const article = issues.editions.find((e) => e.date === s.date)?.articles.find((a) => a.slug === s.slug);
     return article ? [{ ...s, article, image: imageOf(article) }] : [];
   });
-  const [lead, ...rest] = stories;
-  if (!lead) return <Text variant="small" color="inkFaint">The week&apos;s stories are being chosen. Check back in an hour.</Text>;
+  if (!stories.length) return <Text variant="small" color="inkFaint">The week&apos;s stories are being chosen. Check back in an hour.</Text>;
   const why = (s: (typeof stories)[number], max: number) => s.why ?? clampWords(s.article.dek, max);
   return (
     <View>
-      <RowLink href={articleHref(lead.date, lead.slug)}>
-        {(hovered) => (
-          <View style={narrow || !lead.image ? { gap: SPACE.md } : { flexDirection: "row", alignItems: "center", gap: wide ? SPACE.xxl : SPACE.xl }}>
-            {lead.image ? <View style={narrow ? undefined : { flex: wide ? 0.85 : 1, minWidth: 0 }}><FrontPicture image={lead.image} aspect={wide ? 2.15 : 1.8} artTop="30%" /></View> : null}
-            <View style={[{ gap: SPACE.sm + 1 }, narrow || !lead.image ? null : { flex: 1, minWidth: 0 }]}>
-              <Small label={lead.article.kicker}>{dayLabel(lead.date)}</Small>
-              <Headline size={wide ? 25 : 21} hovered={hovered}>{lead.article.headline}</Headline>
-              <Text style={{ fontFamily: FONT.serif, fontSize: wide ? 15 : 14.5, lineHeight: wide ? 22 : 21, color: colors.inkSoft }}>{why(lead, 36)}</Text>
-            </View>
-          </View>
-        )}
-      </RowLink>
-      <View style={{ marginTop: narrow ? SPACE.lg : SPACE.xl }}>
-        {rest.map((s, n) => (
-          <View key={`${s.date}/${s.slug}`} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: narrow ? SPACE.md + 2 : SPACE.lg }}>
-            <RowLink href={articleHref(s.date, s.slug)}>
-              {(hovered) => (
-                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: narrow ? SPACE.md : SPACE.xl }}>
-                  <Text accessibilityLabel={`Number ${n + 2}`} style={{ fontFamily: FONT.serif, fontSize: narrow ? 19 : 25, lineHeight: narrow ? 22 : 27, width: narrow ? 18 : 28, color: colors.inkFaint }}>{String(n + 2)}</Text>
-                  <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-                    <Headline size={narrow ? 16 : 18} hovered={hovered}>{s.article.headline}</Headline>
-                    {/* On a phone the line under the headline would leave no room beside the picture. */}
-                    <Text numberOfLines={narrow && !s.why ? 3 : undefined} style={{ fontFamily: FONT.serif, fontSize: narrow ? 13.5 : 14.5, lineHeight: narrow ? 19 : 21, color: colors.inkSoft, maxWidth: 640 }}>{why(s, 28)}</Text>
-                    <Small label={s.article.kicker}>{dayLabel(s.date)}</Small>
-                  </View>
-                  {s.image ? <Thumb image={s.image} width={narrow ? 80 : wide ? 160 : 136} aspect={narrow ? 1.1 : 1.65} /> : null}
+      {stories.map((s, n) => (
+        <View key={`${s.date}/${s.slug}`} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: narrow ? SPACE.md + 2 : SPACE.lg }}>
+          <RowLink href={articleHref(s.date, s.slug)}>
+            {(hovered) => (
+              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: narrow ? SPACE.md : SPACE.xl }}>
+                <Text accessibilityLabel={`Number ${n + 1}`} style={{ fontFamily: FONT.serif, fontSize: narrow ? 19 : 25, lineHeight: narrow ? 22 : 27, width: narrow ? 18 : 28, color: colors.inkFaint }}>{String(n + 1)}</Text>
+                <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+                  <Headline size={narrow ? 16 : 18} hovered={hovered}>{s.article.headline}</Headline>
+                  {/* On a phone the line under the headline would leave no room beside the picture. */}
+                  <Text numberOfLines={narrow && !s.why ? 3 : undefined} style={{ fontFamily: FONT.serif, fontSize: narrow ? 13.5 : 14.5, lineHeight: narrow ? 19 : 21, color: colors.inkSoft, maxWidth: 640 }}>{why(s, 28)}</Text>
+                  <Small label={s.article.kicker}>{dayLabel(s.date)}</Small>
                 </View>
-              )}
-            </RowLink>
-          </View>
-        ))}
-      </View>
+                {s.image ? <Thumb image={s.image} width={narrow ? 80 : wide ? 160 : 136} aspect={narrow ? 1.1 : 1.65} /> : null}
+              </View>
+            )}
+          </RowLink>
+        </View>
+      ))}
     </View>
   );
 }

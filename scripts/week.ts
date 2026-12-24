@@ -35,7 +35,8 @@ export async function updateWeek(dir: string, llm: JsonLlm, log: (m: string) => 
   const file = path.join(dir, "week.json");
   const old = await readJson<Week>(file);
   const newest = editions.map((e) => e.date).sort().at(-1);
-  if (until === "9999" && old && old.to === newest) return old;
+  // A week chosen before there was a briefing is chosen again, once.
+  if (until === "9999" && old && old.to === newest && old.briefing !== undefined) return old;
   const picked = await pickWeek(editions, llm, log);
   if (!picked) return old;
   await writeFile(file, JSON.stringify(picked.week));
@@ -58,6 +59,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const end of [...ends, index[0]!.date]) {
       const week = await updateWeek(out, llm, console.log, end);
       for (const [n, s] of (week?.stories ?? []).entries()) console.log(`WEEK ${end} ${n + 1}. ${editions.find((e) => e.date === s.date)?.articles.find((a) => a.slug === s.slug)?.headline} | ${s.why}`);
+      console.log(`BRIEFING ${end}: ${week?.briefing?.map((b) => b.text).join(" ") ?? "none"}`);
     }
   }
 }

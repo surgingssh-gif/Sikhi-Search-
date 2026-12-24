@@ -51,6 +51,37 @@ function Small({ label, children }: { label?: string; children: string }) {
   );
 }
 
+/** The week in one short paragraph. Each sentence opens the story it tells. */
+function WeekBriefing() {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const [on, setOn] = useState<string | null>(null);
+  const { data } = useWeek();
+  if (!data?.briefing?.length) return null;
+  const wide = width >= WIDE;
+  return (
+    <View style={{ borderWidth: 1, borderColor: colors.line, padding: wide ? SPACE.xl : SPACE.lg, gap: wide ? SPACE.xxl : SPACE.sm, flexDirection: wide ? "row" : "column" }}>
+      <View style={wide ? { width: 190, gap: 3 } : { gap: 2 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: wide ? 21 : 19, lineHeight: wide ? 27 : 25, color: colors.ink }}>Weekly Briefing</Text>
+        <Small>The week in 30 seconds</Small>
+      </View>
+      <Text style={[{ fontFamily: FONT.serif, fontSize: wide ? 18 : 16, lineHeight: wide ? 28 : 25, color: colors.ink }, wide && { flex: 1 }]}>
+        {data.briefing.map((b, n) => (
+          <Text
+            key={b.slug}
+            accessibilityRole="link"
+            onPress={() => router.push(articleHref(b.date, b.slug))}
+            {...(Platform.OS === "web" ? { onMouseEnter: () => setOn(b.slug), onMouseLeave: () => setOn(null) } : {})}
+            style={{ fontFamily: FONT.serif, fontSize: wide ? 18 : 16, lineHeight: wide ? 28 : 25, color: on === b.slug ? colors.accentInk : colors.ink }}
+          >
+            {`${n ? " " : ""}${b.text}`}
+          </Text>
+        ))}
+      </Text>
+    </View>
+  );
+}
+
 function WeekList() {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
@@ -229,6 +260,7 @@ export function ThisWeek() {
       </View>
       {searching ? <Results key={settled} query={settled} first={first} /> : (
         <>
+          <WeekBriefing />
           <TopicRow title="Following" note="Where the stories you follow stand now." topics={mine} follows={follows} />
           {mine.length ? <View style={{ borderTopWidth: 1.5, borderTopColor: colors.ink }} /> : null}
           <WeekList />

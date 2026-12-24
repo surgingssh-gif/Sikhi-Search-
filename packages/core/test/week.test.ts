@@ -11,7 +11,7 @@ const EDITIONS = [
 ];
 
 /** Picks these stories; each line is `why`, or what `again` says once the first was turned down. */
-const editor = (stories: { id: string; weight: "urgent" | "major" | "minor"; reach?: "few"; why: string; again?: string }[], supported: (line: string) => boolean = () => true) => {
+const editor = (stories: { id: string; weight: "urgent" | "major" | "minor"; reach?: "few"; why: string; again?: string }[], supported: (line: string) => boolean = () => true, told: Record<string, string> = {}) => {
   const asked: { step: string; content: string }[] = [];
   const llm = {
     completeJson: async (req: { step: string; messages: { content: string }[] }) => {
@@ -22,7 +22,9 @@ const editor = (stories: { id: string; weight: "urgent" | "major" | "minor"; rea
         req.step === "week"
           ? { stories }
           : req.step === "week-lines"
-            ? { lines: parts.map((p) => { const x = stories.find((o) => o.id === p.id)!; return { id: p.id, why: p.text.includes("<turned-down>") ? (x.again ?? x.why) : x.why }; }) }
+            ? { lines: parts.map((p) => { const x = stories.find((o) => o.id === p.id)!; return { id: p.id, text: p.text.includes("<turned-down>") ? (x.again ?? x.why) : x.why }; }) }
+            : req.step === "week-briefing"
+              ? { lines: parts.map((p) => ({ id: p.id, text: told[p.id] ?? "This week, nothing." })) }
             : { lines: parts.map((p) => ({ id: p.id, evidence: "not in it", supported: supported(/<line>(.*)<\/line>/.exec(p.text)![1]!) })) };
       return { data, usage: { costUsd: 0.01 } };
     },
@@ -55,8 +57,9 @@ describe("the lines on why a story matters", () => {
     const { llm } = editor([{ id: "W3", weight: "major", why: "It sets a rule for everyone." }, { id: "W1", weight: "major", reach: "few", why: "One man." }], () => false);
     const picked = await pickWeek(EDITIONS, llm);
     expect(picked!.week.stories).toEqual([{ date: "2026-12-18", slug: "nijjar", why: null }]);
-    // The choice, then three tries of a line and its check.
-    expect(picked!.costUsd).toBeCloseTo(0.07);
+    expect(picked!.week.briefing).toBeNull();
+    // The choice, then three tries of the line and of the briefing's sentence, each with its check.
+    expect(picked!.costUsd).toBeCloseTo(0.13);
   });
   it("are written from the whole article, and written again with the reason when turned down", async () => {
     const { llm, asked } = editor([{ id: "W3", weight: "major", why: "It is a rare step.", again: "Four men will be tried in Surrey." }], (line) => !line.includes("rare"));
@@ -66,6 +69,23 @@ describe("the lines on why a story matters", () => {
     expect(drafts).toHaveLength(2);
     expect(drafts[0]!.content).toContain("Four men will be tried in Surrey next year.");
     expect(drafts[1]!.content).toContain("What was wrong: not in it");
+  });
+});
+
+describe("the weekly briefing", () => {
+  const both = [{ id: "W3", weight: "urgent" as const, why: "A." }, { id: "W1", weight: "major" as const, why: "B." }];
+  it("tells each story in a checked sentence, in the list's order", async () => {
+    const { llm } = editor(both, () => true, { W3: "Four men will be tried in Surrey.", W1: "The Ninth Circuit ruled." });
+    expect((await pickWeek(EDITIONS, llm))!.week.briefing).toEqual([
+      { text: "Four men will be tried in Surrey.", date: "2026-12-18", slug: "nijjar" },
+      { text: "The Ninth Circuit ruled.", date: "2026-12-23", slug: "asylum" },
+    ]);
+  });
+  it("is left out, and the list kept, when only one sentence holds up", async () => {
+    const { llm } = editor(both, (line) => !line.includes("invented"), { W3: "Four men will be tried in Surrey.", W1: "Something invented." });
+    const picked = await pickWeek(EDITIONS, llm);
+    expect(picked!.week.briefing).toBeNull();
+    expect(picked!.week.stories).toHaveLength(2);
   });
 });
 

@@ -196,7 +196,7 @@ export function ThisWeek() {
           </Text>
         </View>
         <View style={{ gap: SPACE.sm + 2 }}>
-          <SearchBox large value={query} onChange={setQuery} placeholder={narrow ? "Search all past news" : "Search all past news: a name, a place or an event"} label="Search past news" />
+          <SearchBox outlined value={query} onChange={setQuery} placeholder={narrow ? "Search all past news" : "Search all past news: a name, a place or an event"} label="Search past news" />
           {searching ? null : (
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: SPACE.lg, rowGap: SPACE.xs }}>
               <Small>Try</Small>

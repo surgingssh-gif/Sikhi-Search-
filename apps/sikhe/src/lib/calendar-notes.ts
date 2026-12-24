@@ -102,3 +102,23 @@ export function calendarNote(event: CalendarEvent): string {
   if (/jor.mela/i.test(name)) return "A jor-mela: a yearly gathering of the sangat at the gurdwara, as listed in the SGPC's Nanakshahi Jantri.";
   return "A day marked in the SGPC's Nanakshahi Jantri.";
 }
+
+const SHORTER: [RegExp, string][] = [
+  [/^Shaheedi (Dihada|Divas) (Sri )?/, "Shaheedi of "],
+  [/^Janam Dihada /, "Birth of "],
+  [/^Parkash Gurpurab (Sri )?/, "Parkash of "],
+  [/^Pehla Parkash Gurpurab (Sri )?/, "First Parkash of "],
+  [/^Gurgaddi Divas (Sri )?/, "Gurgaddi of "],
+  [/^Joti-Jot Divas (Sri )?/, "Joti-Jot of "],
+  [/^Sees Saskar Divas (Sri )?/, "Sees Saskar of "],
+  [/^Sthapna Divas /, "Founding of "],
+  [/^Akal Chalana /, "Passing of "],
+];
+
+/** A day's name, short enough to read in full inside a box on the calendar. */
+export function shortName(event: CalendarEvent): string {
+  if (event.category === "sangrand") return `Sangrand · ${event.ns}`;
+  let name = event.en;
+  for (const [from, to] of SHORTER) if (from.test(name)) { name = name.replace(from, to); break; }
+  return name.replace(/ Dev Sahib Ji/g, " Dev Ji").replace(/^(.*\bGuru (?!Granth).*) Sahib Ji/, "$1 Ji").replace(/ \((?!1984|Vaisakhi|Diwali)[^)]*\)$/, "").replace(/ Ji\b/g, "\u00a0Ji");
+}

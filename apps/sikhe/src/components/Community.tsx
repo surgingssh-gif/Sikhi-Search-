@@ -285,6 +285,9 @@ export function PollBox({ id, poll, locked }: { id: string; poll: Poll; locked?:
   );
 }
 
+/** The server sends a post's first 280 characters, which can stop inside a word. */
+const wholeWords = (t: string) => (t.length < 280 ? t : `${t.replace(/\s+\S*$/, "")}…`);
+
 /** One discussion as a card: who asked, the question, and what people did with it. */
 function Post({ d, authors, voted, saved, inTopic }: { d: DiscussionSummary; authors?: Map<string, PublicProfile>; voted?: boolean; saved?: boolean; inTopic?: boolean }) {
   const { colors } = useTheme();
@@ -319,7 +322,7 @@ function Post({ d, authors, voted, saved, inTopic }: { d: DiscussionSummary; aut
           {({ hovered }: { hovered?: boolean }) => (
             <>
               <Text style={{ fontFamily: FONT.headline, fontSize: narrow ? 18.5 : 21, lineHeight: narrow ? 24.5 : 27.5, letterSpacing: -0.15, color: hovered ? colors.accentInk : colors.ink }}>{d.title}</Text>
-              {d.excerpt ? <Text numberOfLines={2} style={{ fontFamily: FONT.sans, fontSize: narrow ? 14.5 : 15.5, lineHeight: narrow ? 21.5 : 23, color: colors.inkSoft }}>{d.excerpt}</Text> : null}
+              {d.excerpt ? <Text numberOfLines={2} style={{ fontFamily: FONT.sans, fontSize: narrow ? 14.5 : 15.5, lineHeight: narrow ? 21.5 : 23, color: colors.inkSoft }}>{wholeWords(d.excerpt)}</Text> : null}
             </>
           )}
         </Pressable>

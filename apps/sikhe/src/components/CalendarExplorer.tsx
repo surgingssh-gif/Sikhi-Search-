@@ -1,11 +1,14 @@
+import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { Link, router, type Href } from "expo-router";
-import { useMemo, useState, type ReactNode } from "react";
-import { Image, Linking, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { Linking, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { articleHref } from "@/components/Magazine";
 import { Text } from "@/components/Text";
 import { TextAction } from "@/components/Discussions";
-import type { CalendarEvent, HistoryEvent } from "@/lib/api";
-import { kindOf } from "@/lib/calendar";
+import type { CalendarEvent } from "@/lib/api";
+import { calendarArt, calendarArtPosition } from "@/lib/calendar-art";
+import { calendarNote, shortName } from "@/lib/calendar-notes";
 import {
   addDays,
   CALENDAR_SYSTEMS,
@@ -16,7 +19,6 @@ import {
   feedUrl,
   historicalFigures,
   historyIcs,
-  historyInMonth,
   historyOnDay,
   jantriIcs,
   jantriRange,
@@ -28,38 +30,24 @@ import {
   observancesBetween,
   openGoogle,
   parseDate,
-  rangeAround,
-  relatedEntries,
   saveIcs,
-  searchArchive,
   singleIcs,
-  storyThreads,
   subscribeUrl,
   toIcs,
   upcoming,
   useArchive,
-  type ArchiveEntry,
 } from "@/lib/calendar-explorer";
-import { DIASPORA_REGIONS, placeOfStory } from "@/lib/desks";
-import { useArticle } from "@/lib/history";
 import { nextOccurrence, useSavedDates } from "@/lib/saved-dates";
 import { HISTORY_EVENTS, wikipediaUrl } from "@ask-sikhi/core/history";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
 
 export type CalendarView = "month" | "year" | "agenda";
-export type Show = "gurpurab" | "observance" | "sangrand" | "history";
-const SHOW: { key: Show; label: string }[] = [
-  { key: "gurpurab", label: "Gurpurabs and major days" },
-  { key: "observance", label: "Other observances" },
-  { key: "sangrand", label: "Sangrand" },
-  { key: "history", label: "History anniversaries" },
-];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const CORRECTIONS = "https://github.com/surgingssh-gif/Sikhi-Search-/issues/new";
 
-const showOf = (e: CalendarEvent): Show => (e.category === "sangrand" ? "sangrand" : e.major ? "gurpurab" : "observance");
 const year = (d: string) => Number(d.slice(0, 4));
 const hairline = StyleSheet.hairlineWidth;
 
@@ -96,47 +84,62 @@ function Ext({ label, url }: { label: string; url: string }) {
   return <TextAction label={label} onPress={() => Linking.openURL(url)} />;
 }
 
-// ——— Toolbar ———
+// ——— The top of the page ———
+
+const VIEWS: { key: CalendarView; label: string }[] = [{ key: "month", label: "Month" }, { key: "year", label: "Year" }, { key: "agenda", label: "List" }];
+
+/** Moving to a month lands on today, on its first big day, or on the 1st. */
+function landOn(y: number, m: number, today: string): string {
+  const first = new Date(Date.UTC(y, m - 1, 1)).toISOString().slice(0, 10);
+  if (today.slice(0, 7) === first.slice(0, 7)) return today;
+  return observancesBetween(first, `${first.slice(0, 8)}31`).find((e) => e.major)?.date ?? first;
+}
+
+function Arrow({ dir, label, onPress }: { dir: "back" | "forward"; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={10}>
+      <Ionicons name={dir === "back" ? "chevron-back" : "chevron-forward"} size={22} color={colors.inkSoft} />
+    </Pressable>
+  );
+}
 
 export function Toolbar({ date, view, today, onDate, onView }: { date: string; view: CalendarView; today: string; onDate: (d: string) => void; onView: (v: CalendarView) => void }) {
   const { colors } = useTheme();
-  const narrow = useWindowDimensions().width < 760;
+  const { width } = useWindowDimensions();
+  const narrow = width < 760;
   const [y, m] = [year(date), Number(date.slice(5, 7))];
-  const step = (n: number) => {
-    if (view === "year") return onDate(`${String(y + n).padStart(4, "0")}${date.slice(4, 7)}-01`);
-    if (view === "agenda") return onDate(addDays(date, n * 30));
-    const t = new Date(Date.UTC(y, m - 1 + n, 1));
-    onDate(t.toISOString().slice(0, 10));
-  };
-  const title = view === "year" ? String(y) : view === "agenda" ? `From ${longDay(date, false)}` : `${MONTH_NAMES[m - 1]} ${y}`;
+  const unit = view === "year" ? "year" : "month";
+  const step = (n: number) => onDate(view === "year" ? landOn(y + n, m, today) : landOn(y, m + n, today));
   return (
-    <View style={{ gap: SPACE.sm }}>
-      <View style={{ flexDirection: narrow ? "column" : "row", alignItems: narrow ? "stretch" : "center", gap: SPACE.md, borderBottomWidth: hairline, borderBottomColor: colors.line, paddingBottom: SPACE.sm }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.md, flex: 1 }}>
-          <Pressable onPress={() => step(-1)} accessibilityRole="button" accessibilityLabel={`Previous ${view === "year" ? "year" : "month"}`} hitSlop={8}>
-            <Text style={{ fontFamily: FONT.sansMedium, fontSize: 18, color: colors.inkSoft }}>‹</Text>
-          </Pressable>
-          <Text style={{ fontFamily: FONT.headline, fontSize: narrow ? 22 : 28, lineHeight: narrow ? 28 : 34, color: colors.ink, minWidth: narrow ? 0 : 230 }} accessibilityRole="header" accessibilityLiveRegion="polite">
-            {title}
-          </Text>
-          <Pressable onPress={() => step(1)} accessibilityRole="button" accessibilityLabel={`Next ${view === "year" ? "year" : "month"}`} hitSlop={8}>
-            <Text style={{ fontFamily: FONT.sansMedium, fontSize: 18, color: colors.inkSoft }}>›</Text>
-          </Pressable>
-          <TextAction label="Today" active={date === today} onPress={() => onDate(today)} />
-        </View>
-        <View style={{ flexDirection: "row", gap: SPACE.lg, alignItems: "center" }} accessibilityRole="tablist">
-          {(["month", "year", "agenda"] as const).map((v) => (
-            <TextAction key={v} label={v[0]!.toUpperCase() + v.slice(1)} active={view === v} onPress={() => onView(v)} />
-          ))}
-        </View>
-        <GoTo onDate={onDate} />
+    <View style={{ flexDirection: narrow ? "column" : "row", alignItems: narrow ? "stretch" : "center", gap: narrow ? SPACE.md : SPACE.xl, paddingTop: narrow ? 0 : 6, zIndex: 5 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14, flex: narrow ? undefined : 1 }}>
+        <Arrow dir="back" label={`Previous ${unit}`} onPress={() => step(-1)} />
+        <Text style={{ fontFamily: FONT.display, fontSize: width < 1000 ? 26 : 38, lineHeight: width < 1000 ? 32 : 46, letterSpacing: -0.4, color: colors.ink }} accessibilityRole="header" accessibilityLiveRegion="polite">
+          {view === "year" ? y : `${MONTH_NAMES[m - 1]} ${y}`}
+        </Text>
+        <Arrow dir="forward" label={`Next ${unit}`} onPress={() => step(1)} />
+        <Pressable onPress={() => onDate(today)} accessibilityRole="button" accessibilityLabel="Go to today" style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 3, paddingHorizontal: 13, height: 34, justifyContent: "center", marginLeft: narrow ? "auto" : 4 }}>
+          <Text style={{ fontFamily: FONT.sansBold, fontSize: 13.5, color: colors.ink }}>Today</Text>
+        </Pressable>
+      </View>
+      <GoTo today={today} onDate={onDate} />
+      <View style={{ flexDirection: "row", gap: 22 }} accessibilityRole="tablist">
+        {VIEWS.map((v) => {
+          const on = v.key === view;
+          return (
+            <Pressable key={v.key} onPress={() => onView(v.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} hitSlop={6} style={{ borderBottomWidth: 2, borderBottomColor: on ? colors.ink : "transparent", paddingBottom: 4 }}>
+              <Text style={{ fontFamily: on ? FONT.sansBold : FONT.sansMedium, fontSize: 15, color: on ? colors.ink : colors.inkFaint }}>{v.label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
 }
 
 /** Type a date ("26 December 1704") or the name of a day or event, and pick it. */
-function GoTo({ onDate }: { onDate: (d: string) => void }) {
+function GoTo({ today, onDate }: { today: string; onDate: (d: string) => void }) {
   const { colors } = useTheme();
   const [q, setQ] = useState("");
   const parsed = parseDate(q);
@@ -146,13 +149,15 @@ function GoTo({ onDate }: { onDate: (d: string) => void }) {
     const { from, to } = jantriRange();
     const obs = observancesBetween(from, to)
       .filter((e) => e.category !== "sangrand" && (e.en.toLowerCase().includes(t) || e.pa.includes(q.trim())))
+      // The next one first, then those already gone, latest first.
+      .sort((a, b) => Number(b.date >= today) - Number(a.date >= today) || (a.date >= today ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)))
       .slice(0, 4)
       .map((e) => ({ key: `o${e.id}${e.date}`, label: e.en, sub: longDay(e.date), go: () => onDate(e.date) }));
     const hist = HISTORY_EVENTS.filter((e) => `${e.title} ${(e.people ?? []).join(" ")} ${(e.places ?? []).join(" ")}`.toLowerCase().includes(t))
       .slice(0, 4)
       .map((e) => ({ key: `h${e.id}`, label: e.title, sub: longDay(e.date), go: () => router.push(`/calendar/history/${e.id}` as Href) }));
     return [...obs, ...hist];
-  }, [q, parsed, onDate]);
+  }, [q, parsed, today, onDate]);
   return (
     <View style={{ minWidth: 240, zIndex: 5 }}>
       <TextInput
@@ -164,13 +169,13 @@ function GoTo({ onDate }: { onDate: (d: string) => void }) {
             setQ("");
           } else hits[0]?.go();
         }}
-        placeholder="Go to a date or a day"
+        placeholder="Find a date or a day"
         placeholderTextColor={colors.inkFaint}
         accessibilityLabel="Go to a date, such as 26 December 1704, or search for a day or event"
-        style={{ fontFamily: FONT.sans, fontSize: 13, color: colors.ink, borderBottomWidth: 1, borderBottomColor: colors.line, paddingVertical: 6 }}
+        style={{ fontFamily: FONT.sans, fontSize: 14, color: colors.ink, borderWidth: 1, borderColor: colors.line, borderRadius: 3, backgroundColor: colors.bg, paddingHorizontal: 12, height: 38 }}
       />
       {(parsed || hits.length > 0) && (
-        <View style={{ position: Platform.OS === "web" ? "absolute" : "relative", top: Platform.OS === "web" ? 34 : 0, left: 0, right: 0, backgroundColor: colors.bg, borderWidth: hairline, borderColor: colors.line, paddingHorizontal: SPACE.sm }}>
+        <View style={{ position: Platform.OS === "web" ? "absolute" : "relative", top: Platform.OS === "web" ? 42 : 0, left: 0, right: 0, backgroundColor: colors.bg, borderWidth: hairline, borderColor: colors.line, paddingHorizontal: SPACE.sm }}>
           {parsed ? (
             <Pressable onPress={() => { onDate(parsed); setQ(""); }} accessibilityRole="button" style={{ paddingVertical: SPACE.sm }}>
               <Text variant="small">Go to {longDay(parsed)}</Text>
@@ -189,114 +194,81 @@ function GoTo({ onDate }: { onDate: (d: string) => void }) {
   );
 }
 
-export function Filters({ show, onToggle }: { show: Set<Show>; onToggle: (s: Show) => void }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.lg, alignItems: "center" }}>
-      <Text variant="meta" color="inkFaint">Show</Text>
-      {SHOW.map((s) => (
-        <Pressable key={s.key} onPress={() => onToggle(s.key)} accessibilityRole="checkbox" accessibilityState={{ checked: show.has(s.key) }} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <View style={{ width: 8, height: 8, backgroundColor: show.has(s.key) ? dotColor(s.key, colors) : "transparent", borderWidth: 1, borderColor: dotColor(s.key, colors) }} />
-          <Text style={{ fontFamily: show.has(s.key) ? FONT.sansMedium : FONT.sans, fontSize: 12, color: show.has(s.key) ? colors.ink : colors.inkFaint }}>{s.label}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
+// ——— The month ———
+
+/** Observances by day, the big ones first. */
+function byDay(from: string, to: string): Map<string, CalendarEvent[]> {
+  const days = new Map<string, CalendarEvent[]>();
+  for (const e of observancesBetween(from, to)) days.set(e.date, [...(days.get(e.date) ?? []), e]);
+  for (const list of days.values()) list.sort((a, b) => Number(b.major) - Number(a.major) || Number(a.category === "sangrand") - Number(b.category === "sangrand"));
+  return days;
 }
 
-const dotColor = (s: Show, colors: ReturnType<typeof useTheme>["colors"]) => (s === "gurpurab" ? colors.accent : s === "history" ? colors.inkSoft : s === "sangrand" ? colors.inkFaint : colors.accentInk);
+function dayLabel(d: string, events: CalendarEvent[]): string {
+  const ns = nanakshahiDate(d);
+  return [longDay(d), ns ? `${ns.label} Nanakshahi` : null, ...events.map((e) => e.en), ...historyOnDay(d).map((h) => `${h.date.slice(0, 4)}: ${h.title}`)].filter(Boolean).join(". ");
+}
 
-// ——— Month, year and agenda ———
-
-export function MonthGrid({ date, today, show, onSelect }: { date: string; today: string; show: Set<Show>; onSelect: (d: string) => void }) {
-  const { colors } = useTheme();
-  const narrow = useWindowDimensions().width < 760;
+/** The big calendar: a box for each day, with its painting on the major ones. */
+export function MonthGrid({ date, today, onSelect }: { date: string; today: string; onSelect: (d: string) => void }) {
+  const { colors, dark } = useTheme();
+  const tight = useWindowDimensions().width < 1000;
   const [y, m] = [year(date), Number(date.slice(5, 7))];
   const weeks = monthGrid(y, m);
-  const first = weeks[0]![0]!;
-  const last = weeks.at(-1)!.at(-1)!;
-  const obs = observancesBetween(first, last).filter((e) => show.has(showOf(e)));
-  const byDay = new Map<string, CalendarEvent[]>();
-  for (const e of obs) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e]);
+  const days = byDay(weeks[0]![0]!, weeks.at(-1)!.at(-1)!);
+  const gap = tight ? 6 : 8;
+  const words = { fontFamily: FONT.sansMedium, fontSize: tight ? 11.5 : 14, lineHeight: tight ? 15 : 18.5 };
   return (
-    <View accessibilityRole="grid" accessibilityLabel={`${MONTH_NAMES[m - 1]} ${y}`}>
-      <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.rule }}>
+    <View accessibilityLabel={`${MONTH_NAMES[m - 1]} ${y}`} style={{ gap }}>
+      <View style={{ flexDirection: "row", gap }}>
         {WEEKDAYS.map((w) => (
-          <Text key={w} variant="label" color="inkFaint" style={{ flex: 1, paddingBottom: 6, fontSize: 9.5 }}>
-            {narrow ? w[0] : w}
-          </Text>
+          <Text key={w} style={{ flex: 1, fontFamily: FONT.sansBold, fontSize: tight ? 11.5 : 13, color: colors.inkFaint }}>{w}</Text>
         ))}
       </View>
       {weeks.map((week) => (
-        <View key={week[0]} style={{ flexDirection: "row", borderBottomWidth: hairline, borderBottomColor: colors.line }}>
-          {week.map((d, i) => {
+        <View key={week[0]} style={{ flexDirection: "row", gap }}>
+          {week.map((d) => {
             const inMonth = Number(d.slice(5, 7)) === m;
-            const events = byDay.get(d) ?? [];
-            const hist = show.has("history") ? historyOnDay(d) : [];
-            const ns = nanakshahiDate(d);
-            const selected = d === date;
+            const events = days.get(d) ?? [];
+            const hist = historyOnDay(d);
+            const big = inMonth ? events.find((e) => e.major) : undefined;
             const isToday = d === today;
-            const count = events.length + hist.length;
-            const label = [longDay(d), ns ? `${ns.label} Nanakshahi` : null, ...events.map((e) => e.en), ...hist.map((h) => `${h.date.slice(0, 4)}: ${h.title}`)].filter(Boolean).join(". ");
+            const names = [...events.map((e) => shortName(e)), ...hist.map((h) => `${h.date.slice(0, 4)}: ${h.title}`)];
+            const more = names.length - 1;
+            const ink = big ? "#FFFFFF" : isToday ? colors.accentInk : colors.ink;
             return (
-              <Pressable
-                key={d}
-                onPress={() => onSelect(d)}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ selected }}
-                style={({ hovered }: { hovered?: boolean }) => ({
-                  flex: 1,
-                  minHeight: narrow ? 52 : 104,
-                  paddingHorizontal: narrow ? 3 : 8,
-                  paddingVertical: 6,
-                  borderLeftWidth: i ? hairline : 0,
-                  borderLeftColor: colors.line,
-                  backgroundColor: selected ? colors.sunken : hovered ? colors.sunken : "transparent",
-                  borderTopWidth: 2,
-                  borderTopColor: selected ? colors.ink : "transparent",
-                  opacity: inMonth ? 1 : 0.4,
-                })}
-              >
-                <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 2 }}>
-                  <Text
+              <Pressable key={d} onPress={() => onSelect(d)} accessibilityRole="button" accessibilityLabel={dayLabel(d, events)} accessibilityState={{ selected: d === date }} style={{ flex: 1 }}>
+                {({ hovered }: { hovered?: boolean }) => (
+                  <View
                     style={{
-                      fontFamily: isToday ? FONT.serifBold : FONT.serif,
-                      fontSize: narrow ? 14 : 17,
-                      color: isToday ? colors.accentInk : colors.ink,
-                      textDecorationLine: isToday ? "underline" : "none",
+                      minHeight: tight ? 112 : 130,
+                      flex: 1,
+                      borderRadius: 3,
+                      overflow: "hidden",
+                      borderWidth: 1,
+                      borderColor: big ? "transparent" : hovered ? colors.inkFaint : colors.line,
+                      backgroundColor: big ? "#20201E" : !inMonth ? "transparent" : dark ? colors.sunken : "#FFFFFF",
+                      opacity: inMonth ? 1 : 0.45,
+                      padding: tight ? 7 : 10,
+                      gap: 5,
+                      boxShadow: d === date ? `0 0 0 2px ${colors.bg}, 0 0 0 4px ${colors.accent}` : undefined,
                     }}
                   >
-                    {Number(d.slice(8))}
-                  </Text>
-                  {ns && !narrow && (
-                    <Text variant="meta" color={ns.day === 1 ? "accentInk" : "inkFaint"} style={{ fontSize: 10 }}>
-                      {ns.day === 1 ? `1 ${ns.month}` : ns.day}
-                    </Text>
-                  )}
-                </View>
-                {narrow ? (
-                  count > 0 && (
-                    <View style={{ flexDirection: "row", gap: 2, marginTop: 4, flexWrap: "wrap" }}>
-                      {[...events.map((e) => showOf(e)), ...hist.map(() => "history" as Show)].slice(0, 4).map((s, k) => (
-                        <View key={k} style={{ width: 5, height: 5, backgroundColor: dotColor(s, colors) }} />
-                      ))}
+                    {big ? (
+                      <>
+                        <Image source={calendarArt(big)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={calendarArtPosition(big)} accessible={false} />
+                        <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(20,20,18,0.14)" }, SHADE]} />
+                      </>
+                    ) : null}
+                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                      <Text style={[{ fontFamily: FONT.display, fontSize: tight ? 17 : 21, lineHeight: tight ? 22 : 26, color: ink }, big && LIFT]}>{Number(d.slice(8))}</Text>
+                      {isToday ? <Text style={{ fontFamily: FONT.sansBold, fontSize: tight ? 10.5 : 12, color: ink }}>Today</Text> : null}
                     </View>
-                  )
-                ) : (
-                  <View style={{ gap: 2, marginTop: 4 }}>
-                    {events.slice(0, 2).map((e) => (
-                      <Text key={e.id} numberOfLines={1} style={{ fontFamily: e.major ? FONT.sansMedium : FONT.sans, fontSize: 10.5, lineHeight: 14, color: e.major ? colors.accentInk : e.category === "sangrand" ? colors.inkFaint : colors.inkSoft }}>
-                        {e.category === "sangrand" ? `Sangrand · ${e.ns.split(" ")[1]}` : e.en}
-                      </Text>
-                    ))}
-                    {events.length < 2 &&
-                      hist.slice(0, 2 - events.length).map((h) => (
-                        <Text key={h.id} numberOfLines={1} style={{ fontFamily: FONT.displayItalic, fontSize: 10.5, lineHeight: 14, color: colors.inkSoft }}>
-                          {h.date.slice(0, 4)} · {h.title}
-                        </Text>
-                      ))}
-                    {count > 2 && <Text variant="meta" color="inkFaint" style={{ fontSize: 10 }}>+{count - 2} more</Text>}
+                    {big ? <View style={{ flex: 1 }} /> : null}
+                    {names.length ? (
+                      <Text numberOfLines={big ? 4 : 5} style={[words, big ? { fontFamily: FONT.sansBold, color: "#FFFFFF" } : { color: colors.inkSoft }, big && LIFT]}>{names[0]}</Text>
+                    ) : null}
+                    {more > 0 ? <Text style={[words, { fontFamily: FONT.sansBold, color: big ? "#FFFFFF" : colors.accentInk }, big && LIFT]}>+{more} more</Text> : null}
                   </View>
                 )}
               </Pressable>
@@ -308,299 +280,242 @@ export function MonthGrid({ date, today, show, onSelect }: { date: string; today
   );
 }
 
-export function YearView({ date, today, show, onSelect }: { date: string; today: string; show: Set<Show>; onSelect: (d: string) => void }) {
+/** Darkens the foot of a painting so the name over it can be read. */
+const SHADE = (Platform.OS === "web" ? { backgroundColor: "transparent", backgroundImage: "linear-gradient(rgba(20,20,18,0.22), rgba(20,20,18,0.08) 30%, rgba(20,20,18,0.86))" } : { backgroundColor: "rgba(20,20,18,0.5)" }) as object;
+const LIFT = { textShadowColor: "rgba(0,0,0,0.55)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 };
+
+/** A small month: the big days on a wash of blue, a dot under the others. Used on phones and in the year. */
+export function SmallMonth({ y, m, date, today, onSelect, cell }: { y: number; m: number; date: string; today: string; onSelect: (d: string) => void; cell: number }) {
+  const { colors } = useTheme();
+  const weeks = monthGrid(y, m);
+  const days = byDay(weeks[0]![0]!, weeks.at(-1)!.at(-1)!);
+  const roomy = cell >= 40;
+  return (
+    <View style={{ gap: roomy ? 4 : 2 }}>
+      <View style={{ flexDirection: "row" }}>
+        {WEEKDAYS.map((w) => (
+          <Text key={w} style={{ flex: 1, textAlign: "center", fontFamily: FONT.sansBold, fontSize: roomy ? 12 : 10.5, color: colors.inkFaint }}>{w[0]}</Text>
+        ))}
+      </View>
+      {weeks.map((week) => (
+        <View key={week[0]} style={{ flexDirection: "row", gap: roomy ? 4 : 2 }}>
+          {week.map((d) => {
+            if (Number(d.slice(5, 7)) !== m) return <View key={d} style={{ flex: 1, height: cell }} />;
+            const events = days.get(d) ?? [];
+            const big = events.some((e) => e.major);
+            const on = d === (roomy ? date : today);
+            const marked = events.length > 0 || historyOnDay(d).length > 0;
+            const ink = on ? colors.onAccent : big || d === today ? colors.accentInk : colors.ink;
+            return (
+              <Pressable key={d} onPress={() => onSelect(d)} accessibilityRole="button" accessibilityLabel={dayLabel(d, events)} accessibilityState={{ selected: d === date }} style={{ flex: 1, height: cell, borderRadius: 3, alignItems: "center", justifyContent: "center", gap: 2, backgroundColor: on ? colors.accent : big ? colors.accentWash : "transparent" }}>
+                <Text style={{ fontFamily: on || big || d === today ? FONT.sansBold : FONT.sansMedium, fontSize: roomy ? 15 : 13, lineHeight: roomy ? 19 : 16, color: ink }}>{Number(d.slice(8))}</Text>
+                <View style={{ width: 4, height: 4, borderRadius: 4, backgroundColor: marked ? (on ? colors.onAccent : big ? colors.accent : colors.inkFaint) : "transparent" }} />
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function YearView({ date, today, onSelect }: { date: string; today: string; onSelect: (d: string) => void }) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
-  const cols = width < 640 ? 2 : width < 1000 ? 3 : 4;
+  const cols = width < 560 ? 1 : width < 900 ? 2 : width < 1100 ? 3 : 4;
   const y = year(date);
-  const obs = observancesBetween(`${y}-01-01`, `${y}-12-31`).filter((e) => show.has(showOf(e)));
-  const marked = new Map<string, Show>();
-  for (const e of obs) if (!marked.has(e.date) || e.major) marked.set(e.date, showOf(e));
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -SPACE.md }}>
-      {MONTH_NAMES.map((name, mi) => (
-        <View key={name} style={{ width: `${100 / cols}%`, paddingHorizontal: SPACE.md, paddingBottom: SPACE.lg }}>
-          <Pressable onPress={() => onSelect(`${String(y).padStart(4, "0")}-${String(mi + 1).padStart(2, "0")}-01`)} accessibilityRole="button">
-            <Text style={{ fontFamily: FONT.headline, fontSize: 15, color: colors.ink, borderBottomWidth: hairline, borderBottomColor: colors.line, paddingBottom: 4, marginBottom: 4 }}>{name}</Text>
-          </Pressable>
-          {monthGrid(y, mi + 1).map((week) => (
-            <View key={week[0]} style={{ flexDirection: "row" }}>
-              {week.map((d) => {
-                const inMonth = Number(d.slice(5, 7)) === mi + 1;
-                const mark = inMonth ? (marked.get(d) ?? (show.has("history") && historyOnDay(d).length ? "history" : null)) : null;
-                return (
-                  <Pressable key={d} onPress={() => inMonth && onSelect(d)} disabled={!inMonth} accessibilityLabel={inMonth ? longDay(d) : undefined} style={{ flex: 1, alignItems: "center", paddingVertical: 2 }}>
-                    <Text style={{ fontFamily: d === today ? FONT.sansBold : FONT.sans, fontSize: 11, color: !inMonth ? "transparent" : d === date ? colors.accentInk : colors.inkSoft }}>{Number(d.slice(8))}</Text>
-                    <View style={{ width: 4, height: 4, marginTop: 1, backgroundColor: mark ? dotColor(mark, colors) : "transparent" }} />
-                  </Pressable>
-                );
-              })}
-            </View>
-          ))}
-        </View>
-      ))}
-    </View>
-  );
-}
-
-export function Agenda({ date, today, show, onSelect }: { date: string; today: string; show: Set<Show>; onSelect: (d: string) => void }) {
-  const { colors } = useTheme();
-  const to = addDays(date, 89);
-  const items: { date: string; key: string; title: string; sub: string; major: boolean; href?: Href }[] = [];
-  for (const e of observancesBetween(date, to).filter((e) => show.has(showOf(e)))) items.push({ date: e.date, key: `${e.id}${e.date}`, title: e.en, sub: [e.ns, kindOf(e)].filter(Boolean).join(" · "), major: e.major });
-  if (show.has("history"))
-    for (let d = date; d <= to; d = addDays(d, 1))
-      for (const h of historyOnDay(d)) items.push({ date: d, key: `h${h.id}${d}`, title: h.title, sub: `${year(d) - year(h.date)} years since ${h.date.slice(0, 4)}`, major: false, href: `/calendar/history/${h.id}` as Href });
-  items.sort((a, b) => a.date.localeCompare(b.date) || Number(b.major) - Number(a.major));
-  const months = new Map<string, typeof items>();
-  for (const it of items) months.set(it.date.slice(0, 7), [...(months.get(it.date.slice(0, 7)) ?? []), it]);
-  if (!items.length)
-    return <Text variant="small" color="inkFaint">Nothing in the next 90 days with these filters{date > jantriRange().to ? `. The SGPC has printed dates up to ${longDay(jantriRange().to, false)}; later observances appear when its next Jantri is out` : ""}.</Text>;
   return (
     <View style={{ gap: SPACE.lg }}>
-      {[...months].map(([month, list]) => (
-        <View key={month} style={{ gap: 4 }}>
-          <Text variant="label">{MONTH_NAMES[Number(month.slice(5)) - 1]} {month.slice(0, 4)}</Text>
-          <Rows>
-            {list.map((it) => (
-              <Pressable key={it.key} onPress={() => (it.href ? router.push(it.href) : onSelect(it.date))} accessibilityRole="link" style={{ flexDirection: "row", gap: SPACE.md, alignItems: "baseline" }}>
-                <Text style={{ width: 64, fontFamily: FONT.sansMedium, fontSize: 12, color: it.date === today ? colors.accentInk : colors.inkSoft }}>{longDay(it.date).split(" ").slice(0, 3).join(" ").replace(",", "")}</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: it.major ? FONT.headline : FONT.serif, fontSize: 15, lineHeight: 20, color: it.major ? colors.ink : colors.inkSoft }}>{it.title}</Text>
-                  <Text variant="meta" color="inkFaint">{it.sub}</Text>
-                </View>
-              </Pressable>
-            ))}
-          </Rows>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-// ——— The selected day ———
-
-function SaveActions({ itemKey, title, date, kind, ics, description }: { itemKey: string; title: string; date: string; kind: "observance" | "history"; ics: ReturnType<typeof observanceIcs>; description?: string }) {
-  const { isSaved, toggle } = useSavedDates();
-  const saved = isSaved(itemKey);
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.md, marginTop: 4 }}>
-      <TextAction label={saved ? "Saved ✓" : "Save"} active={saved} onPress={() => toggle({ key: itemKey, title, date, kind })} />
-      <TextAction label="Google Calendar" onPress={() => openGoogle({ date: ics.date, title: ics.title, description: description ?? ics.description })} />
-      <TextAction label="Apple / Outlook (.ics)" onPress={() => saveIcs(`${ics.uid}.ics`, singleIcs(ics))} />
-    </View>
-  );
-}
-
-export function DayPanel({ date, today }: { date: string; today: string }) {
-  const { colors } = useTheme();
-  const { observances, history, ns } = dayContents(date);
-  const { from, to } = jantriRange();
-  const archive = useArchive(date, date);
-  const published = archive.entries.filter((e) => e.published === date);
-  return (
-    <View style={{ gap: SPACE.lg }}>
-      <View style={{ gap: 4 }}>
-        <Text variant="label" color="inkFaint">{date === today ? "Today" : "Selected day"}</Text>
-        <Text style={{ fontFamily: FONT.headline, fontSize: 24, lineHeight: 30, color: colors.ink }}>{longDay(date)}</Text>
-        {ns ? (
-          <Text variant="small" color="inkSoft">
-            {ns.label} Nanakshahi · <Text style={{ fontFamily: FONT.gurmukhi, fontSize: 15 }}>{ns.labelPa}</Text>
-          </Text>
-        ) : (
-          <Text variant="meta" color="inkFaint">No Nanakshahi date shown: the SGPC Jantris Sikhe uses cover {longDay(from, false)} to {longDay(to, false)}, and dates outside them are not estimated.</Text>
-        )}
+      <Key />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", margin: -18 }}>
+        {MONTH_NAMES.map((name, i) => (
+          <View key={name} style={{ width: `${100 / cols}%`, padding: 18, gap: 10 }}>
+            <Pressable onPress={() => onSelect(landOn(y, i + 1, today))} accessibilityRole="button" accessibilityLabel={`Open ${name} ${y}`}>
+              <Text style={{ fontFamily: FONT.display, fontSize: 20, lineHeight: 26, color: colors.ink }}>{name}</Text>
+            </Pressable>
+            <SmallMonth y={y} m={i + 1} date={date} today={today} onSelect={onSelect} cell={34} />
+          </View>
+        ))}
       </View>
+    </View>
+  );
+}
 
-      <View style={{ gap: SPACE.sm }}>
-        <Text variant="label">Observances</Text>
-        {observances.length ? (
-          <Rows>
-            {observances.map((e) => (
-              <View key={e.id} style={{ gap: 2 }}>
-                <Text style={{ fontFamily: e.major ? FONT.headline : FONT.serif, fontSize: e.major ? 17 : 15, lineHeight: 22, color: e.major ? colors.accentInk : colors.ink }}>{e.en}</Text>
-                {e.category !== "sangrand" && <Text style={{ fontFamily: FONT.gurmukhi, fontSize: 15, lineHeight: 24, color: colors.inkSoft }}>{e.pa}</Text>}
-                <Text variant="meta" color="inkFaint">{[e.ns, kindOf(e)].filter(Boolean).join(" · ")}</Text>
-                <Text variant="meta" color="inkFaint" style={{ fontStyle: "italic" }}>{e.category === "sangrand" ? METHOD.sangrand : METHOD.jantri}</Text>
-                <SaveActions itemKey={`obs:${e.id}:${e.date}`} title={e.en} date={e.date} kind="observance" ics={observanceIcs(e)} />
+/** What the marks on a small month mean. */
+export function Key() {
+  const { colors } = useTheme();
+  const item = (mark: ReactNode, label: string) => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      {mark}
+      <Text style={{ fontFamily: FONT.sansMedium, fontSize: 13, color: colors.inkSoft }}>{label}</Text>
+    </View>
+  );
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.lg }}>
+      {item(<View style={{ width: 15, height: 15, borderRadius: 3, backgroundColor: colors.accentWash, borderWidth: 1, borderColor: colors.line }} />, "Gurpurabs and major days")}
+      {item(<View style={{ width: 5, height: 5, borderRadius: 5, backgroundColor: colors.inkFaint }} />, "Other days and history")}
+    </View>
+  );
+}
+
+const awayLabel = (d: string, today: string) => {
+  const n = Math.round((Date.parse(d) - Date.parse(today)) / 86_400_000);
+  if (n === 0) return "Today";
+  if (n === 1) return "Tomorrow";
+  if (n === -1) return "Yesterday";
+  return n > 0 ? `In ${n} days` : n > -45 ? `${-n} days ago` : null;
+};
+
+/** The days as a list: the date, the day, and its painting when it is a major one. */
+export function DayList({ from, days, today, title, onSelect }: { from: string; days: number; today: string; /** Heads the first month instead of its name; empty when the page already says it. */ title?: string; onSelect: (d: string) => void }) {
+  const { colors } = useTheme();
+  const narrow = useWindowDimensions().width < 760;
+  const to = addDays(from, days);
+  const events = observancesBetween(from, to).filter((e) => e.category !== "sangrand").sort((a, b) => a.date.localeCompare(b.date) || Number(b.major) - Number(a.major));
+  if (!events.length) return <OutsideJantri date={from} />;
+  return (
+    <View>
+      {events.map((e, i) => {
+        const newMonth = i === 0 || events[i - 1]!.date.slice(0, 7) !== e.date.slice(0, 7);
+        const away = awayLabel(e.date, today);
+        return (
+          <View key={e.id + e.date}>
+            {newMonth && (i || e.date.slice(0, 7) !== from.slice(0, 7) || title !== "") ? (
+              <Text accessibilityRole="header" style={{ fontFamily: FONT.display, fontSize: narrow ? 20 : 24, lineHeight: 30, color: colors.ink, marginTop: i ? 28 : 0, marginBottom: 4 }}>
+                {!i && title ? title : `${MONTH_NAMES[Number(e.date.slice(5, 7)) - 1]} ${e.date.slice(0, 4)}`}
+              </Text>
+            ) : null}
+            <Pressable onPress={() => onSelect(e.date)} accessibilityRole="button" accessibilityLabel={`${longDay(e.date)}. ${e.en}`} style={{ flexDirection: "row", gap: narrow ? 14 : 24, paddingVertical: 18, borderTopWidth: newMonth ? 0 : 1, borderTopColor: colors.line }}>
+              <View style={{ width: narrow ? 40 : 60, alignItems: "center" }}>
+                <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, color: colors.inkFaint }}>{WEEKDAYS[new Date(`${e.date}T12:00:00Z`).getUTCDay()]}</Text>
+                <Text style={{ fontFamily: FONT.display, fontSize: narrow ? 26 : 34, lineHeight: narrow ? 32 : 42, color: e.major ? colors.accentInk : colors.ink }}>{Number(e.date.slice(8))}</Text>
               </View>
-            ))}
-          </Rows>
-        ) : (
-          <Text variant="small" color="inkFaint">{ns ? "No observance in the SGPC Jantri on this day." : "Outside the printed Jantri years."}</Text>
-        )}
-      </View>
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={{ fontFamily: FONT.headline, fontSize: e.major ? (narrow ? 18 : 22) : narrow ? 16.5 : 19, lineHeight: e.major ? (narrow ? 23 : 28) : narrow ? 22 : 25, color: colors.ink }}>{e.en}</Text>
+                {e.major ? <Text style={{ fontFamily: FONT.sans, fontSize: narrow ? 14 : 16, lineHeight: narrow ? 21 : 24, color: colors.inkSoft }}>{calendarNote(e)}</Text> : null}
+                <Text style={{ fontFamily: FONT.sansMedium, fontSize: 13.5, color: colors.inkFaint }}>
+                  {away ? <Text style={{ fontFamily: FONT.sansBold, fontSize: 13.5, color: colors.accentInk }}>{away} · </Text> : null}
+                  {e.ns}
+                </Text>
+              </View>
+              {e.major ? <Image source={calendarArt(e)} style={{ width: narrow ? 84 : 200, height: narrow ? 96 : 128, borderRadius: 3, backgroundColor: colors.sunken }} contentFit="cover" contentPosition={calendarArtPosition(e)} accessible={false} /> : null}
+            </Pressable>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
-      <View style={{ gap: SPACE.sm }}>
-        <Text variant="label">On {dayMonth(date)} in Sikh history</Text>
+/** Said plainly when the SGPC hasn't printed a Jantri for the dates shown. */
+export function OutsideJantri({ date }: { date: string }) {
+  const { from, to } = jantriRange();
+  return (
+    <Text variant="small" color="inkSoft">
+      {date > to || date < from
+        ? `Sikhe has the SGPC's calendar from ${longDay(from, false)} to ${longDay(to, false)}. Dates outside that are left out, not guessed.`
+        : `Nothing more is marked before ${longDay(to, false)}, when the SGPC's printed calendar ends.`}
+    </Text>
+  );
+}
+
+// ——— The chosen day ———
+
+function LinkText({ label, icon, onPress }: { label: string; icon: ComponentProps<typeof Ionicons>["name"]; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <Ionicons name={icon} size={15} color={colors.accentInk} />
+      <Text style={{ fontFamily: FONT.sansBold, fontSize: 13.5, color: colors.accentInk }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function SaveActions({ event }: { event: CalendarEvent }) {
+  const { isSaved, toggle } = useSavedDates();
+  const key = `obs:${event.id}:${event.date}`;
+  const saved = isSaved(key);
+  const ics = observanceIcs(event);
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 20, rowGap: 10, marginTop: 4 }}>
+      <LinkText icon={saved ? "bookmark" : "bookmark-outline"} label={saved ? "Saved" : "Save"} onPress={() => toggle({ key, title: event.en, date: event.date, kind: "observance" })} />
+      <LinkText icon="calendar-outline" label="Add to Google Calendar" onPress={() => openGoogle({ date: ics.date, title: ics.title, description: ics.description })} />
+      <LinkText icon="download-outline" label="Add to Apple or Outlook" onPress={() => saveIcs(`${ics.uid}.ics`, singleIcs(ics))} />
+    </View>
+  );
+}
+
+/** Everything on the chosen day, in one box under the calendar. */
+export function DayPanel({ date, today, onDate }: { date: string; today: string; onDate: (d: string) => void }) {
+  const { colors, dark } = useTheme();
+  const wide = useWindowDimensions().width >= 900;
+  const { observances, history, ns } = dayContents(date);
+  const events = [...observances].sort((a, b) => Number(b.major) - Number(a.major));
+  const published = useArchive(date, date).entries.filter((e) => e.published === date && e.kind === "article" && e.slug).slice(0, 4);
+  const next = events.length || history.length ? null : upcoming(date, 1)[0];
+  const away = awayLabel(date, today);
+  const label = (t: string) => <Text style={{ fontFamily: FONT.sansBold, fontSize: 13, color: colors.inkFaint }}>{t}</Text>;
+  return (
+    <View style={{ flexDirection: wide ? "row" : "column", borderWidth: 1, borderColor: colors.line, borderRadius: 3, backgroundColor: dark ? colors.sunken : "#FFFFFF", padding: wide ? 28 : 18, gap: wide ? 40 : 18 }}>
+      <View style={{ width: wide ? 290 : undefined, gap: 4 }}>
+        {away ? <Text style={{ fontFamily: FONT.sansBold, fontSize: 13.5, color: colors.accentInk }}>{away}</Text> : null}
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.display, fontSize: wide ? 27 : 22, lineHeight: wide ? 34 : 28, color: colors.ink }}>{WEEKDAY_NAMES[new Date(`${date}T12:00:00Z`).getUTCDay()]}, {MONTH_NAMES[Number(date.slice(5, 7)) - 1]} {Number(date.slice(8))}</Text>
+        <Text style={{ fontFamily: FONT.sansMedium, fontSize: 15, color: colors.inkFaint }}>{year(date)}{ns ? ` · ${ns.label} Nanakshahi` : ""}</Text>
+      </View>
+      <View style={{ flex: wide ? 1 : undefined, gap: 22, borderLeftWidth: wide ? 1 : 0, borderTopWidth: wide ? 0 : 1, borderColor: colors.line, paddingLeft: wide ? 40 : 0, paddingTop: wide ? 0 : 18 }}>
+        {events.map((e) => (
+          <View key={e.id} style={{ flexDirection: "row", gap: 24 }}>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={{ fontFamily: FONT.headline, fontSize: e.major ? 23 : 20, lineHeight: e.major ? 29 : 26, color: colors.ink }}>{e.en}</Text>
+              {e.category !== "sangrand" ? <Text style={{ fontFamily: FONT.gurmukhi, fontSize: 17, lineHeight: 28, color: colors.inkSoft }}>{e.pa}</Text> : null}
+              <Text style={{ fontFamily: FONT.sans, fontSize: wide ? 16.5 : 15, lineHeight: wide ? 25 : 22.5, color: colors.inkSoft }}>{calendarNote(e)}</Text>
+              <SaveActions event={e} />
+            </View>
+            {e.major && wide ? <Image source={calendarArt(e)} style={{ width: 210, height: 210, borderRadius: 3, backgroundColor: colors.sunken }} contentFit="cover" contentPosition={calendarArtPosition(e)} accessible={false} /> : null}
+          </View>
+        ))}
         {history.length ? (
-          <Rows>
+          <View style={{ gap: 12 }}>
+            {label("On this day in Sikh history")}
             {history.map((h) => (
               <Link key={h.id} href={`/calendar/history/${h.id}` as Href} asChild>
-                <Pressable accessibilityRole="link" style={{ flexDirection: "row", gap: SPACE.md }}>
-                  <Text style={{ fontFamily: FONT.headline, fontSize: 17, color: colors.accentInk, width: 46 }}>{h.date.slice(0, 4)}</Text>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ fontFamily: FONT.headline, fontSize: 15, lineHeight: 20, color: colors.ink }}>{h.title}</Text>
-                    <Text variant="meta" color="inkFaint">{year(date) - year(h.date) > 0 ? `${year(date) - year(h.date)} years before this date` : ""}</Text>
+                <Pressable accessibilityRole="link">
+                  <View style={{ flexDirection: "row", gap: 18 }}>
+                    <Text style={{ fontFamily: FONT.display, fontSize: 23, lineHeight: 28, color: colors.accentInk, width: 58 }}>{h.date.slice(0, 4)}</Text>
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text style={{ fontFamily: FONT.headline, fontSize: 19, lineHeight: 25, color: colors.ink }}>{h.title}</Text>
+                      <Text numberOfLines={3} style={{ fontFamily: FONT.sans, fontSize: 15, lineHeight: 22.5, color: colors.inkSoft }}>{h.summary}</Text>
+                    </View>
                   </View>
                 </Pressable>
               </Link>
             ))}
-          </Rows>
-        ) : (
-          <Text variant="small" color="inkFaint">No event in Sikhe's history database falls on {dayMonth(date)}. Events are added only when a source confirms the date.</Text>
-        )}
-      </View>
-
-      <View style={{ gap: SPACE.sm }}>
-        <Text variant="label">Published by Sikhe this day</Text>
+          </View>
+        ) : null}
+        {!events.length && !history.length ? (
+          <View style={{ gap: 8 }}>
+            {ns ? <Text style={{ fontFamily: FONT.sans, fontSize: 16, lineHeight: 24, color: colors.inkSoft }}>Nothing is marked on this day.</Text> : <OutsideJantri date={date} />}
+            {next ? <LinkText icon="arrow-forward" label={`Next: ${next.en}, ${dayMonth(next.date)}`} onPress={() => onDate(next.date)} /> : null}
+          </View>
+        ) : null}
         {published.length ? (
-          <Rows>{published.slice(0, 6).map((e) => <ArchiveRow key={e.headline} entry={e} compact />)}</Rows>
-        ) : (
-          <Text variant="small" color="inkFaint">
-            {archive.loading
-              ? "Looking…"
-              : archive.firstIssue && date < archive.firstIssue
-                ? `Sikhe began publishing on ${longDay(archive.firstIssue, false)}. For earlier days, the history entries above link to their sources.`
-                : date > today
-                  ? "This day hasn't come yet."
-                  : "No issue was published on this day."}
-          </Text>
-        )}
+          <View style={{ gap: 10 }}>
+            {label(date === today ? "From Sikhe today" : "From Sikhe that day")}
+            {published.map((p) => (
+              <Link key={p.slug} href={articleHref(p.published, p.slug!)} asChild>
+                <Pressable accessibilityRole="link">
+                  <Text style={{ fontFamily: FONT.headline, fontSize: 17, lineHeight: 23, color: colors.ink }}>{p.headline}</Text>
+                </Pressable>
+              </Link>
+            ))}
+          </View>
+        ) : null}
       </View>
     </View>
   );
 }
 
-// ——— On this day, coming up, this month ———
-
-export function OnThisDay({ date, onDate }: { date: string; onDate: (d: string) => void }) {
-  const { colors } = useTheme();
-  const wide = useWindowDimensions().width >= 900;
-  const events = historyOnDay(date);
-  const lead = events[0];
-  // No pictures beside martyrdoms or 1984: an archive photo there can be graphic.
-  const pictured = lead && !lead.tags.some((t) => t === "shaheedi" || t === "1984");
-  const { data } = useArticle(pictured ? lead.wiki : "");
-  const image = pictured ? data?.article.image : null;
-  const nearest = useMemo(() => {
-    if (events.length) return null;
-    const md = date.slice(5);
-    const sorted = [...HISTORY_EVENTS].sort((a, b) => a.date.slice(5).localeCompare(b.date.slice(5)));
-    return { before: [...sorted].reverse().find((e) => e.date.slice(5) < md) ?? sorted.at(-1), after: sorted.find((e) => e.date.slice(5) > md) ?? sorted[0] };
-  }, [date, events.length]);
-  return (
-    <View style={{ gap: SPACE.md }}>
-      <Head
-        title={`On this day · ${dayMonth(date)}`}
-        note="Events that happened on this date in different centuries, each checked against its cited source"
-        right={
-          <View style={{ flexDirection: "row", gap: SPACE.md }}>
-            <TextAction label={`‹ ${dayMonth(addDays(date, -1))}`} onPress={() => onDate(addDays(date, -1))} />
-            <TextAction label={`${dayMonth(addDays(date, 1))} ›`} onPress={() => onDate(addDays(date, 1))} />
-          </View>
-        }
-      />
-      {events.length ? (
-        <View style={{ flexDirection: wide ? "row" : "column", gap: SPACE.xl }}>
-          <View style={{ flex: 1.6, gap: 0 }}>
-            {events.map((e, i) => (
-              <Link key={e.id} href={`/calendar/history/${e.id}` as Href} asChild>
-                <Pressable accessibilityRole="link" style={{ flexDirection: "row", gap: SPACE.lg, paddingVertical: SPACE.md, borderTopWidth: i ? hairline : 0, borderTopColor: colors.line }}>
-                  <Text style={{ fontFamily: FONT.display, fontSize: wide ? 44 : 32, lineHeight: wide ? 46 : 36, color: colors.accentInk, width: wide ? 120 : 84, letterSpacing: -1 }}>{e.date.slice(0, 4)}</Text>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={{ fontFamily: FONT.headline, fontSize: 19, lineHeight: 24, color: colors.ink }}>{e.title}</Text>
-                    <Text variant="small" color="inkSoft">{e.summary}</Text>
-                    <Text variant="meta" color="inkFaint">{ERAS.find((x) => x.id === eraOf(e.date))!.name} · Read more ›</Text>
-                  </View>
-                </Pressable>
-              </Link>
-            ))}
-          </View>
-          {image && lead && (
-            <View style={{ flex: 1, gap: 4 }}>
-              <Image source={{ uri: image }} style={{ width: "100%", aspectRatio: 4 / 3, backgroundColor: colors.sunken }} resizeMode="cover" accessibilityLabel={`Image from the Wikipedia article on ${lead.wiki}`} />
-              <Text variant="meta" color="inkFaint">From the Wikipedia article “{lead.wiki}”, shown as an archival or contextual image, not a record of the day itself. See the article for its licence.</Text>
-            </View>
-          )}
-        </View>
-      ) : (
-        <View style={{ gap: SPACE.sm }}>
-          <Text variant="small" color="inkSoft">No event in Sikhe's history database happened on {dayMonth(date)}. We don't fill a day with unconfirmed events.</Text>
-          {nearest && (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.lg }}>
-              {nearest.before && <TextAction label={`‹ ${dayMonth(nearest.before.date)}: ${nearest.before.title}`} onPress={() => onDate(`${date.slice(0, 4)}-${nearest.before!.date.slice(5)}`)} />}
-              {nearest.after && <TextAction label={`${dayMonth(nearest.after.date)}: ${nearest.after.title} ›`} onPress={() => onDate(`${date.slice(0, 4)}-${nearest.after!.date.slice(5)}`)} />}
-            </View>
-          )}
-        </View>
-      )}
-    </View>
-  );
-}
-
-export function ComingUp({ today, onDate }: { today: string; onDate: (d: string) => void }) {
-  const { colors } = useTheme();
-  const next = upcoming(today, 8);
-  const anniversaries: { e: HistoryEvent; on: string }[] = [];
-  for (let d = today; d <= addDays(today, 45); d = addDays(d, 1)) for (const e of historyOnDay(d)) anniversaries.push({ e, on: d });
-  return (
-    <View style={{ gap: SPACE.md }}>
-      <Head title="Coming up" note="Major days in the SGPC Jantri" />
-      {next.length ? (
-        <Rows>
-          {next.map((e) => (
-            <Pressable key={e.id + e.date} onPress={() => onDate(e.date)} accessibilityRole="button" style={{ gap: 1 }}>
-              <Text variant="meta" color="accentInk">{longDay(e.date)}</Text>
-              <Text style={{ fontFamily: FONT.headline, fontSize: 15, lineHeight: 20, color: colors.ink }}>{e.en}</Text>
-            </Pressable>
-          ))}
-        </Rows>
-      ) : (
-        <Text variant="small" color="inkFaint">The printed Jantri ends on {longDay(jantriRange().to, false)}.</Text>
-      )}
-      <Text variant="label" style={{ marginTop: SPACE.sm }}>Anniversaries ahead</Text>
-      <Rows>
-        {anniversaries.slice(0, 6).map(({ e, on }) => (
-          <Link key={e.id} href={`/calendar/history/${e.id}` as Href} asChild>
-            <Pressable accessibilityRole="link">
-              <Text variant="meta" color="inkFaint">{dayMonth(on)} · {year(on) - year(e.date)} years</Text>
-              <Text variant="small">{e.title}</Text>
-            </Pressable>
-          </Link>
-        ))}
-      </Rows>
-    </View>
-  );
-}
-
-export function ThisMonth({ date }: { date: string }) {
-  const { colors } = useTheme();
-  const m = Number(date.slice(5, 7));
-  const events = historyInMonth(m);
-  return (
-    <View style={{ gap: SPACE.md }}>
-      <Head title={`${MONTH_NAMES[m - 1]} in Sikh history`} note={`${events.length} dated event${events.length === 1 ? "" : "s"}`} />
-      {events.length ? (
-        <Rows>
-          {events.map((e) => (
-            <Link key={e.id} href={`/calendar/history/${e.id}` as Href} asChild>
-              <Pressable accessibilityRole="link" style={{ flexDirection: "row", gap: SPACE.md }}>
-                <Text style={{ width: 52, fontFamily: FONT.sansMedium, fontSize: 12, color: colors.inkSoft }}>{Number(e.date.slice(8))} {MONTH_NAMES[m - 1]!.slice(0, 3)}</Text>
-                <View style={{ flex: 1 }}>
-                  <Text variant="small">{e.title}</Text>
-                  <Text variant="meta" color="inkFaint">{e.date.slice(0, 4)}</Text>
-                </View>
-              </Pressable>
-            </Link>
-          ))}
-        </Rows>
-      ) : (
-        <Text variant="small" color="inkFaint">No dated events this month yet.</Text>
-      )}
-    </View>
-  );
-}
+// ——— Saved days ———
 
 export function SavedDates({ today }: { today: string }) {
   const { saved, remove } = useSavedDates();
@@ -609,6 +524,7 @@ export function SavedDates({ today }: { today: string }) {
       saved.map((s) => ({ uid: `saved-${s.key}`, date: nextOccurrence(s, today) ?? s.date, title: s.title, remind: true })),
       "My saved Sikh dates",
     );
+  if (!saved.length) return null;
   return (
     <View style={{ gap: SPACE.md }}>
       <Head title="Your saved dates" note="Kept on this device only; no account needed" />
@@ -678,188 +594,39 @@ export function Eras() {
   );
 }
 
-// ——— News archive ———
-
-function ArchiveRow({ entry, compact, onFollow }: { entry: ArchiveEntry; compact?: boolean; onFollow?: () => void }) {
-  const { colors } = useTheme();
-  const open = () => (entry.kind === "article" && entry.slug ? router.push(articleHref(entry.published, entry.slug)) : entry.source && Linking.openURL(entry.source.url));
-  return (
-    <View style={{ gap: 2 }}>
-      <Text variant="meta" color="inkFaint">
-        <Text variant="meta" color="accentInk">{entry.section}</Text> · Published {longDay(entry.published, false)}
-        {entry.kind === "brief" && entry.source ? ` · From ${entry.source.name}` : ""}
-      </Text>
-      <Pressable onPress={open} accessibilityRole="link">
-        {({ hovered }: { hovered?: boolean }) => (
-          <Text style={{ fontFamily: FONT.headline, fontSize: compact ? 14.5 : 16, lineHeight: compact ? 19 : 21, color: colors.ink, textDecorationLine: hovered ? "underline" : "none" }}>{entry.headline}</Text>
-        )}
-      </Pressable>
-      {!compact && <Text variant="small" color="inkSoft" numberOfLines={2}>{entry.dek}</Text>}
-      {onFollow && <TextAction label="Follow this story ›" onPress={onFollow} />}
-    </View>
-  );
-}
-
-function StoryTimeline({ thread, title }: { thread: ArchiveEntry[]; title?: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ gap: SPACE.sm }}>
-      {title && <Text style={{ fontFamily: FONT.headline, fontSize: 17, color: colors.ink }}>{title}</Text>}
-      <View style={{ borderLeftWidth: 1, borderLeftColor: colors.line, marginLeft: 4 }}>
-        {thread.map((e) => (
-          <View key={e.headline + e.published} style={{ paddingLeft: SPACE.md, paddingBottom: SPACE.sm }}>
-            <View style={{ position: "absolute", left: -4, top: 4, width: 7, height: 7, backgroundColor: colors.ink }} />
-            <ArchiveRow entry={e} compact />
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-const SPANS = [
-  { key: "day", label: "That day" },
-  { key: "week", label: "That week" },
-  { key: "month", label: "That month" },
-  { key: "year", label: "That year" },
-  { key: "all", label: "Everything" },
-] as const;
-const REGIONS = [{ key: "punjab", label: "Punjab" }, ...DIASPORA_REGIONS] as const;
-
-export function NewsArchive({ date }: { date: string }) {
-  const { colors } = useTheme();
-  const wide = useWindowDimensions().width >= 900;
-  const [span, setSpan] = useState<(typeof SPANS)[number]["key"]>("month");
-  const [query, setQuery] = useState("");
-  const [topic, setTopic] = useState<string | null>(null);
-  const [region, setRegion] = useState<string | null>(null);
-  const [follow, setFollow] = useState<ArchiveEntry | null>(null);
-  const [from, to] = rangeAround(date, query.trim() ? "all" : span);
-  const archive = useArchive(from, to);
-  const regionOf = (e: ArchiveEntry) => placeOfStory({ kicker: e.section, headline: e.headline, text: e.dek, places: [] });
-  const searched = searchArchive(archive.entries, query);
-  const topics = [...new Set(searched.map((e) => e.section))].sort();
-  const shown = searched.filter((e) => (!topic || e.section === topic) && (!region || regionOf(e) === region));
-  const threads = useMemo(() => storyThreads(archive.entries).filter((t) => t.length >= 3).slice(0, 4), [archive.entries]);
-  const followed = follow ? [follow, ...relatedEntries(follow, archive.entries)].sort((a, b) => a.published.localeCompare(b.published)) : null;
-  const [page, setPage] = useState(0);
-  const PAGE = 12;
-  const pages = Math.max(1, Math.ceil(shown.length / PAGE));
-  const at = Math.min(page, pages - 1);
-
-  return (
-    <View style={{ gap: SPACE.md }}>
-      <Head title="News archive" note="Everything Sikhe has published, by the day it was published. The day a story was published is not always the day its events happened." />
-      <View style={{ flexDirection: wide ? "row" : "column", gap: SPACE.md, alignItems: wide ? "center" : "stretch" }}>
-        <TextInput
-          value={query}
-          onChangeText={(t) => { setQuery(t); setPage(0); setFollow(null); }}
-          placeholder="Search every story: kirpan, Akal Takht, Brampton…"
-          placeholderTextColor={colors.inkFaint}
-          accessibilityLabel="Search the news archive"
-          style={{ flex: 1, fontFamily: FONT.serif, fontSize: 15, color: colors.ink, borderBottomWidth: 1, borderBottomColor: colors.rule, paddingVertical: 6 }}
-        />
-        {!query.trim() && (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.md }}>
-            {SPANS.map((s) => (
-              <TextAction key={s.key} label={s.label} active={span === s.key} onPress={() => { setSpan(s.key); setPage(0); }} />
-            ))}
-          </View>
-        )}
-      </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.md, alignItems: "center" }}>
-        <Text variant="meta" color="inkFaint">Where</Text>
-        <TextAction label="Anywhere" active={!region} onPress={() => setRegion(null)} />
-        {REGIONS.map((r) => (
-          <TextAction key={r.key} label={r.label} active={region === r.key} onPress={() => { setRegion(region === r.key ? null : r.key); setPage(0); }} />
-        ))}
-      </View>
-      {topics.length > 1 && (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.md, alignItems: "center" }}>
-          <Text variant="meta" color="inkFaint">Topic</Text>
-          <TextAction label="All" active={!topic} onPress={() => setTopic(null)} />
-          {topics.map((t) => (
-            <TextAction key={t} label={t} active={topic === t} onPress={() => { setTopic(topic === t ? null : t); setPage(0); }} />
-          ))}
-        </View>
-      )}
-      <Text variant="meta" color="inkFaint">
-        {archive.loading
-          ? "Loading the issues…"
-          : `${shown.length} stor${shown.length === 1 ? "y" : "ies"}${query.trim() ? ` matching “${query.trim()}”` : span === "all" ? "" : `, ${SPANS.find((s) => s.key === span)!.label.toLowerCase()} (${longDay(from, false)}${from === to ? "" : ` to ${longDay(to, false)}`})`}${archive.firstIssue ? `. Sikhe has published since ${longDay(archive.firstIssue, false)}.` : ""}`}
-      </Text>
-
-      {followed ? (
-        <View style={{ gap: SPACE.sm }}>
-          <TextAction label="‹ Back to the list" onPress={() => setFollow(null)} />
-          <StoryTimeline thread={followed} title={followed.length > 1 ? "How the story developed" : "No related coverage found in these issues"} />
-        </View>
-      ) : (
-        <View style={{ flexDirection: wide ? "row" : "column", gap: SPACE.xl }}>
-          <View style={{ flex: 1.5 }}>
-            {shown.length ? (
-              <Rows>{shown.slice(at * PAGE, at * PAGE + PAGE).map((e) => <ArchiveRow key={e.headline + e.published} entry={e} onFollow={relatedEntries(e, archive.entries).length ? () => setFollow(e) : undefined} />)}</Rows>
-            ) : (
-              !archive.loading && (
-                <Text variant="small" color="inkFaint">
-                  {archive.firstIssue && to < archive.firstIssue ? `Sikhe began publishing on ${longDay(archive.firstIssue, false)}, so there is no Sikhe reporting from this period.` : "No stories match."}
-                </Text>
-              )
-            )}
-            {pages > 1 && (
-              <View style={{ flexDirection: "row", justifyContent: "space-between", borderTopWidth: hairline, borderTopColor: colors.line, paddingTop: SPACE.sm }}>
-                <TextAction label="‹ Newer" disabled={at === 0} onPress={() => setPage(at - 1)} />
-                <Text variant="meta" color="inkFaint">Page {at + 1} of {pages}</Text>
-                <TextAction label="Older ›" disabled={at + 1 >= pages} onPress={() => setPage(at + 1)} />
-              </View>
-            )}
-          </View>
-          {threads.length > 0 && !query.trim() && (
-            <View style={{ flex: 1, gap: SPACE.lg }}>
-              <Text variant="label">Developing stories</Text>
-              <Text variant="meta" color="inkFaint">Stories Sikhe followed over several days, matched by their headlines, oldest first.</Text>
-              {threads.map((t) => (
-                <StoryTimeline key={t[0]!.headline} thread={t} />
-              ))}
-            </View>
-          )}
-        </View>
-      )}
-    </View>
-  );
-}
-
-// ——— Method, exports and corrections ———
+// ——— Where the dates come from ———
 
 export function AboutDates() {
   const { colors } = useTheme();
   const wide = useWindowDimensions().width >= 900;
+  const [open, setOpen] = useState(false);
   const feed = feedUrl();
   const { from, to } = jantriRange();
   return (
-    <View style={{ gap: SPACE.md }}>
-      <Head title="About these dates" note="Sikh institutions do not all keep the same calendar. Here is which one each date comes from." />
-      <View style={{ flexDirection: wide ? "row" : "column", gap: SPACE.xl }}>
-        {CALENDAR_SYSTEMS.map((s) => (
-          <View key={s.name} style={{ flex: 1, gap: 4 }}>
-            <Text style={{ fontFamily: FONT.headline, fontSize: 15, color: colors.ink }}>{s.name}</Text>
-            <Text variant="small" color="inkSoft">{s.text}</Text>
-            <Ext label={`Source: ${s.source.title} (Wikipedia)`} url={s.source.url} />
+    <View style={{ gap: SPACE.lg, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: SPACE.lg }}>
+      <Text variant="small" color="inkSoft" style={{ maxWidth: 820 }}>
+        These dates come from the SGPC&apos;s printed Nanakshahi calendar, {longDay(from, false)} to {longDay(to, false)}. Your gurdwara may mark a day on a different date, because not everyone follows the same calendar.
+      </Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 24, rowGap: 12 }}>
+        <LinkText icon="calendar-outline" label="Add every day to my calendar" onPress={() => (feed ? Linking.openURL(subscribeUrl(feed)) : saveIcs("sikh-calendar.ics", jantriIcs()))} />
+        <LinkText icon={open ? "chevron-up" : "chevron-down"} label={open ? "Hide the details" : "Why dates differ"} onPress={() => setOpen(!open)} />
+        <LinkText icon="create-outline" label="Suggest a correction" onPress={() => Linking.openURL(`${CORRECTIONS}?title=${encodeURIComponent("Calendar correction: ")}&labels=calendar`)} />
+      </View>
+      {open ? (
+        <View style={{ gap: SPACE.lg }}>
+          <View style={{ flexDirection: wide ? "row" : "column", gap: SPACE.xl }}>
+            {CALENDAR_SYSTEMS.map((s) => (
+              <View key={s.name} style={{ flex: wide ? 1 : undefined, gap: 6 }}>
+                <Text style={{ fontFamily: FONT.headline, fontSize: 17, lineHeight: 22, color: colors.ink }}>{s.name}</Text>
+                <Text variant="small" color="inkSoft">{s.text}</Text>
+                <Ext label={`Source: ${s.source.title} (Wikipedia)`} url={s.source.url} />
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
-      <Rows>
-        {[
-          <Text key="a" variant="small" color="inkSoft"><Text variant="small" style={{ fontFamily: FONT.serifBold }}>Observances</Text> are taken from the SGPC's printed Jantris for {longDay(from, false)} to {longDay(to, false)}, via the open-source nanakshahi-jantri project. Nothing is calculated or estimated: years the SGPC hasn't printed show no observances.</Text>,
-          <Text key="b" variant="small" color="inkSoft"><Text variant="small" style={{ fontFamily: FONT.serifBold }}>History anniversaries</Text> are the Gregorian dates on which events happened, as given in each event's cited source; a script checks every date against its source before it is added. They are not religious observances.</Text>,
-          <Text key="c" variant="small" color="inkSoft"><Text variant="small" style={{ fontFamily: FONT.serifBold }}>News</Text> is listed by the day Sikhe published it.</Text>,
-        ]}
-      </Rows>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.lg }}>
-        {feed && <Ext label="Subscribe to the Sikh calendar (updates when a new Jantri is printed)" url={subscribeUrl(feed)} />}
-        <TextAction label="Download every observance (.ics)" onPress={() => saveIcs("sikh-calendar.ics", jantriIcs())} />
-        <Ext label="Suggest a correction" url={`${CORRECTIONS}?title=${encodeURIComponent("Calendar correction: ")}&labels=calendar`} />
-      </View>
+          <Text variant="small" color="inkSoft">{METHOD.jantri}</Text>
+          <Text variant="small" color="inkSoft">History anniversaries are the everyday (Gregorian) dates on which events happened, each checked against its cited source before it is added. They are not religious observances.</Text>
+        </View>
+      ) : null}
     </View>
   );
 }

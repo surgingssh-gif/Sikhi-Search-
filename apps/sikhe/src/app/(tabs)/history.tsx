@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Link } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { Eras } from "@/components/CalendarExplorer";
 import { ArticleRow, CollectionCarousel, EventRow } from "@/components/History";
 import { Screen } from "@/components/Screen";
 import { SearchBox, useDebounced } from "@/components/SearchBox";
@@ -125,6 +126,7 @@ export default function HistoryScreen() {
               {data.collections.map((c) => (
                 <CollectionCarousel key={c.id} collection={c} />
               ))}
+              <Eras />
               <Text variant="meta" color="inkFaint" style={{ fontSize: 11 }}>
                 {data.attribution}
               </Text>

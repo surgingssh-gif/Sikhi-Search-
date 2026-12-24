@@ -15,8 +15,8 @@ const ART: [RegExp, string][] = [
   [/har ?rai/i, "Guru Har Rai, Guler-Basohli painting.jpg"],
   [/har ?gobind/i, "Contemporary painting of the sixth Sikh guru, Guru Hargobind. Provincial Mughal school, Deccan, mid-17th century.jpg"],
   [/arjan/i, "Guru Arjan.jpg"],
-  [/ram das/i, "Guru Ram Das miniature painting.jpg"],
-  [/amar das/i, "18th century painting of Guru Amar Das.jpg"],
+  [/guru ram ?das/i, "Guru Ram Das miniature painting.jpg"],
+  [/amar ?das/i, "18th century painting of Guru Amar Das.jpg"],
   [/angad/i, "Guru Angad miniature painting.jpg"],
   [/nanak/i, "Mural painting of Guru Nanak from Gurdwara Baba Atal Rai.jpg"],
   [/banda singh/i, "Possible depiction of Banda Singh Bahadur from an illustrated folio of ‘Tawarikh-i Jahandar Shah’, Awadh or Lucknow, ca.1770.jpg"],
@@ -37,3 +37,19 @@ export function calendarArt(event: CalendarEvent, width = 480): string {
 }
 
 export const ALL_CALENDAR_ART = [...ART.map(([, f]) => f), DARBAR_SAHIB];
+
+/** How far down each painting to crop, so the face stays clear of the box's edge and of the name over its foot. */
+const FOCUS: [RegExp, number][] = [
+  [/^Painting of Mata Gujri|^Detail of Sahibzada/, 20],
+  [/Raja Jai Singh|Guru Angad/, 45],
+  [/Guru Har Rai|Guru Hargobind|^Mural of Guru Gobind|Darbar Sahib/, 50],
+  [/^Guru Arjan|Guru Amar Das/, 60],
+  [/Guru Ram Das/, 40],
+  [/Guru Nanak|Baba Deep Singh/, 30],
+];
+
+/** Where to crop the day's painting. */
+export function calendarArtPosition(event: CalendarEvent) {
+  const file = ART.find(([re]) => re.test(event.en))?.[1] ?? DARBAR_SAHIB;
+  return { left: "50%", top: `${FOCUS.find(([re]) => re.test(file))?.[1] ?? 0}%` } as const;
+}

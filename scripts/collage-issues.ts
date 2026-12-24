@@ -4,6 +4,7 @@
  * them. Writes the pictures and approved.json, ready for scripts/approved-art.
  *
  *   npx tsx scripts/collage-issues.ts out-dir 2026-12-23 2026-12-22
+ *   npx tsx scripts/collage-issues.ts out-dir 2026-12-23/start-of-a-slug
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -27,12 +28,13 @@ const images: ImageMaker = { paint: async (prompt) => keep(await maker.paint(pro
 const style = { data: await readFile(path.join(import.meta.dirname, "house-style.webp")), mediaType: "image/webp" as const };
 
 const approved = await Promise.all(
-  dates.map(async (date) => {
+  dates.map(async (given) => {
+    const [date = "", only = ""] = given.split("/");
     const issue = (await (await fetch(`${SITE}/${date}.json`)).json()) as Edition;
     await mkdir(path.join(out, date), { recursive: true });
-    const open = issue.articles.filter((a) => a.photo && !a.art?.medium);
+    const open = issue.articles.filter((a) => a.photo && !a.art?.medium && a.slug.startsWith(only));
     // Only the photographs are tried again here; stories without one are left as they are.
-    for (const a of issue.articles) if (!a.photo) a.artTried = true;
+    for (const a of issue.articles) a.artTried = true;
     for (const a of open) {
       delete a.artTried;
       const res = await fetch(`${SITE}/${a.photo!.file}`);

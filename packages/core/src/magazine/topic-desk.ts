@@ -48,8 +48,8 @@ const CheckSchema = z.object({
     .array(
       z.object({
         statement: z.string().describe("one fact from the new lines, in a few words"),
-        verdict: z.enum(["supported", "unsupported"]),
-        problem: z.string().nullable().describe("what is wrong, if unsupported"),
+        evidence: z.string().describe("what the material says about it, in a few words, and whether that bears it out"),
+        verdict: z.enum(["supported", "unsupported"]).describe("following from the evidence; one report that states it is enough"),
       }),
     )
     .describe("every separate fact in the new lines: each date, name, number, charge, status and claim"),
@@ -110,7 +110,7 @@ export async function checkTopic(topic: TopicFile["topics"][number], base: Topic
   const material = `${account(topic)}\n<reports>\n${reports.map((r) => `[${r.item.id}] ${r.item.source}, ${published(r.item)}: ${r.item.title}\n${r.text}`).join("\n\n")}\n</reports>`;
   const request = `${material}\n<our-articles>\n${ours.map((a) => `[${a.id}] ${a.headline}`).join("\n") || "none"}\n</our-articles>`;
   let notes = "";
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const { data, usage } = await llm.completeJson({ step: "topic-desk", tier: "answer", system: DESK_SYSTEM, schema: DeskSchema, maxTokens: 6000, messages: [{ role: "user", content: request + notes }] });
     costUsd += usage.costUsd;
     // A stray closing bracket from the reply's own format.
@@ -135,7 +135,7 @@ export async function checkTopic(topic: TopicFile["topics"][number], base: Topic
       const lines = `${data.updates.map((u) => `- ${topicDay(u.date)} (from ${u.sources.join(", ")}): ${u.text}`).join("\n")}\nWhere it stands: ${data.now}\nWhat's next: ${data.next}`;
       const check = await llm.completeJson({ step: "topic-check", tier: "answer", system: CHECK_SYSTEM, schema: CheckSchema, maxTokens: 6000, messages: [{ role: "user", content: `${material}\n<new-lines>\n${lines}\n</new-lines>` }] });
       costUsd += check.usage.costUsd;
-      problems.push(...check.data.statements.filter((x) => x.verdict === "unsupported").map((x) => `${x.statement}: ${x.problem ?? "not in the material"}`));
+      problems.push(...check.data.statements.filter((x) => x.verdict === "unsupported").map((x) => `${x.statement}: ${x.evidence}`));
     }
     if (!problems.length) {
       log(`${topic.name}: ${updates.map((u) => `${u.date} ${u.text}`).join(" | ")}`);

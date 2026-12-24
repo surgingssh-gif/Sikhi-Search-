@@ -12,7 +12,7 @@ function desk({ items = [item("a", "CBC")], updates = [update()], problems = [[]
   const llm = {
     completeJson: async (req: { step: string }) => {
       steps.push(req.step);
-      const data = req.step === "topic-triage" ? { reports: items.map((i) => i.id) } : req.step === "topic-desk" ? { updates, now, next: "The trial begins on March 1, 2027." } : { statements: [{ statement: "The trial", verdict: "supported", problem: null }, ...(checks.length > 1 ? checks.shift()! : checks[0]!).map((problem) => ({ statement: "The date", verdict: "unsupported", problem }))] };
+      const data = req.step === "topic-triage" ? { reports: items.map((i) => i.id) } : req.step === "topic-desk" ? { updates, now, next: "The trial begins on March 1, 2027." } : { statements: [{ statement: "The trial", evidence: "In the report.", verdict: "supported" }, ...(checks.length > 1 ? checks.shift()! : checks[0]!).map((evidence) => ({ statement: "The date", evidence, verdict: "unsupported" }))] };
       return { data, usage: { costUsd: 0.01 } };
     },
   } as unknown as JsonLlm;
@@ -38,7 +38,7 @@ describe("the topic desk", () => {
     expect(d.steps).toEqual([]);
   });
 
-  it("leaves the topic as it was when the checker finds a problem twice, and tries again next time", async () => {
+  it("leaves the topic as it was when the checker keeps finding a problem, and tries again next time", async () => {
     const { topic } = await desk({ problems: [["The report doesn't say that."]] }).run();
     expect(topic).toMatchObject({ now: BASE.now, updates: BASE.updates, seen: [] });
     const fixed = await desk({ problems: [["Wrong day."], []] }).run();

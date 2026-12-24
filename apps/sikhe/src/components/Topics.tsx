@@ -75,7 +75,7 @@ export function TopicRow({ title, note, topics, follows }: { title: string; note
                     <View style={{ gap: 7 }}>
                       <Tag topic={t} follows={follows} />
                       <Text style={{ fontFamily: FONT.serifBold, fontSize: 17, lineHeight: 22, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }}>{t.name}</Text>
-                      <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft }}>{t.now}</Text>
+                      <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft, maxWidth: 720 }}>{t.now}</Text>
                     </View>
                   )}
                 </Pressable>
@@ -171,7 +171,7 @@ export function FollowStory({ article }: { article: { headline: string; dek: str
   const topic = topicOf(article);
   if (!topic) return null;
   return (
-    <View style={{ borderTopWidth: 1.5, borderTopColor: colors.ink, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingVertical: SPACE.lg, marginBottom: SPACE.xl, gap: SPACE.md, flexDirection: width < NARROW ? "column" : "row", alignItems: width < NARROW ? "flex-start" : "center", justifyContent: "space-between" }}>
+    <View style={{ borderTopWidth: 1.5, borderTopColor: colors.ink, paddingTop: SPACE.lg, marginBottom: SPACE.lg, gap: SPACE.md, flexDirection: width < NARROW ? "column" : "row", alignItems: width < NARROW ? "flex-start" : "center", justifyContent: "space-between" }}>
       <Link href={topicHref(topic.id)} asChild>
         <Pressable accessibilityRole="link" style={{ flexShrink: 1 }}>
           {(state) => (

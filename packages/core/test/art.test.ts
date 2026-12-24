@@ -2,7 +2,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { artLabel, collageLabel, drawMap, illustrateEdition, mapPlaceOf, MEDIA, openMedia, varied, type ImageMaker } from "../src/magazine/art";
+import { artLabel, collageLabel, collagePrompt, drawMap, illustrateEdition, mapPlaceOf, MEDIA, openMedia, varied, type ImageMaker } from "../src/magazine/art";
 import type { Edition, EditionArticle } from "../src";
 import { fakeLlm } from "./fakes";
 
@@ -208,6 +208,12 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
 });
 
 describe("the art desk's variety rules", () => {
+  it("speaks of gold domes only for a building that has them", () => {
+    expect(collagePrompt("indigo", true, "The Akal Takht with its golden dome.")).toContain("golden domes keep");
+    expect(collagePrompt("indigo", true, "The white-domed Takht Sri Kesgarh Sahib, lit up at dusk.")).toContain("nothing in the new piece is yellow or gold");
+    expect(collagePrompt("indigo", true, "", ["A dome is missing"])).toContain("Put these right: A dome is missing");
+  });
+
   it("keeps the house collage open, and each other medium once", () => {
     expect(openMedia([])).toEqual(["collage", "concept", "gouache", "risograph", "reportage"]);
     expect(openMedia(["collage", "concept"])).toEqual(["collage", "gouache", "risograph", "reportage"]);

@@ -458,13 +458,13 @@ export const paintPrompt = (medium: Medium, colours: PaletteColour[], cultural: 
 const MATCH = "Take only its style from it, none of its subject: no courtroom, furniture, windows, laptop or maps, and use the colours named here, not its colours.";
 
 /** The image model's prompt for remaking a photograph as a house collage. */
-export const collagePrompt = (lead: PaletteColour, styled: boolean, shows = "") =>
+export const collagePrompt = (lead: PaletteColour, styled: boolean, shows = "", problems: string[] = []) =>
   `The first picture is a photograph of a building. ${styled ? `The second is a finished piece of editorial artwork, given only for its style. Make a new piece showing the building from the first picture in exactly the style of the second, as if the same artist made both. ${MATCH}` : "Make a piece of editorial artwork from it."}
 The look: a finely detailed, realistic black-and-white photographic cut-out with soft natural light and gentle shadows, set against flat sheets of torn, textured paper; clean, calm and precise, muted colours, a little fine grain.
-The building: true to the photograph, with the same domes, towers, storeys, arches and proportions, complete and undamaged, treated with respect. Its walls are soft greys and warm off-white. Domes that are really gold keep a quiet, muted gold; white or stone domes stay white or stone, even where lamps at night tint them yellow. Invent no new architecture.${shows ? ` What the photograph shows: ${shows}` : ""}
+The building: true to the photograph, with the same domes, towers, storeys, arches and proportions, complete and undamaged, treated with respect. Its walls are soft greys and warm off-white. ${/\b(gold\w*|gild\w*|gilt)\b/i.test(shows) ? "Its golden domes keep a quiet, muted gold." : "Every dome, large and small, is the same off-white as the walls, as in plain daylight: any yellow in the photograph is only lamplight, so nothing in the new piece is yellow or gold."} Invent no new architecture.${shows ? ` What the photograph shows: ${shows}` : ""}
 Behind it: a sky of plain ${lead} paper (${PALETTE[lead]}), with one long torn sandstone paper edge (${PALETTE.sandstone}) low across it. Paper is torn only behind the building and never across it.
 Composition: a wide view with the building centred and calm space on both sides, its top whole and near the middle of the picture's height, so the picture can be cropped to a wide, shallow strip. The artwork fills the whole picture, with no border or frame.
-Leave out wires, poles, vehicles, signs and clutter. No people, text, letters, numbers, logos, flags or watermarks. No bold black outlines, no cartoon look, no glossy 3D look.`;
+Leave out wires, poles, vehicles, signs and clutter. No people, text, letters, numbers, logos, flags or watermarks. No bold black outlines, no cartoon look, no glossy 3D look.${problems.length ? `\n\nAn earlier try was turned down. Put these right: ${problems.join("; ")}` : ""}`;
 
 /** The line printed under a collage made from a photograph: that AI made it, and whose photograph it began as. */
 export const collageLabel = (photo: Pick<EditionPhoto, "credit" | "license">) =>
@@ -473,8 +473,9 @@ export const collageLabel = (photo: Pick<EditionPhoto, "credit" | "license">) =>
 /** Remakes a story's photograph as a house collage and checks it against the photograph. Null when none passes. */
 export async function collage(article: EditionArticle, photograph: Picture, images: ImageMaker, llm: JsonLlm, usages: LlmUsage[], log: (m: string) => void, issue: IssueArt, style?: Picture) {
   const lead = PAPERS.find((c) => !issue.leads.includes(c)) ?? PAPERS[0]!;
+  let problems: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const picture = await images.redraw!(collagePrompt(lead, !!style, `${article.photo!.alt} ${article.photo!.caption}`), style ? [photograph, style] : [photograph]);
+    const picture = await images.redraw!(collagePrompt(lead, !!style, `${article.photo!.alt} ${article.photo!.caption}`, problems), style ? [photograph, style] : [photograph]);
     const review = await llm.completeJson({
       step: "edition-collage-review",
       tier: "answer",
@@ -486,6 +487,7 @@ export async function collage(article: EditionArticle, photograph: Picture, imag
     });
     usages.push(review.usage);
     if (review.data.ok && !review.data.problems.length) return { picture, colours: [lead, "sandstone"] as PaletteColour[], alt: review.data.alt.trim() };
+    problems = review.data.problems;
     log(`Collage for "${article.headline}" failed the check (try ${attempt}): ${review.data.problems.join("; ")}`);
   }
   return null;

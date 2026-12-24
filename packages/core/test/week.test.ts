@@ -10,9 +10,9 @@ const EDITIONS = [
   edition("2026-11-12", article("old", "Turban Ruling in Quebec", "A judge spoke about protests and Nijjar's work.")),
 ];
 
-const editor = (stories: { id: string; weight: "urgent" | "major" | "minor"; why: string }[]) => {
+const editor = (stories: { id: string; weight: "urgent" | "major" | "minor"; reach?: "few"; why: string }[], supported = true) => {
   const asked: string[] = [];
-  const llm = { completeJson: async (req: { messages: { content: string }[] }) => (asked.push(req.messages[0]!.content), { data: { stories }, usage: { costUsd: 0 } }) } as unknown as JsonLlm;
+  const llm = { completeJson: async (req: { step: string; messages: { content: string }[] }) => (asked.push(req.messages[0]!.content), { data: req.step === "week" ? { stories } : { lines: stories.map((x) => ({ id: x.id, supported, problem: "not in it" })) }, usage: { costUsd: 0.01 } }) } as unknown as JsonLlm;
   return { llm, asked };
 };
 
@@ -33,6 +33,15 @@ describe("the week's most important stories", () => {
       { date: "2026-12-18", slug: "nijjar", why: "Four men face trial over his killing." },
       { date: "2026-12-23", slug: "asylum", why: null },
     ]);
+  });
+});
+
+describe("the lines on why a story matters", () => {
+  it("are dropped when the checker can't find them in the article, and stories that touch only a few are left out", async () => {
+    const { llm } = editor([{ id: "W3", weight: "major", why: "It sets a rule for everyone." }, { id: "W1", weight: "major", reach: "few", why: "One man." }], false);
+    const picked = await pickWeek(EDITIONS, llm);
+    expect(picked!.week.stories).toEqual([{ date: "2026-12-18", slug: "nijjar", why: null }]);
+    expect(picked!.costUsd).toBeCloseTo(0.02);
   });
 });
 

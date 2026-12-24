@@ -12,7 +12,7 @@ import { Wordmark } from "./Wordmark";
 /** The sections, in the order the masthead lists them. */
 export const SECTIONS: { href: Href; label: string; match: (path: string) => boolean }[] = [
   { href: "/", label: "Today", match: (p) => p === "/" },
-  { href: "/week", label: "This Week", match: (p) => p.startsWith("/week") },
+  { href: "/week" as Href, label: "This Week", match: (p) => p.startsWith("/week") },
   { href: "/punjab", label: "Punjab", match: (p) => p.startsWith("/punjab") },
   { href: "/diaspora", label: "Diaspora", match: (p) => p.startsWith("/diaspora") },
   { href: "/discussions", label: "Discussions", match: (p) => p.startsWith("/discussions") },

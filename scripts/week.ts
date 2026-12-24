@@ -39,7 +39,7 @@ export async function updateWeek(dir: string, llm: JsonLlm, log: (m: string) => 
   const picked = await pickWeek(editions, llm, log);
   if (!picked) return old;
   await writeFile(file, JSON.stringify(picked.week));
-  log(`The week to ${picked.week.to}: ${picked.week.stories.length} stories, for $${(picked.usage?.costUsd ?? 0).toFixed(4)}.`);
+  log(`The week to ${picked.week.to}: ${picked.week.stories.length} stories, for $${picked.costUsd.toFixed(4)}.`);
   return picked.week;
 }
 

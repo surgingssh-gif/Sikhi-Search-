@@ -168,6 +168,11 @@ export function ThisWeek() {
     if (Platform.OS === "web" && (q ?? "") !== settled) router.setParams({ q: settled || undefined });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only what was typed changes the address
   }, [settled]);
+  // "This Week" in the menu, or going back, clears or changes the search too.
+  useEffect(() => {
+    if ((q ?? "") !== settled) setQuery(q ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new address changes what is typed
+  }, [q]);
   const searching = settled.length >= 2;
   return (
     <View style={{ gap: SPACE.xl }}>

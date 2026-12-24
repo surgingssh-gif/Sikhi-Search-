@@ -6,7 +6,7 @@ import { Text } from "@/components/Text";
 import { ErrorState, Loading } from "@/components/ui";
 import { friendlyError, useEdition } from "@/lib/api";
 
-/** The Punjab page: its own featured stories, then the month's reporting by subject. */
+/** The Punjab page: a top story over three columns of the month's reporting. It sets its own title, beside its subjects. */
 export default function PunjabScreen() {
   const edition = useEdition();
   const queryClient = useQueryClient();
@@ -17,7 +17,7 @@ export default function PunjabScreen() {
     setRefreshing(false);
   };
   return (
-    <Screen masthead title="Punjab" kicker="Politics, farming, the economy, Sikh institutions and culture in Punjab" refreshing={refreshing} onRefresh={refresh}>
+    <Screen masthead refreshing={refreshing} onRefresh={refresh}>
       {edition.isPending ? (
         <Loading label="Opening the Punjab page…" />
       ) : edition.error ? (

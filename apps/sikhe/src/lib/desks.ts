@@ -20,13 +20,13 @@ export const DIASPORA_REGIONS = [
 export type DiasporaRegion = (typeof DIASPORA_REGIONS)[number]["key"];
 
 export const PUNJAB_TOPICS = [
-  { key: "politics", label: "Politics & governance" },
+  { key: "politics", label: "Politics" },
   { key: "institutions", label: "Sikh institutions" },
-  { key: "society", label: "Justice & society" },
-  { key: "agriculture", label: "Agriculture" },
+  { key: "society", label: "Justice" },
+  { key: "agriculture", label: "Farming" },
   { key: "economy", label: "Economy" },
-  { key: "education", label: "Education & youth" },
-  { key: "culture", label: "Culture & heritage" },
+  { key: "education", label: "Education" },
+  { key: "culture", label: "Culture" },
   { key: "regional", label: "Around Punjab" },
   { key: "india", label: "Elsewhere in India" },
 ] as const;

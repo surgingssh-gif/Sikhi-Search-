@@ -10,7 +10,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AnthropicJsonLlm, fetchFullArticle, isGoogleNewsLink, resolveGoogleNewsUrl, rewriteArticle, searchNews, type Edition, type EditionArticle, type NewsItem } from "@ask-sikhi/core";
 
-const SITE = "https://surgingssh-gif.github.io/Sikhi-Search-/data/editions";
+const SITE = "https://sikhe.org/data/editions";
 const [out = "rewrites", ...wanted] = process.argv.slice(2);
 if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is needed.");
 const llm = new AnthropicJsonLlm({});

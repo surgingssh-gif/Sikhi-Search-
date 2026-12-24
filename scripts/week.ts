@@ -44,7 +44,7 @@ export async function updateWeek(dir: string, llm: JsonLlm, log: (m: string) => 
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const SITE = "https://surgingssh-gif.github.io/Sikhi-Search-/data/editions";
+  const SITE = "https://sikhe.org/data/editions";
   const [out = "week-trial", ...ends] = process.argv.slice(2);
   await mkdir(out, { recursive: true });
   const index = (await (await fetch(`${SITE}/index.json`)).json()) as EditionSummary[];

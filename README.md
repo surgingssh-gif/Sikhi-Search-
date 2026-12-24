@@ -86,7 +86,7 @@ The site runs with no server of its own, the same way as a scheduled bot. `.gith
 
 1. It builds the website (only when the code changed; otherwise it reuses the last build).
 2. It runs `scripts/build-news.ts`, which fetches the feeds, has the model rate and summarise the stories, writes the edition note and the opening paragraphs of the good stories, and saves them as JSON next to the site. What earlier runs worked out is kept in the Actions cache, so each story is rated and summarised once.
-3. It publishes the site to GitHub Pages at `https://<user>.github.io/<repo>/`.
+3. It publishes the site to GitHub Pages at https://sikhe.org (its address is set in the repository's Pages settings; the domain is registered with Squarespace).
 
 ### The daily magazine
 

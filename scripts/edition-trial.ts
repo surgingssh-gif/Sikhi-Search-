@@ -24,7 +24,7 @@ import {
   type EditionSummary,
 } from "@ask-sikhi/core";
 
-const SITE = "https://surgingssh-gif.github.io/Sikhi-Search-/data/editions";
+const SITE = "https://sikhe.org/data/editions";
 const [out = "edition-trial", ...dates] = process.argv.slice(2);
 if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is needed.");
 const llm = new AnthropicJsonLlm({});

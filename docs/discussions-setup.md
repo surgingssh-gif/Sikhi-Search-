@@ -46,8 +46,8 @@ In **Authentication**:
 
 - **Email:** keep "Confirm email" **on**. Posting requires a confirmed email.
 - **URL configuration:** set the Site URL to
-  `https://surgingssh-gif.github.io/Sikhi-Search-/` and add
-  `https://surgingssh-gif.github.io/Sikhi-Search-/account` (and
+  `https://sikhe.org/` and add
+  `https://sikhe.org/account` (and
   `http://localhost:8090/account` for local testing) to the redirect URLs.
 - **Google (optional):** create an OAuth client in Google Cloud Console
   (type "Web application"), add
@@ -77,7 +77,7 @@ Set their secrets (Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY` and
 `SUPABASE_SERVICE_ROLE_KEY` to functions itself):
 
 ```bash
-supabase secrets set ANTHROPIC_API_KEY=<your key> SITE_ORIGIN=https://surgingssh-gif.github.io
+supabase secrets set ANTHROPIC_API_KEY=<your key> SITE_ORIGIN=https://sikhe.org
 ```
 
 `moderate` is deployed without JWT checking because the scheduler calls it;

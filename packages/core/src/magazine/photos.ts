@@ -26,7 +26,7 @@ import type { Edition, EditionArticle, EditionPhoto } from "./edition";
 
 const API = "https://commons.wikimedia.org/w/api.php";
 /** Wikimedia asks automated clients to say who they are. */
-const USER_AGENT = "SikheNews/1.0 (https://surgingssh-gif.github.io/Sikhi-Search-/; daily photo search)";
+const USER_AGENT = "SikheNews/1.0 (https://sikhe.org/; daily photo search)";
 /** Wikimedia serves thumbnails only at its standard widths (500, 960, 1280, 1920...). */
 const WIDTH = 1920;
 /** The smallest original worth printing. */

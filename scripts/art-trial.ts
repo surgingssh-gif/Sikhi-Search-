@@ -12,7 +12,7 @@ import { AnthropicJsonLlm, showsArt, type Edition } from "@ask-sikhi/core";
 import { illustrateEdition, OpenAiImages } from "@ask-sikhi/core/art";
 import { CommonsSearch, photographEdition } from "@ask-sikhi/core/photos";
 
-const SITE = "https://surgingssh-gif.github.io/Sikhi-Search-/data/editions";
+const SITE = "https://sikhe.org/data/editions";
 const [out = "art-trial", ...dates] = process.argv.slice(2);
 if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is needed.");
 if (!process.env.OPENAI_API_KEY) throw new Error("OPENAI_API_KEY is needed.");

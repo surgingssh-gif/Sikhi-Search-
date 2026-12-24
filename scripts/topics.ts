@@ -36,7 +36,7 @@ export async function updateTopicFile(dir: string, llm: JsonLlm, log: (m: string
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const SITE = "https://surgingssh-gif.github.io/Sikhi-Search-/data/editions";
+  const SITE = "https://sikhe.org/data/editions";
   const out = process.argv[2] ?? "topics-trial";
   await mkdir(out, { recursive: true });
   const index = ((await (await fetch(`${SITE}/index.json`)).json()) as EditionSummary[]).slice(0, 40);

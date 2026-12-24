@@ -246,7 +246,7 @@ export function ShareAction({ id, title }: { id: string; title: string }) {
           if (Platform.OS === "web") {
             await navigator.clipboard.writeText(`${window.location.origin}${base}/discussions/${id}`);
             setDone("Link copied");
-          } else await Share.share({ message: `${title}\nhttps://surgingssh-gif.github.io/Sikhi-Search-/discussions/${id}` });
+          } else await Share.share({ message: `${title}\nhttps://sikhe.org/discussions/${id}` });
         } catch {
           setDone(Platform.OS === "web" ? "Couldn't copy the link" : null);
         }

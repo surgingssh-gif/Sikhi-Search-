@@ -52,8 +52,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # The site is served from https://<user>.github.io/<repo>/.
-      EXPO_PUBLIC_BASE_URL: /${{ github.event.repository.name }}
+      # The site is served from the root of its own address, https://sikhe.org/.
+      # (On plain GitHub Pages it would be /<repo>.)
+      EXPO_PUBLIC_BASE_URL: ""
       EXPO_PUBLIC_STATIC: "1"
       # Discussions: public values only. They stay hidden until all three are set
       # (see docs/discussions-setup.md). Never put the service-role key here.
@@ -80,7 +81,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: apps/sikhe/dist
-          key: site-${{ hashFiles('apps/sikhe/**', 'apps/api/src/**', 'packages/core/src/**', 'package-lock.json', '!apps/sikhe/dist/**') }}
+          key: site-${{ hashFiles('.github/workflows/site.yml', 'apps/sikhe/**', 'apps/api/src/**', 'packages/core/src/**', 'package-lock.json', '!apps/sikhe/dist/**') }}
 
       - name: Build the website
         if: steps.site-cache.outputs.cache-hit != 'true'

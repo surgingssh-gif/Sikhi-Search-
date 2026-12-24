@@ -4,6 +4,7 @@
  * Posts are always shown as plain text, with links detected on display, so
  * nothing anyone writes is ever rendered as HTML.
  */
+import { Ionicons } from "@expo/vector-icons";
 import { Link, router, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type TextStyle } from "react-native";
@@ -20,9 +21,12 @@ import {
   useAuthors,
   useDiscussionActions,
   useMostDiscussed,
+  useSession,
   type DiscussionSummary,
   type PublicProfile,
 } from "@/lib/discussions";
+import { KIND_WORDS, pageKind, useSavedPages, type PageRef } from "@/lib/pages";
+import { joinHref } from "@/lib/signin";
 import { discussionsEnabled, discussionsMode } from "@/lib/supabase";
 import { Text } from "./Text";
 
@@ -324,35 +328,93 @@ export function BetaNote() {
 export const goToDiscussion = (id: string) => router.push(discussionHref(id));
 
 const styles = StyleSheet.create({
+  bar: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, paddingHorizontal: 12, height: 32 },
   input: { borderWidth: StyleSheet.hairlineWidth, minHeight: 110, padding: SPACE.md, fontSize: 15.5, lineHeight: 23, textAlignVertical: "top", outlineStyle: "none" } as never,
 });
 
+/** Save this page to your profile. Signed out, it leads to a free account and back. */
+export function SaveAction({ page }: { page: PageRef }) {
+  const { uid } = useSession();
+  const saved = useSavedPages(uid);
+  const { savePage } = useDiscussionActions();
+  const [error, setError] = useState<string | null>(null);
+  const on = !!saved.data?.some((s) => s.page_key === page.key);
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={on ? "Remove from your saved pages" : "Save to your profile"}
+      accessibilityState={{ selected: on }}
+      disabled={savePage.isPending}
+      hitSlop={6}
+      onPress={async () => {
+        if (!uid) return router.push(joinHref());
+        setError(null);
+        try {
+          await savePage.mutateAsync({ key: page.key, title: page.title, on: !on });
+        } catch (e) {
+          setError(messageOf(e));
+        }
+      }}
+      style={[styles.bar, { borderColor: colors.line, backgroundColor: on ? colors.accentWash : "transparent" }]}
+    >
+      <Ionicons name={on ? "bookmark" : "bookmark-outline"} size={14} color={on ? colors.accentInk : colors.ink} />
+      <Text style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: error ? colors.danger : on ? colors.accentInk : colors.ink }}>{error ?? (on ? "Saved" : "Save")}</Text>
+    </Pressable>
+  );
+}
+
+/** Opens a page's one discussion, or the writing page to start it. */
+function usePageDiscussion(page: PageRef) {
+  const existing = useArticleDiscussion(page.key, discussionsEnabled);
+  const open = existing.data?.status === "approved" ? existing.data : null;
+  return {
+    pending: existing.isPending,
+    /** Started but still being checked: only its author sees this. */
+    waiting: !!existing.data && !open,
+    open,
+    go: () =>
+      open
+        ? goToDiscussion(open.id)
+        : router.push({ pathname: "/discussions/new", params: { article: page.key, headline: page.title, kicker: page.kicker ?? "", image: page.image ?? "", published: page.published ?? "" } } as never),
+  };
+}
+
+/** Near the top of a page: save it, and go to its discussion. */
+export function PageBar({ page }: { page: PageRef }) {
+  const { colors } = useTheme();
+  const { open, waiting, pending, go } = usePageDiscussion(page);
+  if (!discussionsEnabled) return null;
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm }}>
+      <SaveAction page={page} />
+      {waiting || pending ? null : (
+        <Pressable accessibilityRole="button" onPress={go} hitSlop={6} style={[styles.bar, { borderColor: colors.line }]}>
+          <Ionicons name="chatbubble-outline" size={14} color={colors.ink} />
+          <Text style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: colors.ink }}>{open ? `View discussion${open.reply_count ? ` (${open.reply_count})` : ""}` : "Start a discussion"}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 /**
- * Under an article: its one discussion. "View discussion" with the real reply
+ * Under a page: its one discussion. "View discussion" with the real reply
  * count when it exists, "Start a discussion" when it doesn't.
  */
-export function ArticleDiscussion({ date, slug, headline, kicker, image, published }: { date: string; slug: string; headline: string; kicker?: string | null; image?: string | null; published: string }) {
+export function PageDiscussion({ page }: { page: PageRef }) {
   const { colors } = useTheme();
-  const key = `${date}/${slug}`.slice(0, 91);
-  const existing = useArticleDiscussion(key, discussionsEnabled);
+  const { open, waiting, pending, go } = usePageDiscussion(page);
   if (!discussionsEnabled) return null;
-  const open = existing.data && existing.data.status === "approved" ? existing.data : null;
   return (
-    <View style={{ marginTop: SPACE.xxl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg, gap: SPACE.sm, flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
+    <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg, gap: SPACE.sm, flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
       <View style={{ gap: 2, flexShrink: 1 }}>
         <Text variant="label">Discussion</Text>
-        <Text variant="small">{open ? (open.reply_count === 1 ? "1 reply so far." : `${open.reply_count} replies so far.`) : existing.isPending ? " " : "Nobody has started a discussion on this story yet."}</Text>
+        <Text variant="small">
+          {open ? (open.reply_count === 1 ? "1 reply so far." : `${open.reply_count} replies so far.`) : pending ? " " : waiting ? "Your discussion is being checked and will appear soon." : KIND_WORDS[pageKind(page.key)].none}
+        </Text>
       </View>
-      {open ? (
-        <PrimaryAction label="View discussion" onPress={() => goToDiscussion(open.id)} />
-      ) : existing.data ? null : (
-        <PrimaryAction
-          label="Start a discussion"
-          onPress={() =>
-            router.push({ pathname: "/discussions/new", params: { article: key, headline, kicker: kicker ?? "", image: image ?? "", published } } as never)
-          }
-        />
-      )}
+      {pending || waiting ? null : <PrimaryAction label={open ? "View discussion" : "Start a discussion"} onPress={go} />}
     </View>
   );
 }

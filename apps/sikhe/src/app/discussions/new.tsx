@@ -7,6 +7,7 @@ import { Text } from "@/components/Text";
 import { useDebounced } from "@/components/SearchBox";
 import { Loading } from "@/components/ui";
 import { CATEGORIES, categoryName, useSimilarTopics, useDiscussionActions, usePostingMode, useSession, type ArticleSnapshot } from "@/lib/discussions";
+import { pageKind } from "@/lib/pages";
 import { joinHref } from "@/lib/signin";
 import { discussionsEnabled } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
@@ -27,7 +28,7 @@ export default function NewDiscussionScreen() {
   const [topic, setTopic] = useState(params.topic ?? "");
   const [poll, setPoll] = useState<string[] | null>(null);
   const similar = useSimilarTopics(useDebounced(topic.trim(), 250));
-  const [category, setCategory] = useState<string>(params.category && CATEGORIES.some((c) => c.slug === params.category) ? params.category : forArticle ? "diaspora" : "");
+  const [category, setCategory] = useState<string>(params.category && CATEGORIES.some((c) => c.slug === params.category) ? params.category : forArticle ? { story: "diaspora", shabad: "sikhi", history: "history" }[pageKind(forArticle)] : "");
 
   if (!discussionsEnabled) return <Screen masthead title="Start a discussion"><DiscussionsClosed /></Screen>;
   if (!ready) return <Screen masthead title="Start a discussion"><Loading /></Screen>;
@@ -46,7 +47,7 @@ export default function NewDiscussionScreen() {
   const existing = similar.data?.find((t) => plain(t.name) === plain(topic));
 
   const article: ArticleSnapshot | null = forArticle
-    ? { headline: params.headline!, kicker: params.kicker ?? null, image: params.image ?? null, published: params.published ?? "", url: `/issue/${forArticle}` }
+    ? { headline: params.headline!, kicker: params.kicker ?? null, image: params.image ?? null, published: params.published ?? "", url: "" }
     : null;
 
   return (
@@ -56,7 +57,7 @@ export default function NewDiscussionScreen() {
         {mode.data && mode.data !== "open" && <Text variant="small" color="inkSoft">Posting is {mode.data === "beta" ? "open to invited beta members only" : "not open yet"}. You can write, but only permitted accounts can post.</Text>}
         {article ? (
           <View style={{ gap: 4, borderLeftWidth: 2, borderLeftColor: colors.rule, paddingLeft: SPACE.md }}>
-            <Text variant="label">On the article</Text>
+            <Text variant="label">{{ story: "On the article", shabad: "On the shabad", history: "On the history" }[pageKind(forArticle!)]}</Text>
             <Text style={{ fontFamily: FONT.display, fontSize: 19, lineHeight: 24 }}>{article.headline}</Text>
             {article.published ? <Text variant="meta" color="inkFaint">Published {article.published}</Text> : null}
           </View>
@@ -74,7 +75,7 @@ export default function NewDiscussionScreen() {
           </View>
         )}
         <View style={{ gap: 6 }}>
-          <Text variant="label">Topic</Text>
+          <Text variant="label">{article ? "Topic (optional)" : "Topic"}</Text>
           <TextInput
             value={topic}
             onChangeText={(t) => setTopic(t.slice(0, 40))}

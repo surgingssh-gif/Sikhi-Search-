@@ -8,7 +8,8 @@ import { openStory } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
 import { outletName } from "./StoryCard";
-import { ArticleDiscussion, MostDiscussed, TextAction } from "./Discussions";
+import { storyKey, type PageRef } from "@/lib/pages";
+import { MostDiscussed, PageBar, PageDiscussion, TextAction } from "./Discussions";
 import { DIASPORA_REGIONS, fileStory, type Filing, PUNJAB_TOPICS } from "@/lib/desks";
 import { Text } from "./Text";
 import { FollowStory } from "./Topics";
@@ -1129,6 +1130,7 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
   const label: TextStyle = { fontFamily: FONT.sansBold, fontSize: 11, letterSpacing: 0.9, textTransform: "uppercase" };
   // Laptop and tablet: the picture with the key points in a box beside it.
   const picture = pictureOf(article);
+  const page: PageRef = { key: storyKey(edition.date, article.slug), title: article.headline, kicker: article.kicker, image: picture?.art.file ?? null, published: edition.date };
   const beside = !narrow && !!picture && points.length > 0;
   // The picture is cropped to end level with the key points box, however long the points run.
   const [row, setRow] = useState({ picW: 0, boxH: 0 });
@@ -1194,6 +1196,7 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
           </Text>
           <Text style={{ fontFamily: FONT.sans, fontSize: 12, lineHeight: 17, color: colors.inkFaint }}>{`Written by AI from the reporting of ${outlets(article.sources)}.`}</Text>
         </View>
+        <PageBar page={page} />
       </View>
 
       {beside ? (
@@ -1237,7 +1240,9 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
           </Text>
         </View>
 
-        <ArticleDiscussion date={edition.date} slug={article.slug} headline={article.headline} kicker={article.kicker} image={picture?.art.file ?? null} published={edition.date} />
+        <View style={{ marginTop: SPACE.xxl }}>
+          <PageDiscussion page={page} />
+        </View>
 
         {next && (
           <Link href={articleHref(edition.date, next.slug)} asChild>

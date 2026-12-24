@@ -3,10 +3,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { DiscussionList, DiscussionsClosed, Head, PrimaryAction, TextAction } from "@/components/Discussions";
+import { Avatar } from "@/components/Avatar";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { Loading } from "@/components/ui";
-import { ago, messageOf, useMyProfile, useSession, type DiscussionSummary, type Profile } from "@/lib/discussions";
+import { ago, messageOf, useDiscussionActions, useMyProfile, useSession, type DiscussionSummary, type Profile } from "@/lib/discussions";
+import { AVATARS } from "@/lib/avatars";
+import { KIND_WORDS, pageHref, pageKind, useSavedPages, type PageKind } from "@/lib/pages";
 import { linkNotice, safeNext, type LinkNotice } from "@/lib/signin";
 import { authRedirect, googleSignIn, discussionsEnabled, discussionsMode, supabase } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
@@ -34,7 +37,7 @@ function Account() {
   }, [back, next]);
   if (!ready || back) return <Screen masthead title="Account"><Loading /></Screen>;
   return (
-    <Screen masthead title="Account" width={760}>
+    <Screen masthead title={session && profile.data ? "Your profile" : "Account"} width={760}>
       {!session ? (
         <SignIn join={params.join === "1"} next={next} notice={linkNotice(params)} />
       ) : profile.isPending ? (
@@ -105,7 +108,7 @@ function SignIn({ join, next, notice }: { join: boolean; next: string | null; no
         </View>
       )}
       {!notice && <Text variant="body">
-        Anyone can read Discussions. You need a free account to post, reply, vote or join topics.{discussionsMode === "beta" ? " During the private beta, only invited members can post." : ""}
+        Anyone can read Sikhe. A free account lets you save articles, and post, reply and vote in Discussions.{discussionsMode === "beta" ? " During the private beta, only invited members can post." : ""}
       </Text>}
       <View style={{ flexDirection: "row", gap: SPACE.lg }}>
         <TextAction label="Sign in" active={mode === "in"} onPress={() => setMode("in")} />
@@ -151,17 +154,25 @@ function Signed({ uid, email, verified, profile }: { uid: string; email: string;
   const { colors } = useTheme();
   const qc = useQueryClient();
   const sb = supabase()!;
-  const [tab, setTab] = useState<"activity" | "notifications" | "profile" | "privacy">("activity");
+  const [tab, setTab] = useState<"saved" | "activity" | "notifications" | "profile" | "privacy">("saved");
   const [password, setPassword] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const resetting = typeof window !== "undefined" && /reset=1/.test(window.location?.search ?? "");
   return (
     <View style={{ gap: SPACE.xl }}>
+      <View style={{ flexDirection: "row", gap: SPACE.lg, alignItems: "center" }}>
+        <Avatar name={profile.display_name || profile.username} picture={profile.avatar_url} size={84} />
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <Text style={{ fontFamily: FONT.display, fontSize: 26, lineHeight: 31 }}>{profile.display_name || profile.username}</Text>
+          <Text variant="meta" color="inkFaint">
+            @{profile.username} · joined {new Date(profile.created_at).toLocaleDateString("en-US", { month: "long", year: "numeric" })}{profile.role !== "member" ? ` · ${profile.role}` : ""}
+          </Text>
+          {profile.bio ? <Text variant="small">{profile.bio}</Text> : null}
+          <TextAction label={profile.avatar_url ? "Change your picture or name" : "Choose a picture"} onPress={() => setTab("profile")} />
+        </View>
+      </View>
       <View style={{ gap: 4 }}>
-        <Text style={{ fontFamily: FONT.display, fontSize: 26 }}>{profile.display_name || profile.username}</Text>
-        <Text variant="meta" color="inkFaint">
-          @{profile.username} · {email} (only you see this){profile.role !== "member" ? ` · ${profile.role}` : ""}
-        </Text>
+        <Text variant="meta" color="inkFaint">{email} (only you see this)</Text>
         {!verified && <Text variant="small" style={{ color: colors.danger }}>Verify your email address to post: use the link we sent you.</Text>}
         {profile.moderation_status !== "approved" && <Text variant="meta" color="inkSoft">Your name and bio are shown to others once checked against the guidelines.</Text>}
       </View>
@@ -172,18 +183,80 @@ function Signed({ uid, email, verified, profile }: { uid: string; email: string;
           {note && <Text variant="small">{note}</Text>}
         </View>
       )}
-      <View style={{ flexDirection: "row", gap: SPACE.lg, flexWrap: "wrap" }}>
-        <TextAction label="Your activity" active={tab === "activity"} onPress={() => setTab("activity")} />
+      <View style={{ flexDirection: "row", columnGap: SPACE.lg, rowGap: SPACE.sm, flexWrap: "wrap" }}>
+        <TextAction label="Saved" active={tab === "saved"} onPress={() => setTab("saved")} />
+        <TextAction label="Your discussions" active={tab === "activity"} onPress={() => setTab("activity")} />
         <TextAction label="Notifications" active={tab === "notifications"} onPress={() => setTab("notifications")} />
-        <TextAction label="Profile" active={tab === "profile"} onPress={() => setTab("profile")} />
+        <TextAction label="Edit profile" active={tab === "profile"} onPress={() => setTab("profile")} />
         <TextAction label="Privacy and safety" active={tab === "privacy"} onPress={() => setTab("privacy")} />
         {(profile.role === "moderator" || profile.role === "admin") && <TextAction label="Moderation ›" onPress={() => router.push("/admin")} />}
         <TextAction label="Sign out" onPress={async () => { await sb.auth.signOut(); qc.clear(); }} />
       </View>
+      {tab === "saved" && <Saved uid={uid} />}
       {tab === "activity" && <Activity uid={uid} />}
       {tab === "notifications" && <Notifications uid={uid} />}
       {tab === "profile" && <ProfileForm uid={uid} profile={profile} />}
       {tab === "privacy" && <Privacy uid={uid} profile={profile} />}
+    </View>
+  );
+}
+
+const GROUPS: PageKind[] = ["story", "history", "shabad"];
+
+/** Everything kept for later: stories, history, shabads and discussions. */
+function Saved({ uid }: { uid: string }) {
+  const { colors } = useTheme();
+  const sb = supabase()!;
+  const pages = useSavedPages(uid);
+  const { savePage } = useDiscussionActions();
+  const saved = useQuery({
+    queryKey: ["my-saved", uid],
+    queryFn: async () => {
+      const { data: b, error } = await sb.from("bookmarks").select("discussion_id").eq("user_id", uid);
+      if (error) throw error;
+      const ids = (b ?? []).map((x) => x.discussion_id as string);
+      if (!ids.length) return [];
+      const { data, error: e2 } = await sb.from("discussion_list").select("*").in("id", ids);
+      if (e2) throw e2;
+      return data as DiscussionSummary[];
+    },
+  });
+  if (pages.isPending || saved.isPending) return <Loading />;
+  if (pages.error) return <Text variant="small" style={{ color: colors.danger }}>Your saved pages couldn&apos;t be loaded. Try again in a moment.</Text>;
+  if (!pages.data?.length && !saved.data?.length)
+    return (
+      <View style={{ gap: SPACE.sm }}>
+        <Text variant="body">Nothing saved yet. Press Save at the top of any article, shabad or history page to keep it here.</Text>
+        <TextAction label="Read today's news ›" onPress={() => router.push("/")} />
+      </View>
+    );
+  return (
+    <View style={{ gap: SPACE.xl }}>
+      <Text variant="meta" color="inkFaint">Only you can see what you save.</Text>
+      {GROUPS.map((kind) => {
+        const items = (pages.data ?? []).filter((p) => pageKind(p.page_key) === kind);
+        if (!items.length) return null;
+        return (
+          <View key={kind}>
+            <Head title={KIND_WORDS[kind].group} />
+            {items.map((p, i) => (
+              <View key={p.page_key} style={{ flexDirection: "row", alignItems: "baseline", gap: SPACE.lg, paddingVertical: SPACE.md, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: colors.line }}>
+                <Pressable accessibilityRole="link" onPress={() => router.push(pageHref(p.page_key))} style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ fontFamily: FONT.headline, fontSize: 17, lineHeight: 23, color: colors.ink }}>{p.title}</Text>
+                  <Text variant="meta" color="inkFaint">Saved {ago(p.created_at)}</Text>
+                </Pressable>
+                <TextAction label="Remove" accessibilityLabel={`Remove ${p.title}`} disabled={savePage.isPending} onPress={() => savePage.mutate({ key: p.page_key, title: p.title, on: false })} />
+              </View>
+            ))}
+          </View>
+        );
+      })}
+      {saved.data?.length ? (
+        <View style={{ gap: SPACE.xs }}>
+          <Head title="Discussions" />
+          <DiscussionList items={saved.data} empty="" />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -198,27 +271,11 @@ function Activity({ uid }: { uid: string }) {
       return data as DiscussionSummary[];
     },
   });
-  const saved = useQuery({
-    queryKey: ["my-saved", uid],
-    queryFn: async () => {
-      const { data: b, error } = await sb.from("bookmarks").select("discussion_id").eq("user_id", uid);
-      if (error) throw error;
-      const ids = (b ?? []).map((x) => x.discussion_id as string);
-      if (!ids.length) return [];
-      const { data, error: e2 } = await sb.from("discussion_list").select("*").in("id", ids);
-      if (e2) throw e2;
-      return data as DiscussionSummary[];
-    },
-  });
   return (
     <View style={{ gap: SPACE.xl }}>
       <View style={{ gap: SPACE.xs }}>
         <Head title="Discussions you started" note="Including any still waiting for review, which only you can see" />
         {mine.isPending ? <Loading /> : <DiscussionList items={mine.data ?? []} empty="You haven't started any discussions." />}
-      </View>
-      <View style={{ gap: SPACE.xs }}>
-        <Head title="Saved" note="Private to you" />
-        {saved.isPending ? <Loading /> : <DiscussionList items={saved.data ?? []} empty="Nothing saved yet." />}
       </View>
     </View>
   );
@@ -254,12 +311,33 @@ function Notifications({ uid }: { uid: string }) {
   );
 }
 
+/** Choose one of Sikhe's pictures, or keep your first letter. */
+function PicturePicker({ name, value, onChange }: { name: string; value: string | null; onChange: (v: string | null) => void }) {
+  const { colors } = useTheme();
+  const options = [{ key: null as string | null, label: "Your first letter" }, ...AVATARS.map((a) => ({ key: `sikhe:${a.id}` as string | null, label: a.label as string }))];
+  return (
+    <View style={{ gap: SPACE.sm }}>
+      <Text variant="label">Your picture</Text>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        {options.map((o) => {
+          const on = value === o.key;
+          return (
+            <Pressable key={o.label} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ checked: on }} onPress={() => onChange(o.key)} style={{ padding: 3, borderWidth: 2, borderRadius: 34, borderColor: on ? colors.accent : "transparent" }}>
+              <Avatar name={name} picture={o.key} size={54} />
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 function ProfileForm({ uid, profile, first }: { uid: string; profile: Profile | null; first?: boolean }) {
   const { colors } = useTheme();
   const qc = useQueryClient();
   const [username, setUsername] = useState(profile?.username ?? "");
   const [name, setName] = useState(profile?.display_name ?? "");
-  const [avatar, setAvatar] = useState(profile?.avatar_url ?? "");
+  const [avatar, setAvatar] = useState<string | null>(profile?.avatar_url ?? null);
   const [bio, setBio] = useState(profile?.bio ?? "");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -269,7 +347,7 @@ function ProfileForm({ uid, profile, first }: { uid: string; profile: Profile | 
       {first && <Text variant="body">Choose a username to finish setting up. It&apos;s how you&apos;re shown in discussions.</Text>}
       <Field label="Username" value={username} onChange={(v) => setUsername(v.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24))} auto="username" placeholder="3–24 letters, numbers or _" />
       <Field label="Display name (optional)" value={name} onChange={(v) => setName(v.slice(0, 50))} placeholder="If you add one, everyone sees it instead of your username" />
-      <Field label="Picture address (optional, https)" value={avatar} onChange={setAvatar} placeholder="https://…" />
+      <PicturePicker name={name || username || "you"} value={avatar} onChange={setAvatar} />
       <View style={{ gap: 4 }}>
         <Text variant="label">About you (optional)</Text>
         <TextInput value={bio} onChangeText={(v) => setBio(v.slice(0, 300))} multiline style={[styles.field, { minHeight: 70, borderColor: colors.line, color: colors.ink }]} accessibilityLabel="About you" />
@@ -280,7 +358,7 @@ function ProfileForm({ uid, profile, first }: { uid: string; profile: Profile | 
         onPress={async () => {
           setErr(null);
           setMsg(null);
-          const { error } = await supabase()!.rpc("save_profile", { p_username: username, p_display_name: name || null, p_avatar_url: avatar || null, p_bio: bio || null });
+          const { error } = await supabase()!.rpc("save_profile", { p_username: username, p_display_name: name || null, p_avatar_url: avatar, p_bio: bio || null });
           if (error) setErr(messageOf(error));
           else {
             setMsg("Saved.");
@@ -364,7 +442,7 @@ function Privacy({ uid, profile }: { uid: string; profile: Profile }) {
       <View style={{ gap: SPACE.sm }}>
         <Head title="Delete your account" />
         <Text variant="small">
-          This removes your sign-in, profile, saved discussions, follows and notifications. Your posts stay as &quot;[deleted]&quot; so conversations still make sense. It can&apos;t be undone.
+          This removes your sign-in, profile, everything you saved, follows and notifications. Your posts stay as &quot;[deleted]&quot; so conversations still make sense. It can&apos;t be undone.
         </Text>
         <Field label='Type "delete" to confirm' value={confirm} onChange={setConfirm} />
         <PrimaryAction

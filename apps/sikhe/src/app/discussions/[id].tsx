@@ -107,6 +107,7 @@ function DiscussionPage() {
   const voted = marks.data?.voted.has(`discussion:${disc.id}`);
 
   const name = authorName(disc.author_id ? authors.data?.get(disc.author_id) : undefined, disc.author_id);
+  const picture = disc.author_id ? authors.data?.get(disc.author_id)?.avatar_url : null;
   const right = (
     <>
       {topic ? (
@@ -126,11 +127,11 @@ function DiscussionPage() {
       <View style={{ gap: 20 }}>
         <QuietAction label={topic ? `‹ ${topic.name}` : "‹ Discussions"} onPress={() => router.push(topic ? topicHref(topic.id) : "/discussions")} />
         <View style={{ flexDirection: "row", gap: narrow ? 0 : 15 }}>
-          {narrow ? null : <Avatar name={name} />}
+          {narrow ? null : <Avatar name={name} picture={picture} />}
           <View style={{ flex: 1, minWidth: 0, gap: 14 }}>
             <View style={{ gap: 7 }}>
               <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 9, rowGap: 6 }}>
-                {narrow ? <Avatar name={name} size={24} /> : null}
+                {narrow ? <Avatar name={name} picture={picture} size={24} /> : null}
                 <TopicTag id={disc.topic_id} name={topic?.name ?? categoryName(disc.category)} />
                 <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12, lineHeight: 16, color: colors.inkFaint }}>{[name, ago(disc.created_at), disc.edited_at ? "edited" : null].filter(Boolean).join("  ·  ")}</Text>
                 {disc.pinned && <Label color={colors.ink}>Pinned</Label>}
@@ -182,7 +183,7 @@ function DiscussionPage() {
         </View>
 
         {disc.status === "approved" && !disc.locked ? (
-          <ReplyBox uid={uid} me={me.data?.username} onSubmit={(body) => actions.reply.mutateAsync({ discussion: disc.id, parent: null, body })} />
+          <ReplyBox uid={uid} me={me.data?.username} picture={me.data?.avatar_url} onSubmit={(body) => actions.reply.mutateAsync({ discussion: disc.id, parent: null, body })} />
         ) : disc.locked ? (
           <Text variant="small" color="inkFaint">This discussion is locked: no new replies.</Text>
         ) : null}
@@ -204,13 +205,13 @@ function DiscussionPage() {
 }
 
 /** One quiet line until it's pressed, then the full writing box. */
-function ReplyBox({ uid, me, onSubmit }: { uid: string | null; me?: string; onSubmit: (body: string) => Promise<unknown> }) {
+function ReplyBox({ uid, me, picture, onSubmit }: { uid: string | null; me?: string; picture?: string | null; onSubmit: (body: string) => Promise<unknown> }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   if (open) return <Composer placeholder="What do you think?" submitLabel="Reply" onSubmit={onSubmit} onCancel={() => setOpen(false)} />;
   return (
     <View style={{ backgroundColor: colors.sunken, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 10, paddingVertical: 10 }}>
-      {me ? <Avatar name={me} size={28} /> : null}
+      {me ? <Avatar name={me} picture={picture} size={28} /> : null}
       <Text onPress={() => (uid ? setOpen(true) : router.push(joinHref()))} accessibilityRole="button" style={{ flex: 1, fontFamily: FONT.serif, fontSize: 15, lineHeight: 28, color: colors.inkFaint }}>{uid ? "Add your reply" : "Sign in to reply"}</Text>
       <PrimaryAction label={uid ? "Reply" : "Sign in"} onPress={() => (uid ? setOpen(true) : router.push(joinHref()))} />
     </View>
@@ -276,7 +277,7 @@ function ReplyView({ node, c }: { node: Node; c: Context }) {
   return (
     <View style={{ flexDirection: "row", gap: small ? 8 : 12 }}>
       <View style={{ alignItems: "center", width: small ? 20 : 28 }}>
-        <Avatar name={name} size={small ? 20 : 28} />
+        <Avatar name={name} picture={deleted ? null : profile?.avatar_url} size={small ? 20 : 28} />
         {node.children.length && !hidden ? <View style={{ flex: 1, width: 1, backgroundColor: colors.line, marginTop: 6 }} /> : null}
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 5 }}>

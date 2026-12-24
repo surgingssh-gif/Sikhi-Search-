@@ -2,7 +2,7 @@ import type { Href } from "expo-router";
 import { Platform } from "react-native";
 
 /** Only pages of ours that people join in from: never an outside address. */
-export const safeNext = (next: string | undefined): string | null => (next && /^\/(discussions|issue)([/?]|$)/.test(next) && !/\/\/|\\/.test(next) ? next : null);
+export const safeNext = (next: string | undefined): string | null => (next && /^\/(discussions|issue|week|punjab|diaspora|history|gurbani|calendar|shabad|article)([/?]|$)/.test(next) && !/\/\/|\\/.test(next) ? next : null);
 
 /** The page someone is on, without the site's base path. */
 function here(): string | undefined {

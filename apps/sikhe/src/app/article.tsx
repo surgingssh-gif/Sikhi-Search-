@@ -7,6 +7,8 @@ import { Button, ErrorState, Loading } from "@/components/ui";
 import { friendlyError } from "@/lib/api";
 import { useChats } from "@/lib/ask";
 import { honourNames, useArticle } from "@/lib/history";
+import { articleKey, type PageRef } from "@/lib/pages";
+import { PageBar, PageDiscussion } from "@/components/Discussions";
 import { openStory } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
 import { RADIUS, SPACE } from "@/theme/tokens";
@@ -18,6 +20,7 @@ export default function ArticleScreen() {
   const { data, error, isPending, refetch } = useArticle(title);
   const article = data?.article;
   const { start } = useChats();
+  const page: PageRef | null = article ? { key: articleKey(article.title), title: honourNames(article.title), kicker: "History" } : null;
   const askAbout = (name: string) => {
     const id = start();
     router.push({ pathname: "/chat/[id]", params: { id, draft: `What should I know about ${name} in Sikh history?` } });
@@ -31,6 +34,7 @@ export default function ArticleScreen() {
         <ErrorState message={friendlyError(error)} onRetry={() => refetch()} />
       ) : (
         <>
+          {page && <PageBar page={page} />}
           {article.image && (
             <Image
               source={article.image}
@@ -54,6 +58,7 @@ export default function ArticleScreen() {
               ))}
             </View>
           ))}
+          {page && <PageDiscussion page={page} />}
           <View style={{ gap: SPACE.md, paddingTop: SPACE.md, borderTopWidth: 0.5, borderColor: colors.line }}>
             <Button label="Ask Sikhe about this" icon="chatbubble-ellipses-outline" onPress={() => askAbout(honourNames(article.title))} />
             <Button label="Read on Wikipedia" icon="open-outline" kind="quiet" onPress={() => openStory({ url: article.url })} />

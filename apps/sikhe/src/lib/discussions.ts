@@ -238,7 +238,7 @@ export function useDiscussionList({ listing, category = null, topic = null, sear
       }
       if (listing === "foryou") q = q.order("pinned", { ascending: false }).order("for_you", { ascending: false });
       if (listing === "trending") q = q.gte("people_48h", TRENDING_MIN.people).gte("last_activity_at", daysAgo(2)).order("trend", { ascending: false });
-      if (listing === "news") q = q.not("article_key", "is", null).gte("article_key", daysAgo(7).slice(0, 10)).order("replies_7d", { ascending: false });
+      if (listing === "news") q = q.not("article_key", "is", null).gte("article_key", daysAgo(7).slice(0, 10)).lt("article_key", "3").order("replies_7d", { ascending: false });
       if (listing === "week") q = q.order("replies_7d", { ascending: false });
       if (listing === "top") q = q.order("reply_count", { ascending: false });
       if (listing === "stories") q = q.not("article_key", "is", null);
@@ -467,6 +467,7 @@ export function useDiscussionActions() {
     describeTopic: m((a: { id: string; about: string; rules: string }) => rpc("describe_topic", { p_id: a.id, p_about: a.about, p_rules: a.rules })),
     votePoll: m((a: { id: string; choice: number }) => rpc("vote_poll", { p_discussion: a.id, p_choice: a.choice })),
     bookmark: m((a: { id: string; on: boolean }) => rpc("set_bookmark", { p_discussion: a.id, p_on: a.on })),
+    savePage: m((a: { key: string; title: string; on: boolean }) => rpc("set_saved_page", { p_key: a.key, p_title: a.title, p_on: a.on })),
     report: m((a: { type: "discussion" | "reply" | "profile"; id: string; reason: string; note: string }) => rpc("report", { p_type: a.type, p_id: a.id, p_reason: a.reason, p_note: a.note || null })),
   };
 }

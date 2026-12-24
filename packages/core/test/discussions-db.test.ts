@@ -9,7 +9,7 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql", "20261224000003_topics.sql", "20261224000004_community.sql", "20261224000005_worker_secret.sql", "20261224000006_worker_access.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
+const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql", "20261224000003_topics.sql", "20261224000004_community.sql", "20261224000005_worker_secret.sql", "20261224000006_worker_access.sql", "20261225000007_profiles_and_pages.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
 
 const AUTH_STUB = `
 create role anon nologin;
@@ -374,5 +374,58 @@ describe("Discussions database", () => {
     await fails(worker("update public.discussions set body = 'Changed' where id = $1", [id]), /permission denied/);
     await fails(worker("update public.profiles set role = 'admin' where id = $1", [CARA]), /permission denied/);
     await fails(worker("select * from public.poll_votes"), /permission denied/);
+  });
+});
+
+describe("Profiles, saved pages and page discussions", () => {
+  const ESHA = "e5000000-0000-4000-8000-0000000000e5";
+  const FATEH = "fa000000-0000-4000-8000-0000000000fa";
+  beforeAll(async () => {
+    for (const [id, name] of [[ESHA, "esha_k"], [FATEH, "fateh_s"]] as const) {
+      await service("insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())", [id, `${name}@example.test`]);
+      await as(id, `select public.save_profile('${name}')`);
+    }
+    await as(ADMIN, "select public.set_posting_mode('open')");
+  });
+
+  it("has one discussion for a shabad, a dated event or a history article, and no other kind of page", async () => {
+    const page = JSON.stringify({ headline: "Ang 722: O foolish soul-bride, why are you so proud?", kicker: "Gurbani", image: null, published: "", url: "" });
+    for (const key of ["shabad/2735", "history/saragarhi", "article/Hari_Singh_Nalwa"]) {
+      const start = (who: string) => as<{ id: string }>(who, "select public.start_article_discussion($1, $2::jsonb, 'sikhi', 'What does this mean to you?') as id", [key, page]);
+      const first = (await start(ESHA))[0]!.id;
+      expect((await start(FATEH))[0]!.id).toBe(first);
+    }
+    for (const key of ["shabad/0", "shabad/abc", "https://evil.example/x", "history/../admin", "article/two words"])
+      await fails(as(ESHA, "select public.start_article_discussion($1, $2::jsonb, 'sikhi', 'x')", [key, page]), /article_key/);
+  });
+
+  it("keeps saved pages private to the person who saved them", async () => {
+    await as(ESHA, "select public.set_saved_page('2026-12-20/uk-kirpan', 'UK rules out kirpan ban', true)");
+    await as(ESHA, "select public.set_saved_page('2026-12-20/uk-kirpan', 'UK rules out kirpan ban', true)");
+    await as(ESHA, "select public.set_saved_page('shabad/2735', 'Ang 722', true)");
+    expect(await as(ESHA, "select page_key from public.saved_pages order by page_key")).toEqual([{ page_key: "2026-12-20/uk-kirpan" }, { page_key: "shabad/2735" }]);
+    expect(await as(FATEH, "select * from public.saved_pages")).toHaveLength(0);
+    expect(await as(MOD, "select * from public.saved_pages")).toHaveLength(0);
+    await fails(as(null, "select * from public.saved_pages"), /permission denied/);
+    await fails(as(null, "select public.set_saved_page('shabad/1', 'x', true)"), /permission denied/);
+    await fails(as(ESHA, "insert into public.saved_pages (user_id, page_key, title) values ($1, 'shabad/1', 'x')", [ESHA]), /permission denied/);
+    await fails(as(ESHA, "select public.set_saved_page('javascript:alert(1)', 'x', true)"), /saved_pages_page_key_check/);
+    await as(ESHA, "select public.set_saved_page('shabad/2735', 'Ang 722', false)");
+    expect(await as(ESHA, "select page_key from public.saved_pages")).toEqual([{ page_key: "2026-12-20/uk-kirpan" }]);
+  });
+
+  it("takes only Sikhe's own pictures, without hiding a name that was already approved", async () => {
+    await service("update public.profiles set moderation_status = 'approved' where id = $1", [FATEH]);
+    await as(FATEH, "select public.save_profile('fateh_s', null, 'sikhe:lotus')");
+    expect(await as(null, "select avatar_url from public.public_profiles where id = $1", [FATEH])).toEqual([{ avatar_url: "sikhe:lotus" }]);
+    expect(await service("select moderation_status from public.profiles where id = $1", [FATEH])).toEqual([{ moderation_status: "approved" }]);
+    await as(FATEH, "select public.save_profile('fateh_s', 'New Name', 'sikhe:lotus')");
+    expect(await service("select moderation_status from public.profiles where id = $1", [FATEH])).toEqual([{ moderation_status: "pending" }]);
+    await fails(as(FATEH, "select public.save_profile('fateh_s', null, 'https://example.com/me.png')"), /avatar_url/);
+  });
+
+  it("forgets saved pages when an account is deleted", async () => {
+    await as(ESHA, "select public.delete_my_profile()");
+    expect(await service("select * from public.saved_pages where user_id = $1", [ESHA])).toHaveLength(0);
   });
 });

@@ -1,4 +1,5 @@
-import type { Verse } from "./api";
+import type { Shabad, Verse } from "./api";
+import { shabadKey, type PageRef } from "./pages";
 
 /** Section headings such as "Pauree:" or "Dhanaasaree, Fourth Mehla:" rather than lines of Gurbani. */
 export function isHeading(v: Verse): boolean {
@@ -26,4 +27,12 @@ export function rahaoLines(verses: Verse[]): Verse[] {
 
 export function englishOf(v: Verse): string {
   return v.translations.find((x) => x.language === "en")?.text ?? "";
+}
+
+/** A shabad as a page people can save and discuss: the same one whenever it returns as the Hukamnama. */
+export function shabadPage(shabad: Shabad): PageRef {
+  const first = openingLines(shabad.verses, 1)[0] ?? shabad.verses[0];
+  const meaning = first ? englishOf(first).trim() : "";
+  const title = `Ang ${shabad.ang}${meaning ? `: ${meaning}` : ""}`;
+  return { key: shabadKey(shabad.shabadId), title: title.length > 150 ? `${title.slice(0, 147).replace(/\s+\S*$/, "")}…` : title, kicker: "Gurbani" };
 }

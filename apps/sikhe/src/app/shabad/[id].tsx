@@ -2,7 +2,10 @@ import { Link, router, useLocalSearchParams } from "expo-router";
 import { useRef } from "react";
 import { View, type ScrollViewInstance } from "react-native";
 import { PrevNext, ReaderOptions, SaveButton, ShabadMeta, VerseView } from "@/components/Gurbani";
+import { PageBar, PageDiscussion } from "@/components/Discussions";
 import { Screen } from "@/components/Screen";
+import { shabadPage } from "@/lib/shabad";
+import { discussionsEnabled } from "@/lib/supabase";
 import { Text } from "@/components/Text";
 import { Button, ErrorState, Loading } from "@/components/ui";
 import { useChats } from "@/lib/ask";
@@ -30,7 +33,7 @@ export default function ShabadScreen() {
   const scrolledTo = useRef<number | null>(null);
 
   return (
-    <Screen back title="Shabad" right={shabad && <SaveButton shabad={shabad} />} scrollRef={scroll}>
+    <Screen back title="Shabad" right={shabad && !discussionsEnabled && <SaveButton shabad={shabad} />} scrollRef={scroll}>
       {isPending ? (
         <Loading />
       ) : error || !shabad ? (
@@ -39,6 +42,7 @@ export default function ShabadScreen() {
         <>
           <View style={{ gap: SPACE.md }}>
             <ShabadMeta shabad={shabad} />
+            <PageBar page={shabadPage(shabad)} />
             <ReaderOptions />
           </View>
           <View style={{ gap: SPACE.xl }} onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
@@ -59,6 +63,7 @@ export default function ShabadScreen() {
           <View style={{ alignItems: "flex-start" }}>
             <Button label="Ask about this shabad" icon="chatbubble-ellipses-outline" onPress={askAbout} />
           </View>
+          <PageDiscussion page={shabadPage(shabad)} />
           <Link href={`/ang/${shabad.ang}`}>
             <Text variant="button" color="accentInk">
               Read Ang {shabad.ang} ›

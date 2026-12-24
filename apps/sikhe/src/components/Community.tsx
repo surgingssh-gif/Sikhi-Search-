@@ -14,40 +14,13 @@ import { FONT, SPACE } from "@/theme/tokens";
 import { BetaNote, discussionHref } from "./Discussions";
 import { ALL_TOPICS, articleImage, count, ForumSearch, topicHref } from "./Forum";
 import { Thumb } from "./Magazine";
+import { Avatar, useTint } from "./Avatar";
+import { KIND_WORDS, pageHref, pageKind } from "@/lib/pages";
 import { Screen } from "./Screen";
 import { Text } from "./Text";
 import { ErrorState, Loading } from "./ui";
 
 // ——— colour ———
-
-/** Six quiet colours: the mark, the wash behind it and text on that wash, for the light and dark page. */
-const TINTS = [
-  { mark: "#25466B", wash: "#E3EAF1", text: "#25466B", darkWash: "#1D2A3A", darkText: "#A9C4E4" },
-  { mark: "#7E3038", wash: "#F3E4E3", text: "#7E3038", darkWash: "#36211F", darkText: "#E5AFA9" },
-  { mark: "#6B7048", wash: "#E9EBDD", text: "#51562F", darkWash: "#282B1D", darkText: "#C5CB9F" },
-  { mark: "#A5793A", wash: "#F5EAD7", text: "#7A5420", darkWash: "#33291A", darkText: "#E2BF8A" },
-  { mark: "#5B4A5E", wash: "#ECE6EE", text: "#5B4A5E", darkWash: "#2C2530", darkText: "#CDB9D3" },
-  { mark: "#3E5F5B", wash: "#E0EBE8", text: "#35524E", darkWash: "#1E2E2B", darkText: "#A6CCC5" },
-] as const;
-
-function useTint(name: string) {
-  const { dark } = useTheme();
-  // A small hash that spreads similar names over all six colours.
-  let h = 2166136261;
-  for (const c of name) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0;
-  h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
-  const t = TINTS[((h ^ (h >>> 13)) >>> 0) % TINTS.length]!;
-  return { mark: dark ? t.darkText : t.mark, wash: dark ? t.darkWash : t.wash, text: dark ? t.darkText : t.text };
-}
-
-export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
-  const t = useTint(name);
-  return (
-    <View accessible={false} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.wash, alignItems: "center", justifyContent: "center" }}>
-      <Text style={{ fontFamily: FONT.sansBold, fontSize: Math.round(size * 0.38), lineHeight: Math.round(size * 0.5), color: t.text }}>{([...name.replace(/^[^\p{L}\p{N}]+/u, "")][0] ?? "?").toUpperCase()}</Text>
-    </View>
-  );
-}
 
 function Dot({ name }: { name: string }) {
   return <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: useTint(name).mark }} />;
@@ -60,6 +33,8 @@ export function TopicTag({ id, name }: { id: string | null; name: string }) {
   const box = { backgroundColor: t.wash, paddingHorizontal: 9, paddingVertical: 3, maxWidth: "100%" as const };
   return id ? <Link href={topicHref(id)} asChild><Pressable accessibilityRole="link" style={box}>{tag}</Pressable></Link> : <View style={box}>{tag}</View>;
 }
+
+export { Avatar };
 
 // ——— the page ———
 
@@ -193,7 +168,7 @@ export function StartLine({ topic }: { topic?: Pick<ForumTopic, "name" | "catego
   const words = topic ? `Say something in ${topic.name}` : "Ask a question or start a discussion";
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={words} onPress={() => router.push(startHref(uid, topic))} style={{ backgroundColor: colors.sunken, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13 }}>
-      {me.data ? <Avatar name={me.data.username} size={28} /> : null}
+      {me.data ? <Avatar name={me.data.username} picture={me.data.avatar_url} size={28} /> : null}
       <Text numberOfLines={1} style={{ flex: 1, fontFamily: FONT.serif, fontSize: 15, lineHeight: 28, color: colors.inkFaint }}>{words}</Text>
     </Pressable>
   );
@@ -262,15 +237,16 @@ export function StoryBox({ article, articleKey, title }: { article: NonNullable<
   const image = articleImage(article);
   const same = title.trim() === article.headline.trim() || article.headline.startsWith(title.trim());
   if (!articleKey) return null;
+  const words = KIND_WORDS[pageKind(articleKey)];
   return (
-    <Link href={`/issue/${articleKey}` as Href} asChild>
-      <Pressable accessibilityRole="link" accessibilityLabel={`Read the story: ${article.headline}`} style={{ flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: colors.line }}>
+    <Link href={pageHref(articleKey)} asChild>
+      <Pressable accessibilityRole="link" accessibilityLabel={`${words.read}: ${article.headline}`} style={{ flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: colors.line }}>
         {({ hovered }: { hovered?: boolean }) => (
           <>
             {image ? <Thumb image={image} width={112} aspect={1.35} /> : null}
             <View style={{ flex: 1, minWidth: 0, gap: 3, paddingHorizontal: 13, paddingVertical: 9 }}>
               {same ? null : <Text numberOfLines={2} style={{ fontFamily: FONT.headline, fontSize: 14.5, lineHeight: 19, color: colors.ink }}>{article.headline}</Text>}
-              <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12, lineHeight: 17, color: colors.inkFaint }}>Sikhe  ·  <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, color: colors.accentInk, textDecorationLine: hovered ? "underline" : "none" }}>Read the story ›</Text></Text>
+              <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12, lineHeight: 17, color: colors.inkFaint }}>Sikhe  ·  <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, color: colors.accentInk, textDecorationLine: hovered ? "underline" : "none" }}>{words.read} ›</Text></Text>
             </View>
           </>
         )}
@@ -338,6 +314,7 @@ function Post({ d, authors, voted, saved, inTopic, first }: { d: DiscussionSumma
   const actions = useDiscussionActions();
   const [error, setError] = useState<string | null>(null);
   const name = authorName(d.author_id ? authors?.get(d.author_id) : undefined, d.author_id);
+  const picture = d.author_id ? authors?.get(d.author_id)?.avatar_url : null;
   const act = async (f: () => Promise<unknown>) => {
     if (!uid) return router.push(joinHref());
     try {
@@ -352,11 +329,11 @@ function Post({ d, authors, voted, saved, inTopic, first }: { d: DiscussionSumma
   const note = [d.pinned ? "Pinned" : null, name, ago(d.created_at).replace(" ago", ""), d.locked ? "Locked" : null].filter(Boolean).join("  ·  ");
   return (
     <View style={{ flexDirection: "row", gap: narrow ? 0 : 15, paddingVertical: narrow ? 20 : 25, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: colors.line }}>
-      {narrow ? null : <Avatar name={name} />}
+      {narrow ? null : <Avatar name={name} picture={picture} />}
       <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 9, rowGap: 6, minHeight: 22 }}>
-            {narrow ? <Avatar name={name} size={24} /> : null}
+            {narrow ? <Avatar name={name} picture={picture} size={24} /> : null}
             {inTopic ? null : <TopicTag id={d.topic_id} name={d.topic_name ?? categoryName(d.category)} />}
             <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12, lineHeight: 16, color: colors.inkFaint }}>{note}</Text>
           </View>
@@ -375,7 +352,7 @@ function Post({ d, authors, voted, saved, inTopic, first }: { d: DiscussionSumma
         {d.poll ? <PollBox id={d.id} poll={d.poll} locked={d.locked} /> : null}
         {top ? (
           <View accessibilityLabel={`Top reply, by ${topName}`} style={{ flexDirection: "row", gap: 10, borderLeftWidth: 2, borderLeftColor: colors.line, paddingLeft: 14, paddingVertical: 2 }}>
-            <Avatar name={topName} size={26} />
+            <Avatar name={topName} picture={top?.author_id ? authors?.get(top.author_id)?.avatar_url : null} size={26} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, lineHeight: 17, color: colors.ink }}>{topName}</Text>
               <Text numberOfLines={4} style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 20.5, color: colors.ink }}>{top.body.length >= 240 ? `${top.body.trimEnd()}…` : top.body}</Text>

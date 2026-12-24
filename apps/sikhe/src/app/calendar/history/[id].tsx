@@ -1,7 +1,8 @@
 import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import { Image, Linking, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Head, historyIcs, nextOccurrence, wiki } from "@/components/CalendarExplorer";
-import { TextAction } from "@/components/Discussions";
+import { PageBar, PageDiscussion, TextAction } from "@/components/Discussions";
+import { eventKey, type PageRef } from "@/lib/pages";
 import { articleHref } from "@/components/Magazine";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
@@ -51,6 +52,7 @@ export default function HistoryEventScreen() {
   }).slice(0, 8);
   const ics = historyIcs(event, next);
   const key = `hist:${event.id}`;
+  const page: PageRef = { key: eventKey(event.id), title: event.title, kicker: "History" };
 
   return (
     <Screen masthead title="Sikh history" kicker={era.name}>
@@ -65,6 +67,7 @@ export default function HistoryEventScreen() {
               {longDay(event.date)} (Gregorian) · {era.name}
             </Text>
           </View>
+          <PageBar page={page} />
           <Text style={{ fontFamily: FONT.serif, fontSize: 18, lineHeight: 28, color: colors.ink }}>{event.summary}</Text>
           {event.significance && (
             <View style={{ borderLeftWidth: 2, borderLeftColor: colors.accent, paddingLeft: SPACE.md }}>
@@ -96,6 +99,8 @@ export default function HistoryEventScreen() {
             <Text variant="meta" color="inkFaint">The date was checked against this source before it was added. Dates are Gregorian; where an observance is kept on a lunar date, the calendar shows it separately.</Text>
           </View>
 
+          <PageDiscussion page={page} />
+
           {reporting.length > 0 && (
             <View style={{ gap: SPACE.sm }}>
               <Head title="In Sikhe's reporting" note="Stories Sikhe published that mention this; listed by the day they were published" />
@@ -124,7 +129,7 @@ export default function HistoryEventScreen() {
               {years} years on {longDay(next)}.
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.md }}>
-              <TextAction label={isSaved(key) ? "Saved ✓" : "Save"} active={isSaved(key)} onPress={() => toggle({ key, title: event.title, date: event.date, kind: "history" })} />
+              <TextAction label={isSaved(key) ? "Date saved ✓" : "Save the date"} active={isSaved(key)} onPress={() => toggle({ key, title: event.title, date: event.date, kind: "history" })} />
               <TextAction label="Google Calendar" onPress={() => openGoogle({ date: ics.date, title: ics.title, description: ics.description })} />
               <TextAction label="Apple / Outlook (.ics)" onPress={() => saveIcs(`${event.id}.ics`, singleIcs(ics))} />
             </View>

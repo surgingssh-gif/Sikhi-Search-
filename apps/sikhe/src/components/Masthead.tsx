@@ -1,11 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Link, usePathname, type Href } from "expo-router";
+import { Link, router, usePathname, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { localDate, useCalendar, useHukamnama } from "@/lib/api";
 import { englishOf, openingLines } from "@/lib/shabad";
+import { useMyProfile, useSession } from "@/lib/discussions";
+import { joinHref } from "@/lib/signin";
+import { discussionsEnabled } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE } from "@/theme/tokens";
+import { Avatar } from "./Avatar";
 import { Text } from "./Text";
 import { Wordmark } from "./Wordmark";
 
@@ -134,13 +138,13 @@ function WorldClocks({ wrap = false }: { wrap?: boolean }) {
   );
 }
 
-function Pill({ label, icon, onPress, href }: { label?: string; icon?: keyof typeof Ionicons.glyphMap; onPress?: () => void; href?: Href }) {
+function Pill({ label, icon, onPress, href, filled }: { filled?: boolean; label?: string; icon?: keyof typeof Ionicons.glyphMap; onPress?: () => void; href?: Href }) {
   const { colors } = useTheme();
   const body = (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label ?? "Settings"} hitSlop={6} style={StyleSheet.flatten([styles.pill, { borderColor: colors.line }])}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label ?? "Settings"} hitSlop={6} style={StyleSheet.flatten([styles.pill, { borderColor: filled ? colors.accent : colors.line, backgroundColor: filled ? colors.accent : "transparent" }])}>
       {icon && <Ionicons name={icon} size={13} color={colors.inkSoft} />}
       {label && (
-        <Text variant="meta" color="inkSoft" style={styles.pillText}>
+        <Text variant="meta" color="inkSoft" style={[styles.pillText, filled && { color: colors.onAccent }]}>
           {label}
         </Text>
       )}
@@ -152,6 +156,34 @@ function Pill({ label, icon, onPress, href }: { label?: string; icon?: keyof typ
     </Link>
   ) : (
     body
+  );
+}
+
+/** Signed out: Sign in and Sign up. Signed in: your picture and name, opening your profile. */
+function AccountButtons({ narrow }: { narrow: boolean }) {
+  const { colors } = useTheme();
+  const { uid, ready } = useSession();
+  const me = useMyProfile(uid);
+  if (!ready || (uid && me.isPending)) return null;
+  if (!uid)
+    return (
+      <>
+        <Pill label="Sign in" onPress={() => router.push(joinHref(undefined, "in"))} />
+        <Pill label="Sign up" filled onPress={() => router.push(joinHref())} />
+      </>
+    );
+  if (!me.data) return <Pill label="Finish sign-up" filled href="/account" />;
+  return (
+    <Link href="/account" asChild>
+      <Pressable accessibilityRole="link" accessibilityLabel="Your profile" hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 7, height: 27 }}>
+        <Avatar name={me.data.display_name || me.data.username} picture={me.data.avatar_url} size={26} />
+        {narrow ? null : (
+          <Text variant="meta" numberOfLines={1} style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: colors.ink, maxWidth: 130 }}>
+            {me.data.display_name || me.data.username}
+          </Text>
+        )}
+      </Pressable>
+    </Link>
   );
 }
 
@@ -192,6 +224,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
         <View style={[styles.topbarRight, narrow && { flex: 1, justifyContent: "flex-end" }]}>
           <Pill label={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
           <Pill icon="settings-outline" href="/settings" />
+          {discussionsEnabled && <AccountButtons narrow={narrow} />}
         </View>
       </View>
 

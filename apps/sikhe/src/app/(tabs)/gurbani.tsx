@@ -4,6 +4,7 @@ import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Composer } from "@/components/Chat";
+import { PageBar } from "@/components/Discussions";
 import { Screen } from "@/components/Screen";
 import { SearchBox, useDebounced } from "@/components/SearchBox";
 import { Text } from "@/components/Text";
@@ -11,7 +12,7 @@ import { Button, Card, Chip, Divider, ErrorState, Loading } from "@/components/u
 import { friendlyError, useHukamnama } from "@/lib/api";
 import { useAskAvailable, useChats } from "@/lib/ask";
 import { guessMode, LAST_ANG, useGurbaniSearch, type GurbaniSearchMode, type SearchHit } from "@/lib/gurbani";
-import { englishOf, rahaoLines } from "@/lib/shabad";
+import { englishOf, rahaoLines, shabadPage } from "@/lib/shabad";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE } from "@/theme/tokens";
 
@@ -173,6 +174,7 @@ function TodaysHukamnama() {
               }}
             />
           </View>
+          <PageBar page={shabadPage(shabad)} />
         </>
       )}
     </View>

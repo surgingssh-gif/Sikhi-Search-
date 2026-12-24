@@ -103,6 +103,7 @@ describe("illustrateEdition", { timeout: 60_000 }, () => {
     // leading colour changes, and it is in the same house style.
     const directions = calls.filter((c) => c.step === "edition-art").map((c) => String(c.messages[0]!.content));
     expect(images.prompts[1]).toContain(MEDIA.collage.prompt);
+    expect(images.prompts[1]).toContain("no orange or yellow");
     expect(directions[1]).toContain(`Already shows: ${brief.alt}`);
     expect(directions[1]).toContain("Colours already led with: maroon");
     expect(images.prompts[1]).toContain("Colours: sandstone");

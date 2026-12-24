@@ -337,7 +337,8 @@ export const MEDIA = {
 export type Medium = keyof typeof MEDIA;
 /** The one style new artwork is made in. The other media remain only for the labels of earlier pieces. */
 const HOUSE: Medium = "collage";
-const COLOURS = Object.keys(PALETTE) as [PaletteColour, ...PaletteColour[]];
+/** The papers new collages use: the quiet ones. Ochre and terracotta read as loud orange, and beside indigo as the generic AI look. */
+const COLOURS = ["indigo", "maroon", "olive", "charcoal", "sandstone"] as const satisfies readonly PaletteColour[];
 
 /** The line printed under a piece: what it is, and that AI made it. */
 export const artLabel = (medium: Medium) => `${MEDIA[medium].label}: AI-generated for Sikhe.${MEDIA[medium].notPhoto ? " Not a photograph of the event." : ""}`;
@@ -361,7 +362,7 @@ const ArtSchema = z.object({
 
 const ART_SYSTEM = `You are the art director of Sikhe, a contemporary global Sikh news and cultural publication. You commission one piece of editorial artwork for a story, as a professional art director would for a serious magazine: individually considered, never a generic AI news thumbnail.
 Style: every piece is a collage in the paper's house style: one realistic, finely detailed black-and-white photographic cut-out of a place or a few objects in a real setting, with soft natural light, against large torn sheets of plain coloured paper; clean, calm and uncluttered. Describe one simple scene that works in it, and which paper is behind it. What makes each piece different is its subject, setting and colours.
-Colours: two or three from the paper's palette (indigo, ochre, maroon, olive, terracotta, sandstone, charcoal), with natural tones. Do not lead with a colour the issue has already led with.
+Colours: two or three papers from the palette (indigo, maroon, olive, charcoal, sandstone), sandstone usually among them. Do not lead with a colour the issue has already led with.
 Setting: show the story's real kind of place. A Canadian story looks like Canada (its streets, weather, buildings), a London story like London, a Punjab story like Punjab. The Sikh and Punjabi sensibility comes through the artistic choices, not through symbols: at most a small cultural detail (a phulkari border, steel cups, a film-poster layout), and only when the issue has room for one and it belongs in the scene.
 Subject: places, buildings, objects, interiors, landscapes, light. People only as small distant figures or from behind, never recognisable faces, never a named person. For hard news (courts, violence, deaths, rights abuses) show a quiet object, a building or an idea: a courthouse's steps, an empty chair, a closed gate. Never stage the event itself, and never show its aftermath: no collapsed, burnt, damaged or ruined buildings, rubble, wreckage or crime scenes, even without people. For a disaster or crime, show an intact everyday detail of the place instead, or a concept.
 Never: religious symbols or scripture (no Khanda, Ik Onkar, Gurmukhi or any lettering, no depictions of the Gurus, no Sri Guru Granth Sahib Ji), weapons, blood, injuries, fire, flags, banners or political symbols, stereotypes (no snake charmers, elephants, exotic clichés), caricatures, or anything that could pass for a photograph of the event.
@@ -442,7 +443,7 @@ export function varied(choice: { colours: PaletteColour[]; cultural: boolean }, 
 
 /** The image model's prompt for one piece. */
 export const paintPrompt = (medium: Medium, colours: PaletteColour[], cultural: boolean, scene: string) =>
-  `${MEDIA[medium].prompt}\nColours: ${colours.map((c) => `${c} (${PALETTE[c]})`).join(", ")}, with natural tones; no other strong colours.\n\nScene: ${scene}${cultural ? "" : "\nNo South Asian or Punjabi decorative motifs."}\n\n${NEVER}`;
+  `${MEDIA[medium].prompt}\nColours: ${colours.map((c) => `${c} (${PALETTE[c]})`).join(", ")}, with natural tones; no other strong colours, and no orange or yellow.\n\nScene: ${scene}\nComposition: the main subject whole and near the middle of the picture's height, with calm space around it, so the picture can be cropped to a wide, shallow strip. The artwork fills the whole picture, with no border.${cultural ? "" : "\nNo South Asian or Punjabi decorative motifs."}\n\n${NEVER}`;
 
 /** Tells the image model to match the house style's reference piece, and only its style. */
 const MATCH = "Take only its style from it, none of its subject: no courtroom, furniture, windows, laptop or maps, and use the colours named here, not its colours.";

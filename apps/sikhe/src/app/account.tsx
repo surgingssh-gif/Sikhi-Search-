@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { DiscussionList, DiscussionsClosed, Head, PrimaryAction, TextAction } from "@/components/Discussions";
@@ -7,7 +7,8 @@ import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { Loading } from "@/components/ui";
 import { ago, messageOf, useMyProfile, useSession, type DiscussionSummary, type Profile } from "@/lib/discussions";
-import { authRedirect, googleSignIn, discussionsEnabled, supabase } from "@/lib/supabase";
+import { safeNext } from "@/lib/signin";
+import { authRedirect, googleSignIn, discussionsEnabled, discussionsMode, supabase } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
 
@@ -24,11 +25,18 @@ export default function AccountScreen() {
 function Account() {
   const { session, ready, uid, verified } = useSession();
   const profile = useMyProfile(uid);
-  if (!ready) return <Screen masthead title="Account"><Loading /></Screen>;
+  const params = useLocalSearchParams<{ next?: string; join?: string }>();
+  const next = safeNext(params.next);
+  // Signed in with a username: back to where they were about to join in.
+  const back = !!session && !!profile.data && !!next;
+  useEffect(() => {
+    if (back) router.replace(next as never);
+  }, [back, next]);
+  if (!ready || back) return <Screen masthead title="Account"><Loading /></Screen>;
   return (
     <Screen masthead title="Account" width={760}>
       {!session ? (
-        <SignIn />
+        <SignIn join={params.join === "1"} next={next} />
       ) : profile.isPending ? (
         <Loading />
       ) : !profile.data ? (
@@ -63,9 +71,9 @@ function Field({ label, value, onChange, secure, placeholder, auto }: { label: s
   );
 }
 
-function SignIn() {
+function SignIn({ join, next }: { join: boolean; next: string | null }) {
   const { colors } = useTheme();
-  const [mode, setMode] = useState<"in" | "up" | "reset">("in");
+  const [mode, setMode] = useState<"in" | "up" | "reset">(join ? "up" : "in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,11 +86,14 @@ function SignIn() {
     setNote(null);
     const { error: e } = await f();
     setBusy(false);
-    if (e) setError(messageOf(e));
+    if (e) setError(/invalid login/i.test(e.message) ? "That email and password don't match an account. New here? Choose Create an account." : messageOf(e));
     else if (ok) setNote(ok);
   };
   return (
     <View style={{ gap: SPACE.lg, maxWidth: 420 }}>
+      <Text variant="body">
+        Anyone can read Discussions. You need a free account to post, reply, vote or join topics.{discussionsMode === "beta" ? " During the private beta, only invited members can post." : ""}
+      </Text>
       <View style={{ flexDirection: "row", gap: SPACE.lg }}>
         <TextAction label="Sign in" active={mode === "in"} onPress={() => setMode("in")} />
         <TextAction label="Create an account" active={mode === "up"} onPress={() => setMode("up")} />
@@ -95,7 +106,7 @@ function SignIn() {
         <PrimaryAction
           label={busy ? "Creating…" : "Create account"}
           disabled={busy || !email || password.length < 10}
-          onPress={() => run(() => sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: authRedirect() } }), "Check your email and open the link in this same browser to verify your address. Then you can choose a username.")}
+          onPress={() => run(() => sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: authRedirect(next ? `/account?next=${encodeURIComponent(next)}` : "/account") } }), "Check your email and open the link in this same browser to verify your address. Then you can choose a username.")}
         />
       )}
       {mode === "reset" && (
@@ -244,7 +255,7 @@ function ProfileForm({ uid, profile, first }: { uid: string; profile: Profile | 
     <View style={{ gap: SPACE.lg, maxWidth: 460 }}>
       {first && <Text variant="body">Choose a username to finish setting up. It&apos;s how you&apos;re shown in discussions.</Text>}
       <Field label="Username" value={username} onChange={(v) => setUsername(v.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24))} auto="username" placeholder="3–24 letters, numbers or _" />
-      <Field label="Display name (optional)" value={name} onChange={(v) => setName(v.slice(0, 50))} />
+      <Field label="Display name (optional)" value={name} onChange={(v) => setName(v.slice(0, 50))} placeholder="If you add one, everyone sees it instead of your username" />
       <Field label="Picture address (optional, https)" value={avatar} onChange={setAvatar} placeholder="https://…" />
       <View style={{ gap: 4 }}>
         <Text variant="label">About you (optional)</Text>

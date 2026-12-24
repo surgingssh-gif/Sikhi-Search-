@@ -7,6 +7,7 @@ import { Text } from "@/components/Text";
 import { useDebounced } from "@/components/SearchBox";
 import { Loading } from "@/components/ui";
 import { CATEGORIES, categoryName, useSimilarTopics, useDiscussionActions, usePostingMode, useSession, type ArticleSnapshot } from "@/lib/discussions";
+import { joinHref } from "@/lib/signin";
 import { discussionsEnabled } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
@@ -34,8 +35,8 @@ export default function NewDiscussionScreen() {
     return (
       <Screen masthead title="Start a discussion" width={720}>
         <View style={{ gap: SPACE.md }}>
-          <Text variant="body">Sign in to start a discussion.</Text>
-          <TextAction label="Sign in or create an account ›" onPress={() => router.push("/account")} />
+          <Text variant="body">Anyone can read Discussions. To start one, sign in or make a free account.</Text>
+          <TextAction label="Sign in or create an account ›" onPress={() => router.push(joinHref())} />
         </View>
       </Screen>
     );

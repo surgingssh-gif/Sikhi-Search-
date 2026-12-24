@@ -9,6 +9,7 @@ import { useDebounced } from "@/components/SearchBox";
 import { Text } from "@/components/Text";
 import { WeekStories } from "@/components/ThisWeek";
 import { useDiscussionList, useForumTopics, useMyTopics, useSession } from "@/lib/discussions";
+import { joinHref } from "@/lib/signin";
 import { discussionsEnabled, discussionsMode } from "@/lib/supabase";
 import { FONT, SPACE } from "@/theme/tokens";
 
@@ -96,7 +97,7 @@ function Listing({ view, uid }: { view: keyof typeof VIEWS; uid: string | null }
   if (own && !uid)
     return (
       <View style={{ paddingVertical: SPACE.xl }}>
-        <TextAction label={view === "saved" ? "Sign in to save posts and find them here ›" : "Sign in to join topics and find them here ›"} onPress={() => router.push("/account")} />
+        <TextAction label={view === "saved" ? "Sign in to save posts and find them here ›" : "Sign in to join topics and find them here ›"} onPress={() => router.push(joinHref())} />
       </View>
     );
   return (

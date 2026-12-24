@@ -8,6 +8,7 @@ import { Link, router, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import { ago, authorName, CATEGORIES, categoryName, messageOf, TRENDING_MIN, useAuthors, useDiscussionActions, useDiscussionList, useForumTopics, useMyProfile, useMyTopics, useMyVotes, useSession, type DiscussionSummary, type ForumTopic, type Poll, type PublicProfile } from "@/lib/discussions";
+import { joinHref } from "@/lib/signin";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
 import { BetaNote, discussionHref } from "./Discussions";
@@ -132,7 +133,7 @@ export function StartButton({ topic }: { topic?: Pick<ForumTopic, "name" | "cate
   );
 }
 const startHref = (uid: string | null, topic?: Pick<ForumTopic, "name" | "category">): Href =>
-  !uid ? "/account" : topic ? { pathname: "/discussions/new", params: { topic: topic.name, category: topic.category } } : "/discussions/new";
+  !uid ? joinHref(topic ? `/discussions/new?topic=${encodeURIComponent(topic.name)}&category=${topic.category}` : "/discussions/new") : topic ? { pathname: "/discussions/new", params: { topic: topic.name, category: topic.category } } : "/discussions/new";
 
 function Sidebar({ place, topic }: { place?: Place; topic?: string }) {
   const { colors } = useTheme();
@@ -144,7 +145,7 @@ function Sidebar({ place, topic }: { place?: Place; topic?: string }) {
       <StartButton />
       <View style={{ paddingTop: 10 }}>
         {PLACES.map((p) => <SideRow key={p.key} label={p.label} href={p.href} on={p.key === place} />)}
-        <SideRow label={uid ? "Your account" : "Sign in"} href="/account" />
+        <SideRow label={uid ? "Your account" : "Sign in"} href={uid ? "/account" : joinHref(undefined, "in")} />
       </View>
       {mine.data?.length ? (
         <View style={block}>
@@ -179,7 +180,7 @@ function Chips({ place, topic }: { place?: Place; topic?: string }) {
       {(mine.data ?? []).slice(0, 8).map((t) => chip(t.name, topicHref(t.id), t.id === topic, t.fresh))}
       {chip("All topics", ALL_TOPICS, place === "topics")}
       {uid ? chip("Saved", PLACES[3]!.href, place === "saved") : null}
-      {chip(uid ? "Your account" : "Sign in", "/account")}
+      {chip(uid ? "Your account" : "Sign in", uid ? "/account" : joinHref(undefined, "in"))}
     </ScrollView>
   );
 }
@@ -303,7 +304,7 @@ export function PollBox({ id, poll, locked }: { id: string; poll: Poll; locked?:
             accessibilityState={{ checked: mine, disabled: closed }}
             accessibilityLabel={share === null ? o : `${o}, ${share} percent`}
             onPress={async () => {
-              if (!uid) return router.push("/account");
+              if (!uid) return router.push(joinHref());
               try {
                 await votePoll.mutateAsync({ id, choice: n + 1 });
                 setError(null);
@@ -338,7 +339,7 @@ function Post({ d, authors, voted, saved, inTopic, first }: { d: DiscussionSumma
   const [error, setError] = useState<string | null>(null);
   const name = authorName(d.author_id ? authors?.get(d.author_id) : undefined, d.author_id);
   const act = async (f: () => Promise<unknown>) => {
-    if (!uid) return router.push("/account");
+    if (!uid) return router.push(joinHref());
     try {
       await f();
       setError(null);
@@ -446,7 +447,7 @@ export function JoinButton({ id, name, joined }: { id: string; name: string; joi
       disabled={followTopic.isPending}
       accessibilityRole="button"
       accessibilityLabel={joined ? `Leave ${name}` : `Join ${name}`}
-      onPress={() => (uid ? followTopic.mutate({ id, on: !joined }) : router.push("/account"))}
+      onPress={() => (uid ? followTopic.mutate({ id, on: !joined }) : router.push(joinHref()))}
       style={({ pressed }) => ({ backgroundColor: joined ? colors.sunken : colors.accentWash, paddingHorizontal: 13, paddingVertical: 6, opacity: pressed || followTopic.isPending ? 0.6 : 1 })}
     >
       <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, lineHeight: 16, color: joined ? colors.inkFaint : colors.accentInk }}>{followTopic.isError ? "Try again" : joined ? "Joined" : "Join"}</Text>

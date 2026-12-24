@@ -39,6 +39,7 @@ import {
   type PublicProfile,
   type Reply,
 } from "@/lib/discussions";
+import { joinHref } from "@/lib/signin";
 import { discussionsEnabled, supabase } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
@@ -158,7 +159,7 @@ function DiscussionPage() {
             {disc.article ? <StoryBox article={disc.article} articleKey={disc.article_key} title={disc.title} /> : null}
             {poll.data ? <PollBox id={disc.id} poll={poll.data} locked={disc.locked || disc.status !== "approved"} /> : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 22, rowGap: 10 }}>
-              <Upvote score={disc.score} on={voted} label={disc.title} onPress={() => (uid ? act(() => actions.vote.mutateAsync({ type: "discussion", id: disc.id })) : router.push("/account"))} />
+              <Upvote score={disc.score} on={voted} label={disc.title} onPress={() => (uid ? act(() => actions.vote.mutateAsync({ type: "discussion", id: disc.id })) : router.push(joinHref()))} />
               {uid && <QuietAction label={marks.data?.bookmarked ? "Saved" : "Save"} on={marks.data?.bookmarked} onPress={() => act(() => actions.bookmark.mutateAsync({ id: disc.id, on: !marks.data?.bookmarked }))} />}
               <ShareAction id={disc.id} title={disc.title} />
               {uid && <QuietAction label={marks.data?.following ? "Following" : "Follow"} on={marks.data?.following} onPress={() => act(() => actions.follow.mutateAsync({ id: disc.id, on: !marks.data?.following }))} />}
@@ -210,8 +211,8 @@ function ReplyBox({ uid, me, onSubmit }: { uid: string | null; me?: string; onSu
   return (
     <View style={{ backgroundColor: colors.sunken, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 10, paddingVertical: 10 }}>
       {me ? <Avatar name={me} size={28} /> : null}
-      <Text onPress={() => (uid ? setOpen(true) : router.push("/account"))} accessibilityRole="button" style={{ flex: 1, fontFamily: FONT.serif, fontSize: 15, lineHeight: 28, color: colors.inkFaint }}>{uid ? "Add your reply" : "Sign in to reply"}</Text>
-      <PrimaryAction label={uid ? "Reply" : "Sign in"} onPress={() => (uid ? setOpen(true) : router.push("/account"))} />
+      <Text onPress={() => (uid ? setOpen(true) : router.push(joinHref()))} accessibilityRole="button" style={{ flex: 1, fontFamily: FONT.serif, fontSize: 15, lineHeight: 28, color: colors.inkFaint }}>{uid ? "Add your reply" : "Sign in to reply"}</Text>
+      <PrimaryAction label={uid ? "Reply" : "Sign in"} onPress={() => (uid ? setOpen(true) : router.push(joinHref()))} />
     </View>
   );
 }
@@ -300,7 +301,7 @@ function ReplyView({ node, c }: { node: Node; c: Context }) {
             )}
             {!deleted && (
               <View style={{ flexDirection: "row", columnGap: 20, rowGap: 8, flexWrap: "wrap", alignItems: "center", paddingTop: 1 }}>
-                <Upvote score={r.score} on={isVoted} label={`${name}'s reply`} onPress={() => (c.uid ? r.status === "approved" && act(() => actions.vote.mutateAsync({ type: "reply", id: r.id })) : router.push("/account"))} />
+                <Upvote score={r.score} on={isVoted} label={`${name}'s reply`} onPress={() => (c.uid ? r.status === "approved" && act(() => actions.vote.mutateAsync({ type: "reply", id: r.id })) : router.push(joinHref()))} />
                 {c.uid && !c.locked && r.depth < 4 && r.status === "approved" && <QuietAction label="Reply" onPress={() => setMode(mode === "reply" ? "none" : "reply")} />}
                 {mine && <QuietAction label="Edit" onPress={() => setMode("edit")} />}
                 {(mine || c.isMod) && <QuietAction label="Delete" onPress={() => act(() => actions.remove.mutateAsync({ type: "reply", id: r.id }))} />}

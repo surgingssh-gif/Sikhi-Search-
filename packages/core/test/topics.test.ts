@@ -45,8 +45,8 @@ describe("the topic desk", () => {
     expect(fixed.topic.updates).toHaveLength(2);
   });
 
-  it("refuses numbers no report has, days still to come and a single unknown outlet", async () => {
-    for (const d of [desk({ updates: [update({ text: "A judge sets the trial for 47 days in 2031." })] }), desk({ updates: [update({ date: "2027-03-01" })] }), desk({ items: [item("a", "Some Blog")] })]) {
+  it("refuses numbers no report has, days still to come or long past and a single unknown outlet", async () => {
+    for (const d of [desk({ updates: [update({ text: "A judge sets the trial for 47 days in 2031." })] }), desk({ updates: [update({ date: "2027-03-01" })] }), desk({ updates: [update({ date: "2019-12-12" })] }), desk({ updates: [update({ date: "2026-10" })] }), desk({ items: [item("a", "Some Blog")] })]) {
       expect((await d.run()).topic.updates).toEqual(BASE.updates);
       expect(d.steps).not.toContain("topic-check");
     }

@@ -24,12 +24,12 @@ const reader = {
   linkOf: (item: NewsItem) => links.get(item.id) ?? item.url,
 };
 
-export async function updateTopicFile(dir: string, llm: JsonLlm, log: (m: string) => void, bases: TopicBase[] = TOPIC_BASES, window?: string, name = "topics.json"): Promise<TopicFile | null> {
+export async function updateTopicFile(dir: string, llm: JsonLlm, log: (m: string) => void, bases: TopicBase[] = TOPIC_BASES, window?: string, name = "topics.json", maxAge?: number): Promise<TopicFile | null> {
   const editions = (await readEditions(dir)).sort((a, b) => b.date.localeCompare(a.date));
   const today = editions[0]?.date;
   if (!today) return null;
   const old = await readFile(path.join(dir, name), "utf8").then((t) => JSON.parse(t) as TopicFile, () => null);
-  const { file, costUsd } = await updateTopics(old, bases, { ...reader, llm, editions, today, window, log });
+  const { file, costUsd } = await updateTopics(old, bases, { ...reader, llm, editions, today, window, maxAge, log });
   await writeFile(path.join(dir, name), JSON.stringify(file));
   if (costUsd) log(`The ongoing stories were checked, for $${costUsd.toFixed(4)}.`);
   return file;
@@ -50,9 +50,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     nijjar: { from: "2026-07", window: "after:2026-07-01 before:2026-10-05", now: "Four men are in custody in Canada, charged with first-degree murder. India denies any role, and no court has ruled on who was behind the killing.", next: "Pre-trial hearings continue. No trial date is set." },
   };
   // Each on its own and at the same time, its lines printed together.
-  const trial = async (title: string, bases: TopicBase[], window: string, name: string) => {
+  const trial = async (title: string, bases: TopicBase[], window: string, name: string, maxAge?: number) => {
     const lines: string[] = [];
-    const file = await updateTopicFile(out, llm, (m) => lines.push(m), bases, window, name);
+    const file = await updateTopicFile(out, llm, (m) => lines.push(m), bases, window, name, maxAge);
     console.log(`=== ${title}\n${lines.join("\n")}`);
     show(file);
   };
@@ -60,7 +60,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     trial("THE LAST WEEK'S NEWS", TOPIC_BASES, "when:7d", "topics.json"),
     ...TOPIC_BASES.filter((t) => before[t.id]).map((t) => {
       const { from, window, ...account } = before[t.id]!;
-      return trial(`${t.id} WITHOUT ${from} AND AFTER`, [{ ...t, ...account, updates: t.updates.filter((u) => u.date < from) }], window, `topics-${t.id}.json`);
+      return trial(`${t.id} WITHOUT ${from} AND AFTER`, [{ ...t, ...account, updates: t.updates.filter((u) => u.date < from) }], window, `topics-${t.id}.json`, 200);
     }),
   ]);
 }

@@ -95,6 +95,7 @@ export function TopicPage({ id, follows }: { id: string; follows: Follows }) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const narrow = width < NARROW;
+  const wide = width >= WIDE;
   const { data, error, isPending, refetch } = useTopics();
   const topic = data?.find((t) => t.id === id);
   const ready = !!follows.followed && !!topic;
@@ -108,7 +109,7 @@ export function TopicPage({ id, follows }: { id: string; follows: Follows }) {
   const sources = [...new Map(topic.updates.flatMap((u) => u.sources).map((x) => [x.url, x])).values()];
   const label = (text: string) => <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, lineHeight: 16, color: colors.accentInk }}>{text}</Text>;
   return (
-    <View style={{ gap: SPACE.xl, maxWidth: 780 }}>
+    <View style={{ gap: SPACE.xl }}>
       <Link href={"/week" as Href}><Text style={{ fontFamily: FONT.sansMedium, fontSize: 13, color: colors.accentInk }}>‹ This Week</Text></Link>
       <View style={{ gap: SPACE.md }}>
         <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 25 : 31, lineHeight: narrow ? 32 : 39, color: colors.ink }}>{topic.name}</Text>
@@ -129,7 +130,8 @@ export function TopicPage({ id, follows }: { id: string; follows: Follows }) {
           </View>
         ) : null}
       </View>
-      <View>
+      <View style={wide ? { flexDirection: "row", gap: 48 } : { gap: SPACE.xl }}>
+      <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
         <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 20, lineHeight: 26, color: colors.ink, marginBottom: SPACE.md }}>How it got here</Text>
         {topic.updates.map((u) => (
           <View key={u.date + u.text} style={{ flexDirection: narrow ? "column" : "row", gap: narrow ? 4 : SPACE.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: SPACE.lg }}>
@@ -142,8 +144,8 @@ export function TopicPage({ id, follows }: { id: string; follows: Follows }) {
           </View>
         ))}
       </View>
-      <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg, gap: SPACE.sm }}>
-        <Text style={{ fontFamily: FONT.sansBold, fontSize: 12, lineHeight: 16, color: colors.ink }}>Sources</Text>
+      <View style={[{ gap: SPACE.sm }, wide ? { width: 300, paddingLeft: SPACE.xl, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line } : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg }]}>
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 20, lineHeight: 26, color: colors.ink }}>Sources</Text>
         {sources.map((x) => (
           <Pressable key={x.url} accessibilityRole="link" onPress={() => openStory(x)} style={{ paddingVertical: 4 }}>
             <Text style={{ fontFamily: FONT.sans, fontSize: 13, lineHeight: 19, color: colors.inkSoft }}>
@@ -155,6 +157,7 @@ export function TopicPage({ id, follows }: { id: string; follows: Follows }) {
         <Text style={{ fontFamily: FONT.sans, fontSize: 12, lineHeight: 17, color: colors.inkFaint, marginTop: SPACE.xs }}>
           {`Last checked for news ${topicDay(topic.checked)}. Updates are written with AI from the reports named here, and each one is checked against them. People accused of a crime are presumed innocent unless convicted.`}
         </Text>
+      </View>
       </View>
     </View>
   );

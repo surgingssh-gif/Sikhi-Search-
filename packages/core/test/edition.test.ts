@@ -15,6 +15,9 @@ describe("paragraphProblems", () => {
     expect(paragraphProblems("Volunteers served 5,000 meals.", [source])[0]).toMatch(/5,000/);
     expect(paragraphProblems("Volunteers served 200 meals.", [source])[0]).toMatch(/200/);
   });
+  it("doesn't take the words between two quoted names for a quotation", () => {
+    expect(paragraphProblems(`Harjit "Harry" Kaur thanked everyone who had come to help, and "Bobby" too.`, ["Harjit Harry Kaur and Bobby"])).toEqual([]);
+  });
   it("flags quotations that aren't word for word", () => {
     expect(paragraphProblems(`"Seva is the heart of everything we believe," she said.`, [source])[0]).toMatch(/quotation/);
   });

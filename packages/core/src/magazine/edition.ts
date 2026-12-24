@@ -284,7 +284,9 @@ export function paragraphProblems(text: string, cited: string[], copyFrom: strin
     if (!inSource) problems.push(`the number ${n} is not in the sources it cites`);
   }
   // Quotations: the exact words must be in a cited source (an ellipsis may join two parts).
-  for (const m of text.matchAll(/["“]([^"”]{12,})["”]/g)) {
+  // Every pair is matched, so the end of a short one ("Goldy Brar") isn't taken for the start of the next.
+  for (const m of text.matchAll(/["“]([^"”]*)["”]/g)) {
+    if (m[1]!.length < 12) continue;
     const parts = m[1]!.split(/\.\.\.|…/).map((p) => normalize(p).replace(/^[\s,.;:]+|[\s,.;:]+$/g, "")).filter((p) => p.length > 3);
     if (parts.some((p) => !source.includes(p))) problems.push(`the quotation "${m[1]!.slice(0, 60)}" is not word for word in the sources it cites`);
   }

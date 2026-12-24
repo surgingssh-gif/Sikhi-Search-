@@ -71,6 +71,8 @@ export interface TopicDeskOptions {
   today: string;
   /** Added to each search: how far back to look. */
   window?: string;
+  /** How many days back a development may lie: old reports sometimes come up as new. */
+  maxAge?: number;
   now?: () => Date;
   log?: (message: string) => void;
 }
@@ -87,9 +89,10 @@ const byDate = (a: TopicUpdate, b: TopicUpdate) => b.date.localeCompare(a.date);
 const account = (t: Topic) => `<published>\nStory: ${t.name}\nWhere it stands: ${t.now}\nWhat's next: ${t.next}\nTimeline:\n${t.updates.map((u) => `- ${topicDay(u.date)}: ${u.text}`).join("\n")}\n</published>`;
 
 /** Looks for news of one topic. Returns the topic as it should now be, and what that cost. */
-export async function checkTopic(topic: TopicFile["topics"][number], base: TopicBase, { llm, search, fetchText, linkOf = (i) => i.url, editions, today, window = "when:4d", now = () => new Date(), log = () => {} }: TopicDeskOptions): Promise<{ topic: TopicFile["topics"][number]; costUsd: number }> {
+export async function checkTopic(topic: TopicFile["topics"][number], base: TopicBase, { llm, search, fetchText, linkOf = (i) => i.url, editions, today, window = "when:4d", maxAge = 21, now = () => new Date(), log = () => {} }: TopicDeskOptions): Promise<{ topic: TopicFile["topics"][number]; costUsd: number }> {
   let costUsd = 0;
   const seen = new Set(topic.seen);
+  const oldest = new Date(Date.parse(today) - maxAge * 86_400_000).toISOString().slice(0, 10);
   const found = new Map<string, NewsItem>();
   // One search at a time: the news search turns away bursts.
   for (const q of base.searches) for (const i of await search(`${q} ${window}`)) if (!seen.has(i.id) && credibilityOf(i) >= 1) found.set(i.id, i);
@@ -110,6 +113,8 @@ export async function checkTopic(topic: TopicFile["topics"][number], base: Topic
   for (let attempt = 0; attempt < 2; attempt++) {
     const { data, usage } = await llm.completeJson({ step: "topic-desk", tier: "answer", system: DESK_SYSTEM, schema: DeskSchema, maxTokens: 6000, messages: [{ role: "user", content: request + notes }] });
     costUsd += usage.costUsd;
+    // A stray closing bracket from the reply's own format.
+    for (const k of ["now", "next"] as const) data[k] = data[k].replace(/[}\]\s]+$/, "");
     if (!data.updates.length) {
       log(`${topic.name}: nothing new.`);
       return { topic: checked, costUsd };
@@ -119,6 +124,7 @@ export async function checkTopic(topic: TopicFile["topics"][number], base: Topic
     const updates = data.updates.slice(0, 2).map((u): TopicUpdate => {
       const cited = reports.filter((r) => u.sources.includes(r.item.id));
       if (!/^\d{4}-\d{2}(-\d{2})?$/.test(u.date) || u.date > today) problems.push(`"${u.date}" isn't a past date`);
+      else if (u.date < oldest.slice(0, u.date.length)) problems.push(`"${u.text}" happened too long ago to be news`);
       if (!backed(cited.map((r) => r.item))) problems.push(`"${u.text}" needs a careful newsroom's report or two outlets`);
       problems.push(...paragraphProblems(u.text, cited.map((r) => r.text)));
       const article = ours.find((a) => a.id === u.article);

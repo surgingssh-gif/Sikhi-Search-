@@ -12,7 +12,7 @@ function desk({ items = [item("a", "CBC")], updates = [update()], problems = [[]
   const llm = {
     completeJson: async (req: { step: string }) => {
       steps.push(req.step);
-      const data = req.step === "topic-triage" ? { reports: items.map((i) => i.id) } : req.step === "topic-desk" ? { updates, now, next: "The trial begins on March 1, 2027." } : { problems: checks.length > 1 ? checks.shift()! : checks[0]! };
+      const data = req.step === "topic-triage" ? { reports: items.map((i) => i.id) } : req.step === "topic-desk" ? { updates, now, next: "The trial begins on March 1, 2027." } : { statements: [{ statement: "The trial", verdict: "supported", problem: null }, ...(checks.length > 1 ? checks.shift()! : checks[0]!).map((problem) => ({ statement: "The date", verdict: "unsupported", problem }))] };
       return { data, usage: { costUsd: 0.01 } };
     },
   } as unknown as JsonLlm;

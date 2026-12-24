@@ -44,13 +44,23 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await Promise.all(index.map(async (e) => writeFile(path.join(out, `${e.date}.json`), JSON.stringify((await (await fetch(`${SITE}/${e.date}.json`)).json()) as Edition))));
   const llm = new AnthropicJsonLlm({});
   const show = (f: TopicFile | null) => f?.topics.forEach((t) => console.log(`TOPIC ${t.name}\n  NOW ${t.now}\n  NEXT ${t.next}\n${t.updates.slice(0, 3).map((u) => `  ${u.date} ${u.text} [${u.sources.map((x) => `${x.outlet} ${x.url}`).join("; ")}] ${u.article?.slug ?? ""}`).join("\n")}`));
-  console.log("=== THE LAST WEEK'S NEWS");
-  show(await updateTopicFile(out, llm, console.log, TOPIC_BASES, "when:7d"));
-  console.log("=== WITHOUT WHAT HAS HAPPENED SINCE NOVEMBER");
-  const before: Record<string, Pick<TopicBase, "now" | "next">> = {
-    pannun: { now: "Nikhil Gupta has pleaded guilty and awaits sentencing in New York. Vikash Yadav, the former Indian intelligence officer accused of directing the plot, is charged but not in US custody. India denies any involvement.", next: "Gupta's sentencing." },
-    "bill-21": { now: "Quebec's law bars teachers, police officers and judges from wearing religious symbols, including the dastaar, at work. Canada's Supreme Court has heard a challenge and is yet to rule.", next: "The Supreme Court's ruling. No date is set." },
+  const before: Record<string, Pick<TopicBase, "now" | "next"> & { from: string; window: string }> = {
+    pannun: { from: "2026-11", window: "when:40d", now: "Nikhil Gupta has pleaded guilty and awaits sentencing in New York. Vikash Yadav, the former Indian intelligence officer accused of directing the plot, is charged but not in US custody. India denies any involvement.", next: "Gupta's sentencing." },
+    "bill-21": { from: "2026-11", window: "when:40d", now: "Quebec's law bars teachers, police officers and judges from wearing religious symbols, including the dastaar, at work. Canada's Supreme Court has heard a challenge and is yet to rule.", next: "The Supreme Court's ruling. No date is set." },
+    nijjar: { from: "2026-07", window: "after:2026-07-01 before:2026-10-05", now: "Four men are in custody in Canada, charged with first-degree murder. India denies any role, and no court has ruled on who was behind the killing.", next: "Pre-trial hearings continue. No trial date is set." },
   };
-  const cut = TOPIC_BASES.filter((t) => before[t.id]).map((t) => ({ ...t, ...before[t.id], updates: t.updates.filter((u) => u.date < "2026-11") }));
-  show(await updateTopicFile(out, llm, console.log, cut, "when:40d", "topics-replay.json"));
+  // Each on its own and at the same time, its lines printed together.
+  const trial = async (title: string, bases: TopicBase[], window: string, name: string) => {
+    const lines: string[] = [];
+    const file = await updateTopicFile(out, llm, (m) => lines.push(m), bases, window, name);
+    console.log(`=== ${title}\n${lines.join("\n")}`);
+    show(file);
+  };
+  await Promise.all([
+    trial("THE LAST WEEK'S NEWS", TOPIC_BASES, "when:7d", "topics.json"),
+    ...TOPIC_BASES.filter((t) => before[t.id]).map((t) => {
+      const { from, window, ...account } = before[t.id]!;
+      return trial(`${t.id} WITHOUT ${from} AND AFTER`, [{ ...t, ...account, updates: t.updates.filter((u) => u.date < from) }], window, `topics-${t.id}.json`);
+    }),
+  ]);
 }

@@ -12,6 +12,10 @@ on:
         description: "Issue dates, space-separated"
         type: string
         default: ""
+      story:
+        description: "Paint versions for one story only: its slug (give its one date)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -32,7 +36,13 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPEN_AI_KEY || secrets.OPENAI_API_KEY }}
           DATES: ${{ inputs.dates }}
-        run: npx tsx scripts/art-trial.ts art-trial ${DATES:-2026-12-20 2026-12-19 2026-12-18}
+          STORY: ${{ inputs.story }}
+        run: |
+          if [ -n "$STORY" ]; then
+            npx tsx scripts/art-one.ts art-trial "$DATES" "$STORY"
+          else
+            npx tsx scripts/art-trial.ts art-trial ${DATES:-2026-12-20 2026-12-19 2026-12-18}
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

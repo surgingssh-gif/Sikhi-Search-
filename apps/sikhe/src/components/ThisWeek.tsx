@@ -1,0 +1,189 @@
+import { HISTORY_EVENTS } from "@ask-sikhi/core/history";
+import { matchScore, searchStories } from "@ask-sikhi/core/search";
+import { Link, router, useLocalSearchParams, type Href } from "expo-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { friendlyError, useEditions, useEditionsOn, useSearchIndex, useWeek } from "@/lib/api";
+import { useTheme } from "@/theme/theme";
+import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
+import { articleHref, clampWords, dayLabel, FrontPicture, imageOf, PaperNote, Thumb } from "./Magazine";
+import { SearchBox, useDebounced } from "./SearchBox";
+import { TextAction } from "./Discussions";
+import { Text } from "./Text";
+import { ErrorState, Loading } from "./ui";
+
+/**
+ * The week's most important stories as one ranked list, the first with a
+ * large picture, and a search over every article and Sikhe's own history of
+ * the Panth. While something is searched, its results take the list's place.
+ */
+
+const shortDay = (date: string, year = false) => new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}) });
+
+/** How many results are shown before "Show more". */
+const FIRST = 12;
+
+/** A link that shows whether the pointer is on it. */
+function RowLink({ href, children }: { href: Href; children: (hovered: boolean) => ReactNode }) {
+  return (
+    <Link href={href} asChild>
+      <Pressable accessibilityRole="link">{(state) => children(!!(state as { hovered?: boolean }).hovered)}</Pressable>
+    </Link>
+  );
+}
+
+function Headline({ children, size, hovered }: { children: string; size: number; hovered: boolean }) {
+  const { colors } = useTheme();
+  return <Text style={{ fontFamily: FONT.serifBold, fontSize: size, lineHeight: Math.round(size * 1.28), color: colors.ink, textDecorationLine: hovered ? "underline" : "none" }}>{children}</Text>;
+}
+
+function Small({ label, children }: { label?: string; children: string }) {
+  const { colors } = useTheme();
+  return (
+    <Text style={{ fontFamily: FONT.sansMedium, fontSize: 11.5, lineHeight: 16, color: colors.inkFaint }}>
+      {label ? <Text style={{ fontFamily: FONT.sansBold, fontSize: 11.5, color: colors.accentInk }}>{`${label}   `}</Text> : null}
+      {children}
+    </Text>
+  );
+}
+
+function WeekList() {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE;
+  const narrow = width < NARROW;
+  const week = useWeek();
+  const dates = [...new Set((week.data?.stories ?? []).map((s) => s.date))];
+  const issues = useEditionsOn(dates);
+  if (week.error) return <ErrorState message={friendlyError(week.error)} onRetry={() => week.refetch()} />;
+  if (week.isPending || issues.loading) return <Loading label="Opening the week's news…" />;
+  const stories = (week.data?.stories ?? []).flatMap((s) => {
+    const article = issues.editions.find((e) => e.date === s.date)?.articles.find((a) => a.slug === s.slug);
+    return article ? [{ ...s, article, image: imageOf(article) }] : [];
+  });
+  const [lead, ...rest] = stories;
+  if (!lead) return <Text variant="small" color="inkFaint">The week&apos;s stories are being chosen. Check back in an hour.</Text>;
+  const why = (s: (typeof stories)[number], max: number) => s.why ?? clampWords(s.article.dek, max);
+  return (
+    <View>
+      <RowLink href={articleHref(lead.date, lead.slug)}>
+        {(hovered) => (
+          <View style={narrow || !lead.image ? { gap: SPACE.md } : { flexDirection: "row", alignItems: "center", gap: wide ? SPACE.xxl + 4 : SPACE.xl }}>
+            {lead.image ? <View style={narrow ? undefined : { flex: 1.2, minWidth: 0 }}><FrontPicture image={lead.image} aspect={wide ? 2.1 : 1.8} artTop="30%" /></View> : null}
+            <View style={[{ gap: SPACE.md }, narrow || !lead.image ? null : { flex: 1, minWidth: 0 }]}>
+              <Small label={lead.article.kicker}>{dayLabel(lead.date)}</Small>
+              <Headline size={wide ? 29 : 24} hovered={hovered}>{lead.article.headline}</Headline>
+              <Text style={{ fontFamily: FONT.serif, fontSize: wide ? 16 : 15, lineHeight: wide ? 24 : 22, color: colors.inkSoft }}>{why(lead, 36)}</Text>
+            </View>
+          </View>
+        )}
+      </RowLink>
+      <View style={{ marginTop: narrow ? SPACE.xl : SPACE.xxl }}>
+        {rest.map((s, n) => (
+          <View key={`${s.date}/${s.slug}`} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: narrow ? SPACE.lg : SPACE.xl }}>
+            <RowLink href={articleHref(s.date, s.slug)}>
+              {(hovered) => (
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: narrow ? SPACE.md : SPACE.xl }}>
+                  <Text accessibilityLabel={`Number ${n + 2}`} style={{ fontFamily: FONT.serif, fontSize: narrow ? 22 : 34, lineHeight: narrow ? 26 : 38, width: narrow ? 20 : 40, color: colors.inkFaint }}>{String(n + 2)}</Text>
+                  <View style={{ flex: 1, minWidth: 0, gap: 7 }}>
+                    <Headline size={narrow ? 17 : 21} hovered={hovered}>{s.article.headline}</Headline>
+                    {/* On a phone the line under the headline would leave no room beside the picture. */}
+                    <Text numberOfLines={narrow ? 3 : undefined} style={{ fontFamily: FONT.serif, fontSize: narrow ? 14 : 15.5, lineHeight: narrow ? 20 : 23, color: colors.inkSoft, maxWidth: 640 }}>{why(s, 28)}</Text>
+                    <Small label={s.article.kicker}>{dayLabel(s.date)}</Small>
+                  </View>
+                  {s.image ? <Thumb image={s.image} width={narrow ? 84 : wide ? 210 : 160} aspect={narrow ? 1.1 : 1.65} /> : null}
+                </View>
+              )}
+            </RowLink>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Results({ query, first }: { query: string; first: string | null }) {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const [count, setCount] = useState(FIRST);
+  const index = useSearchIndex();
+  if (index.error) return <ErrorState message={friendlyError(index.error)} onRetry={() => index.refetch()} />;
+  if (index.isPending) return <Loading label="Searching past news…" />;
+  const stories = searchStories(index.data, query);
+  const past = HISTORY_EVENTS.map((e) => ({ e, score: matchScore({ date: e.date, headline: e.title, dek: e.summary, labels: [...(e.people ?? []), ...(e.places ?? [])].join(" "), words: e.significance ?? "" }, query) }))
+    .filter((r) => r.score > 0)
+    .sort((a, b) => Math.round(b.score) - Math.round(a.score) || b.e.date.localeCompare(a.e.date))
+    .slice(0, 5)
+    .map((r) => r.e);
+  const heading = (title: string) => <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 20, lineHeight: 26, color: colors.ink, marginBottom: SPACE.sm }}>{title}</Text>;
+  const row = (key: string, href: Href, title: string, text: string, label: string, day: string) => (
+    <View key={key} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: SPACE.lg }}>
+      <RowLink href={href}>
+        {(hovered) => (
+          <View style={{ gap: 6, maxWidth: 760 }}>
+            <Small label={label}>{day}</Small>
+            <Headline size={18} hovered={hovered}>{title}</Headline>
+            <Text numberOfLines={2} style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft }}>{text}</Text>
+          </View>
+        )}
+      </RowLink>
+    </View>
+  );
+  const beside = width >= WIDE && stories.length > 0 && past.length > 0;
+  return (
+    <View style={beside ? { flexDirection: "row", gap: 48 } : { gap: SPACE.xxl }}>
+      {stories.length ? (
+        <View style={beside ? { flex: 1.7, minWidth: 0 } : undefined}>
+          {heading(`${stories.length} ${stories.length === 1 ? "story" : "stories"} in Sikhe`)}
+          {stories.slice(0, count).map((s) => row(`${s.date}/${s.slug}`, articleHref(s.date, s.slug), s.headline, s.dek, s.kicker, shortDay(s.date, true)))}
+          {stories.length > count ? <View style={{ alignSelf: "flex-start" }}><TextAction label="Show more" onPress={() => setCount(count + FIRST)} /></View> : null}
+        </View>
+      ) : (
+        <Text style={{ fontFamily: FONT.serif, fontSize: 15.5, lineHeight: 23, color: colors.inkSoft }}>
+          {`No Sikhe story matches “${query}”. Try fewer words or a name.${first ? ` Our stories go back to ${shortDay(first, true)}.` : ""}`}
+        </Text>
+      )}
+      {past.length ? (
+        <View style={beside ? { flex: 1, minWidth: 0 } : undefined}>
+          {heading("From Sikh history")}
+          {past.map((e) => row(e.id, `/calendar/history/${e.id}` as Href, e.title, e.summary, "", shortDay(e.date, true)))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function ThisWeek() {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE;
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const [query, setQuery] = useState(q ?? "");
+  const settled = useDebounced(query.trim(), 300);
+  const week = useWeek();
+  const { data: issues } = useEditions();
+  const first = issues?.length ? issues[issues.length - 1]!.date : null;
+  // The search is kept in the address, so it can be shared and is still there on coming back from a story.
+  useEffect(() => {
+    if (Platform.OS === "web" && (q ?? "") !== settled) router.setParams({ q: settled || undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only what was typed changes the address
+  }, [settled]);
+  const searching = settled.length >= 2;
+  return (
+    <View style={{ gap: SPACE.xl }}>
+      <View style={{ flexDirection: wide ? "row" : "column", alignItems: wide ? "flex-end" : "stretch", justifyContent: "space-between", gap: SPACE.md }}>
+        <View style={{ gap: 2 }}>
+          <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 30, lineHeight: 38, color: colors.ink }}>{searching ? "Past news" : "This Week"}</Text>
+          <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft }}>
+            {searching ? `Everything Sikhe has published${first ? ` since ${shortDay(first)}` : ""}` : `The news that mattered most${week.data ? `, ${shortDay(week.data.from)} to ${shortDay(week.data.to)}` : ""}`}
+          </Text>
+        </View>
+        <View style={wide ? { width: 380 } : undefined}>
+          <SearchBox value={query} onChange={setQuery} placeholder="Search past news: a name, place or event" label="Search past news" />
+        </View>
+      </View>
+      {searching ? <Results key={settled} query={settled} first={first} /> : <WeekList />}
+      <PaperNote />
+    </View>
+  );
+}

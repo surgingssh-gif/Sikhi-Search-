@@ -1,4 +1,4 @@
-import type { CalendarEvent, DatedHistoryEvent, Edition, EditionSummary, Hukamnama, NanakshahiDate, NewsItem } from "@ask-sikhi/core";
+import type { CalendarEvent, DatedHistoryEvent, Edition, EditionSummary, Hukamnama, NanakshahiDate, NewsItem, SearchEntry, Week } from "@ask-sikhi/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
@@ -117,6 +117,35 @@ export function useEarlierEditions(before: string, count = 3) {
     })),
   });
   return results.map((r) => r.data).filter((e): e is Edition => !!e);
+}
+
+/** The issues of these days. */
+export function useEditionsOn(dates: string[]) {
+  const results = useQueries({
+    queries: dates.map((date) => ({ queryKey: ["edition", date], queryFn: () => getJson<Edition>(`/v1/editions/${date}`), staleTime: 60 * 60_000 })),
+  });
+  return { editions: results.map((r) => r.data).filter((e): e is Edition => !!e), loading: results.some((r) => r.isPending) };
+}
+
+/** The week's most important stories. Null until they are first chosen. */
+export function useWeek() {
+  return useQuery({
+    queryKey: ["week"],
+    queryFn: async () => {
+      try {
+        return await getJson<Week>("/v1/week");
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "not_found") return null;
+        throw err;
+      }
+    },
+    staleTime: 10 * 60_000,
+  });
+}
+
+/** Every article, for searching. Downloaded only when a reader searches. */
+export function useSearchIndex() {
+  return useQuery({ queryKey: ["search-index"], queryFn: async () => (await getJson<{ entries: SearchEntry[] }>("/v1/search-index")).entries, staleTime: 60 * 60_000 });
 }
 
 /** Every issue of the magazine, newest first. */

@@ -182,7 +182,7 @@ function MoreLink({ label, href }: { label: string; href: Href }) {
 const FRONT = 8;
 
 /** A summary cut to about `max` words, ending at a sentence where one ends close enough. */
-function clampWords(text: string, max: number) {
+export function clampWords(text: string, max: number) {
   const words = text.trim().split(/\s+/);
   if (words.length <= max) return text.trim();
   const cut = words.slice(0, max).join(" ");
@@ -305,7 +305,7 @@ const pullOf = (p: Piece, newest: string) =>
   (p.kind === "article" ? interestOf(p.story.article) : readerInterest({ headline: p.headline, kicker: p.kicker, region: pieceRegion(p) })) - daysBetween(newest, p.date) * 0.2;
 
 /** How the paper is made, and what its pictures are: said once, since the pictures on the news pages carry no captions. */
-function PaperNote() {
+export function PaperNote() {
   return (
     <Text variant="meta" color="inkFaint" style={{ textAlign: "center", fontSize: 10 }}>
       Every story in this paper is written by AI from the publishers&apos; own reporting, which each one lists and links. Photographs are library and archival photographs of places, from Wikimedia Commons, never of the events themselves. Illustrations are made with AI. Open a story for its picture&apos;s full credit or label.
@@ -388,14 +388,14 @@ type FrontImage = { kind: "photo"; file: string; alt: string; source: string } |
 type FrontStory = { edition: Edition; article: EditionArticle };
 
 /** A story's picture on the front page: its photograph (or archival photograph), or the art desk's labelled artwork. Never a map. */
-function imageOf(article: EditionArticle): FrontImage {
+export function imageOf(article: EditionArticle): FrontImage {
   if (showsArt(article)) return { kind: "art", file: article.art!.file, alt: `AI illustration: ${article.art!.alt}`, medium: article.art!.medium! };
   if (article.photo) return { kind: "photo", file: article.photo.file, alt: article.photo.alt, source: article.photo.sourceUrl };
   return null;
 }
 
 /** A story's picture on the news pages. Its caption, credit or AI label is on the article page it opens. */
-function FrontPicture({ image, aspect, artTop }: { image: NonNullable<FrontImage>; aspect: number; artTop?: `${number}%` }) {
+export function FrontPicture({ image, aspect, artTop }: { image: NonNullable<FrontImage>; aspect: number; artTop?: `${number}%` }) {
   const { colors } = useTheme();
   const concept = image.kind === "art" && image.medium === "concept";
   return (
@@ -804,7 +804,7 @@ function Below({ news, wide, narrow }: { news: ReturnType<typeof belowPlan>; wid
 
 
 /** A small picture beside a compact story. */
-function Thumb({ image, width, aspect }: { image: NonNullable<FrontImage>; width: number; aspect: number }) {
+export function Thumb({ image, width, aspect }: { image: NonNullable<FrontImage>; width: number; aspect: number }) {
   const { colors } = useTheme();
   return (
     <View style={{ width }}>
@@ -867,7 +867,7 @@ function sectionOf(kicker: string, headline: string, place: string | null): Sect
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** "Today", "Yesterday" or "Dec 18". */
-function dayLabel(date: string) {
+export function dayLabel(date: string) {
   const today = new Date();
   const yesterday = new Date(today.getTime() - 86_400_000);
   if (date === isoDay(today)) return "Today";

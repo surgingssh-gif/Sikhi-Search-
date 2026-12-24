@@ -42,7 +42,7 @@ const WEEK_SYSTEM = `You are the editor of Sikhe, a newspaper for Sikhs abroad. 
 ${READERS}
 From the stories the paper ran this week, choose the most important, most important first.
 Important means real consequences for Sikhs: someone's life, freedom or safety; a government, court or parliament acting on Sikhs; attacks on Sikhs or gurdwaras; transnational repression; the right to wear the dastaar or kirpan; asylum, deportation and immigration rulings; justice for 1984 and the disappeared; a decision by the Akal Takht that binds the Panth; a historic first.
-Not important, however pleasant or well written: seva and donation drives, festivals, conferences, book launches, profiles, sports, a politician's gesture or remark, party alliances and election manoeuvres in Punjab, local appointments, proposals with nothing decided, routine adjournments, and claims by officials with nothing shown.
+Not important, however pleasant or well written: seva and donation drives, festivals, conferences, book launches, profiles, sports, a politician's gesture or remark, party alliances and election manoeuvres in Punjab, local appointments, a criminal or family case that touches only the people in it, proposals with nothing decided, routine adjournments, and claims by officials with nothing shown.
 - Be strict. Choose 3 to ${MOST}, and only urgent or major ones; in a quiet week 3 or 4 is right. Never add a story to fill the list.
 - Several stories about one event count once: choose the one that says most.
 - Judge the event, not how dramatic the headline is.
@@ -66,7 +66,7 @@ export async function pickWeek(editions: Edition[], llm: JsonLlm, log: (m: strin
     .map((s, n) => ({ ...s, id: `W${n + 1}` }));
   if (!open.length) return null;
   const list = open.map(({ id, date, article: a }) => `<story id="${id}" ran="${date}" section="${a.kicker}">\n${a.headline}\n${a.dek}\n${(a.keyPoints ?? []).map((k) => `- ${k}`).join("\n") || a.paragraphs[0]?.text || ""}\n</story>`);
-  const { data, usage } = await llm.completeJson({ tier: "answer", system: WEEK_SYSTEM, schema: WeekSchema, messages: [{ role: "user", content: `The week from ${from} to ${to}.\n\n${list.join("\n\n")}` }] });
+  const { data, usage } = await llm.completeJson({ step: "week", tier: "answer", system: WEEK_SYSTEM, schema: WeekSchema, messages: [{ role: "user", content: `The week from ${from} to ${to}.\n\n${list.join("\n\n")}` }] });
   const stories: WeekStory[] = [];
   for (const pick of data.stories) {
     const found = open.find((s) => s.id === pick.id);

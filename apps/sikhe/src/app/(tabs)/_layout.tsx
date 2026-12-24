@@ -11,6 +11,7 @@ export default function TabsLayout() {
   return (
     <Tabs tabBar={() => null} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}>
       <Tabs.Screen name="index" options={{ title: "Today" }} />
+      <Tabs.Screen name="week" options={{ title: "This Week" }} />
       <Tabs.Screen name="punjab" options={{ title: "Punjab" }} />
       <Tabs.Screen name="diaspora" options={{ title: "Diaspora" }} />
       <Tabs.Screen name="news" options={{ title: "News" }} />

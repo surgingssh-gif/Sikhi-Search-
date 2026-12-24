@@ -10,7 +10,7 @@ import { Text } from "@/components/Text";
 import { Button, ErrorState, Loading } from "@/components/ui";
 import { useChats } from "@/lib/ask";
 import { englishOf, openingLines } from "@/lib/shabad";
-import { friendlyError } from "@/lib/api";
+import { friendlyError, useHukamnama } from "@/lib/api";
 import { useShabad } from "@/lib/gurbani";
 import { SPACE } from "@/theme/tokens";
 
@@ -21,6 +21,8 @@ export default function ShabadScreen() {
   const verseId = Number(params.verse);
   const { data, error, isPending, refetch } = useShabad(id);
   const shabad = data?.shabad;
+  const { data: today } = useHukamnama();
+  const isToday = !!today?.shabads.some((s) => s.shabadId === id);
   const { start } = useChats();
   const askAbout = () => {
     if (!shabad) return;
@@ -33,7 +35,7 @@ export default function ShabadScreen() {
   const scrolledTo = useRef<number | null>(null);
 
   return (
-    <Screen back title="Shabad" right={shabad && !discussionsEnabled && <SaveButton shabad={shabad} />} scrollRef={scroll}>
+    <Screen back title={isToday ? "Today’s Hukamnama" : "Shabad"} kicker={isToday ? "Sri Darbar Sahib, Amritsar" : undefined} right={shabad && !discussionsEnabled && <SaveButton shabad={shabad} />} scrollRef={scroll}>
       {isPending ? (
         <Loading />
       ) : error || !shabad ? (

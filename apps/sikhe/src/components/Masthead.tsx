@@ -21,12 +21,12 @@ export const SECTIONS: { href: Href; label: string; match: (path: string) => boo
   { href: "/diaspora", label: "Diaspora", match: (p) => p.startsWith("/diaspora") },
   { href: "/discussions", label: "Discussions", match: (p) => p.startsWith("/discussions") },
   { href: "/history", label: "History", match: (p) => p.startsWith("/history") },
-  { href: "/gurbani", label: "Gurbani", match: (p) => p.startsWith("/gurbani") },
   { href: "/calendar", label: "Calendar", match: (p) => p.startsWith("/calendar") },
 ];
 
-/** Pages reached from the foot of every page rather than the main row: the live news feed, Ask and the story map. */
+/** Pages reached from the foot of every page rather than the main row: the Hukamnama, the live news feed, Ask and the story map. */
 export const MORE: { href: Href; label: string }[] = [
+  { href: "/hukamnama", label: "Today\u2019s Hukamnama" },
   { href: "/news", label: "All news" },
   { href: "/ask", label: "Ask" },
   { href: "/map", label: "Story map" },
@@ -54,7 +54,7 @@ function HukamnamaEar() {
   const shabad = data?.shabads[0];
   const first = shabad ? openingLines(shabad.verses, 1)[0] : undefined;
   return (
-    <Link href="/gurbani" asChild>
+    <Link href="/hukamnama" asChild>
       <Pressable accessibilityRole="link" accessibilityLabel="Read today's Hukamnama" style={{ gap: 3 }}>
         <Text variant="label" color="accentInk" style={{ fontSize: 10 }}>
           Today&apos;s Hukamnama

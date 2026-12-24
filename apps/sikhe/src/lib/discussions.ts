@@ -135,9 +135,6 @@ export type Listing = "foryou" | "trending" | "news" | "new" | "week" | "top" | 
 /** "Trending" needs at least this many discussions with this many different people in them, so a quiet week never looks busy. */
 export const TRENDING_MIN = { discussions: 3, people: 3 };
 
-/** At least this much real activity before "Most discussed" is shown anywhere, so it never looks busier than it is. */
-export const MOST_DISCUSSED_MIN = { discussions: 3, replies: 2 };
-
 const PAGE = 20;
 
 function client() {
@@ -306,21 +303,6 @@ export function usePinned() {
       const { data, error } = await client().from("discussion_list").select("*").eq("status", "approved").eq("pinned", true).order("last_activity_at", { ascending: false }).limit(4);
       if (error) throw error;
       return (data ?? []) as DiscussionSummary[];
-    },
-  });
-}
-
-/** The most discussed of the last week, only once there is enough real activity to call anything "most discussed". */
-export function useMostDiscussed(limit = 4) {
-  return useQuery({
-    queryKey: ["discussions", "most-discussed", limit],
-    enabled: !!supabase(),
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data, error } = await client().from("discussion_list").select("*").eq("status", "approved").gte("replies_7d", MOST_DISCUSSED_MIN.replies).order("replies_7d", { ascending: false }).limit(limit);
-      if (error) throw error;
-      const items = (data ?? []) as DiscussionSummary[];
-      return items.length >= MOST_DISCUSSED_MIN.discussions ? items : [];
     },
   });
 }

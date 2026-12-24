@@ -7,7 +7,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Link, router, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Linking, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type TextStyle } from "react-native";
+import { Linking, Pressable, StyleSheet, TextInput, View, type TextStyle } from "react-native";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
 import {
@@ -18,9 +18,7 @@ import {
   messageOf,
   REPORT_REASONS,
   useArticleDiscussion,
-  useAuthors,
   useDiscussionActions,
-  useMostDiscussed,
   useSession,
   type DiscussionSummary,
   type PublicProfile,
@@ -415,26 +413,6 @@ export function PageDiscussion({ page }: { page: PageRef }) {
         </Text>
       </View>
       {pending || waiting ? null : <PrimaryAction label={open ? "View discussion" : "Start a discussion"} onPress={go} />}
-    </View>
-  );
-}
-
-/** Under the featured grid: the week's most discussed, only once there is enough genuine activity to say so. */
-export function MostDiscussed() {
-  const q = useMostDiscussed(4);
-  const authors = useAuthors((q.data ?? []).map((d) => d.author_id));
-  const { width } = useWindowDimensions();
-  if (!discussionsEnabled || !q.data?.length) return null;
-  return (
-    <View style={{ gap: SPACE.xs }}>
-      <Head title="Most discussed" note="Replies in the last seven days" right={<TextAction label="All discussions ›" onPress={() => router.push("/discussions")} />} />
-      <View style={{ flexDirection: width >= 900 ? "row" : "column", gap: width >= 900 ? SPACE.xl : 0 }}>
-        {q.data.map((d) => (
-          <View key={d.id} style={{ flex: width >= 900 ? 1 : undefined }}>
-            <DiscussionRow d={d} author={d.author_id ? authors.data?.get(d.author_id) : undefined} compact />
-          </View>
-        ))}
-      </View>
     </View>
   );
 }

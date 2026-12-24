@@ -9,7 +9,7 @@ import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
 import { outletName } from "./StoryCard";
 import { storyKey, type PageRef } from "@/lib/pages";
-import { MostDiscussed, PageBar, PageDiscussion, TextAction } from "./Discussions";
+import { PageBar, PageDiscussion, TextAction } from "./Discussions";
 import { DIASPORA_REGIONS, fileStory, type Filing, PUNJAB_TOPICS } from "@/lib/desks";
 import { Text } from "./Text";
 import { FollowStory } from "./Topics";
@@ -295,7 +295,6 @@ export function Magazine({ edition }: { edition: Edition }) {
   return (
     <View style={{ gap: SPACE.xl }}>
       <FrontGrid stories={featured} art={art} wide={wide} narrow={narrow} />
-      <MostDiscussed />
       <Below news={belowPlan(featured, [edition, ...earlier])} wide={wide} narrow={narrow} />
       <PaperNote />
     </View>
@@ -1708,7 +1707,6 @@ export function Desk({ kind, edition }: { kind: DeskKind; edition: Edition }) {
         <View ref={bar} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: narrow ? SPACE.md : SPACE.lg, rowGap: SPACE.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingBottom: SPACE.sm }} accessibilityRole="tablist">{tabs}</View>
       )}
       {chosen ? <CategoryList key={chosen.key} category={chosen} narrow={narrow} /> : categories.length ? <Front categories={categories} open={open} wide={wide} narrow={narrow} /> : <Text variant="small" color="inkFaint">No stories here in the last month.</Text>}
-      <MostDiscussed />
       <PaperNote />
     </View>
   );

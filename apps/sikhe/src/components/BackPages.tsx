@@ -104,7 +104,7 @@ function HukamnamaCard({ fill, topHeight }: { fill: boolean; topHeight: number }
     <Pressable
       accessibilityRole="link"
       accessibilityLabel="Read today's Hukamnama"
-      onPress={() => router.push("/gurbani")}
+      onPress={() => router.push("/hukamnama")}
       onHoverIn={() => setEnglish(true)}
       onHoverOut={() => setEnglish(false)}
       style={[styles.card, fill ? { flex: 1 } : AUTO, { backgroundColor: colors.bg, borderColor: colors.line }]}
@@ -259,7 +259,7 @@ export function SikhWeek({ today }: { today: string }) {
       <View style={styles.headRow}>
         <Text variant="label">Also today</Text>
         <View style={{ flexDirection: "row", gap: SPACE.lg }}>
-          <More label="Gurbani" href="/gurbani" />
+          <More label="Hukamnama" href="/hukamnama" />
           <More label="Calendar" href="/calendar" />
           <More label="History" href="/history" />
         </View>

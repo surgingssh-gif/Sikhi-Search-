@@ -15,7 +15,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="punjab" options={{ title: "Punjab" }} />
       <Tabs.Screen name="diaspora" options={{ title: "Diaspora" }} />
       <Tabs.Screen name="news" options={{ title: "News" }} />
-      <Tabs.Screen name="gurbani" options={{ title: "Gurbani" }} />
       <Tabs.Screen name="history" options={{ title: "History" }} />
       <Tabs.Screen name="ask" options={{ title: "Ask" }} />
     </Tabs>

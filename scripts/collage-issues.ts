@@ -8,14 +8,22 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AnthropicJsonLlm, type Edition } from "@ask-sikhi/core";
-import { illustrateEdition, OpenAiImages } from "@ask-sikhi/core/art";
+import { illustrateEdition, OpenAiImages, type ImageMaker, type Picture } from "@ask-sikhi/core/art";
 
 const SITE = "https://surgingssh-gif.github.io/Sikhi-Search-/data/editions";
 const [out = "art-trial", ...dates] = process.argv.slice(2);
 if (!dates.length) throw new Error("Give the issues' dates.");
 if (!process.env.ANTHROPIC_API_KEY || !process.env.OPENAI_API_KEY) throw new Error("ANTHROPIC_API_KEY and OPENAI_API_KEY are needed.");
 const llm = new AnthropicJsonLlm({});
-const images = new OpenAiImages(process.env.OPENAI_API_KEY);
+const maker = new OpenAiImages(process.env.OPENAI_API_KEY);
+// Every picture made is kept, so what the check turns down can be judged too.
+let count = 0;
+await mkdir(path.join(out, "all"), { recursive: true });
+const keep = async (p: Picture) => {
+  await writeFile(path.join(out, "all", `${++count}.webp`), p.data);
+  return p;
+};
+const images: ImageMaker = { paint: async (prompt) => keep(await maker.paint(prompt)), redraw: async (prompt, from) => keep(await maker.redraw(prompt, from)) };
 const style = { data: await readFile(path.join(import.meta.dirname, "house-style.webp")), mediaType: "image/webp" as const };
 
 const approved = await Promise.all(
@@ -23,6 +31,8 @@ const approved = await Promise.all(
     const issue = (await (await fetch(`${SITE}/${date}.json`)).json()) as Edition;
     await mkdir(path.join(out, date), { recursive: true });
     const open = issue.articles.filter((a) => a.photo && !a.art?.medium);
+    // Only the photographs are tried again here; stories without one are left as they are.
+    for (const a of issue.articles) if (!a.photo) a.artTried = true;
     for (const a of open) {
       delete a.artTried;
       const res = await fetch(`${SITE}/${a.photo!.file}`);

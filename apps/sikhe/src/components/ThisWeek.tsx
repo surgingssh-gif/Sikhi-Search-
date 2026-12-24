@@ -93,7 +93,7 @@ function WeekList() {
                   <View style={{ flex: 1, minWidth: 0, gap: 7 }}>
                     <Headline size={narrow ? 17 : 21} hovered={hovered}>{s.article.headline}</Headline>
                     {/* On a phone the line under the headline would leave no room beside the picture. */}
-                    <Text numberOfLines={narrow ? 3 : undefined} style={{ fontFamily: FONT.serif, fontSize: narrow ? 14 : 15.5, lineHeight: narrow ? 20 : 23, color: colors.inkSoft, maxWidth: 640 }}>{why(s, 28)}</Text>
+                    <Text numberOfLines={narrow && !s.why ? 3 : undefined} style={{ fontFamily: FONT.serif, fontSize: narrow ? 14 : 15.5, lineHeight: narrow ? 20 : 23, color: colors.inkSoft, maxWidth: 640 }}>{why(s, 28)}</Text>
                     <Small label={s.article.kicker}>{dayLabel(s.date)}</Small>
                   </View>
                   {s.image ? <Thumb image={s.image} width={narrow ? 84 : wide ? 210 : 160} aspect={narrow ? 1.1 : 1.65} /> : null}

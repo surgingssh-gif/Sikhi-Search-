@@ -25,6 +25,8 @@ import {
   type BaniDbClient,
   type Edition,
   type EditionSummary,
+  type SearchEntry,
+  type Week,
   type JsonLlm,
   type LibraryEntry,
   type Stage,
@@ -51,6 +53,10 @@ export interface AppDeps {
     list(): Promise<EditionSummary[]>;
     /** A picture for an issue (a map or illustration), by the issue's date and the file's name. */
     file?(date: string, name: string): Promise<Uint8Array | null>;
+    /** The week's most important stories. */
+    week?(): Promise<Week | null>;
+    /** Every article, for searching. */
+    search?(): Promise<SearchEntry[] | null>;
   };
   allowedOrigins?: string[];
   /** Per-client limit on AI endpoints, per minute. */
@@ -160,6 +166,18 @@ export function createApp({ banidb, llm, library, news, wikipedia, editions, all
     if (!edition) return c.json({ error: "not_found" }, 404);
     c.header("cache-control", "public, max-age=600");
     return c.json(edition);
+  });
+
+  // The week's most important stories, and every article for the reader's own search.
+  app.get("/v1/week", async (c) => {
+    const week = (await editions?.week?.()) ?? null;
+    if (!week) return c.json({ error: "not_found" }, 404);
+    c.header("cache-control", "public, max-age=600");
+    return c.json(week);
+  });
+  app.get("/v1/search-index", async (c) => {
+    c.header("cache-control", "public, max-age=600");
+    return c.json({ entries: (await editions?.search?.()) ?? [] });
   });
 
   // An issue's maps and illustrations. The hosted site serves these as plain files instead.

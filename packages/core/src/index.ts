@@ -34,6 +34,8 @@ export * from "./news/news";
 export * from "./news/places";
 export * from "./news/rating";
 export * from "./magazine/edition";
+export * from "./magazine/search";
+export * from "./magazine/week";
 export * from "./magazine/research";
 export * from "./history/events";
 export * from "./calendar/jantri";

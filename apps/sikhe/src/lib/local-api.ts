@@ -1,5 +1,5 @@
 import { createApp } from "@ask-sikhi/api/app";
-import { BaniDbClient, WikipediaClient, type Edition, type EditionSummary, type NewsItem } from "@ask-sikhi/core";
+import { BaniDbClient, WikipediaClient, type Edition, type EditionSummary, type NewsItem, type SearchEntry, type Week } from "@ask-sikhi/core";
 
 /**
  * The API, run inside the app, for the free hosted site where there's no
@@ -37,6 +37,8 @@ const editions = {
   latest: () => data<Edition>("editions/latest.json"),
   get: (date: string) => data<Edition>(`editions/${date}.json`),
   list: async () => (await data<EditionSummary[]>("editions/index.json")) ?? [],
+  week: () => data<Week>("editions/week.json"),
+  search: () => data<SearchEntry[]>("editions/search.json"),
 };
 
 let app: ReturnType<typeof createApp> | null = null;

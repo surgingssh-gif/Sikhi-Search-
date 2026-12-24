@@ -15,6 +15,7 @@
  */
 import { adoptArt } from "./adopt-art";
 import { adoptArticles } from "./adopt-articles";
+import { updateSearch, updateWeek } from "./week";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { jantriIcs } from "@ask-sikhi/core/calendar";
 import path from "node:path";
@@ -227,5 +228,17 @@ if (llm && latest?.articles.some((a) => a.map === undefined || (!a.artTried && !
   } catch (err) {
     console.error("The issue's art couldn't be made:", err);
   }
+}
+
+// The This Week page: the week's most important stories, chosen once per issue, and the search of every article.
+try {
+  if (llm) await updateWeek(editionsDir, llm, (m) => console.log(m));
+} catch (err) {
+  console.error("The week's stories couldn't be chosen:", err);
+}
+try {
+  console.log(`${await updateSearch(editionsDir)} articles can be searched.`);
+} catch (err) {
+  console.error("The search file couldn't be written:", err);
 }
 await cp(editionsDir, path.join(outDir, "editions"), { recursive: true });

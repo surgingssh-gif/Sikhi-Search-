@@ -16,6 +16,10 @@ on:
         description: "Instead, write these articles again (date/start-of-slug, space-separated)"
         type: string
         default: ""
+      week:
+        description: "Instead, choose the most important stories of the weeks ending on these days (space-separated), and of the latest week"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -36,7 +40,9 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.API_KEY }}
           DATES: ${{ inputs.dates }}
           REWRITE: ${{ inputs.rewrite }}
+          WEEK: ${{ inputs.week }}
         run: |
+          if [ -n "$WEEK" ]; then npx tsx scripts/week.ts edition-trial $WEEK; exit; fi
           if [ -n "$REWRITE" ]; then npx tsx scripts/rewrite-articles.ts edition-trial $REWRITE; exit; fi
           npx tsx scripts/edition-trial.ts edition-trial ${DATES:-2026-12-18 2026-12-19 2026-12-20}
       - uses: actions/upload-artifact@v4

@@ -1423,7 +1423,7 @@ function DeskBox({ piece, summary }: { piece: Piece; summary: 0 | 1 | 2 }) {
 type Open = (key: string) => void;
 const moreLabel = (c: Category) => `All ${c.items.length} stories ›`;
 
-/** One of the Punjab page's columns: its name, a story with its picture, then headlines divided by thin rules. */
+/** One of the Punjab page's columns: its name, a story with its picture, then more stories with a short summary, divided by thin rules. */
 function PunjabColumn({ label, lead, rest }: { label: string; lead: Piece; rest: Piece[] }) {
   const { colors } = useTheme();
   const image = lead.kind === "article" ? lead.image : null;
@@ -1447,7 +1447,10 @@ function PunjabColumn({ label, lead, rest }: { label: string; lead: Piece; rest:
           <PieceLink piece={p}>
             {(hovered) => (
               <View style={{ gap: 6 }}>
-                <PieceHeadline piece={p} size={16} hovered={hovered} lines={3} />
+                <PieceHeadline piece={p} size={17} hovered={hovered} lines={3} />
+                <Text numberOfLines={2} style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 20, color: colors.inkSoft }}>
+                  {p.kind === "article" ? p.story.article.dek : p.brief.text}
+                </Text>
                 <QuietDate piece={p} />
               </View>
             )}
@@ -1499,7 +1502,7 @@ function PunjabFront({ categories, wide, narrow }: { categories: Category[]; ope
       <PieceLink piece={lead}>
         {(hovered) => (
           <View style={narrow || !image ? { gap: SPACE.md } : { flexDirection: "row", alignItems: "center", gap: wide ? SPACE.xxl + 4 : SPACE.xl }}>
-            {image ? <View style={narrow ? undefined : { flex: 1.35, minWidth: 0 }}><FrontPicture image={image} aspect={1.9} /></View> : null}
+            {image ? <View style={narrow ? undefined : { flex: 1.35, minWidth: 0 }}><FrontPicture image={image} aspect={wide ? 2.5 : 2.1} /></View> : null}
             <View style={[{ gap: SPACE.md }, narrow || !image ? null : { flex: 1, minWidth: 0 }]}>
               <QuietDate piece={lead} subject={subject} />
               <PieceHeadline piece={lead} size={wide ? 29 : 23} hovered={hovered} lines={5} />

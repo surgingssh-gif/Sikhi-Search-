@@ -16,6 +16,10 @@ on:
         description: "Paint versions for one story only: its slug (give its one date)"
         type: string
         default: ""
+      redraw:
+        description: "With a story: redraw its own photograph as artwork"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,8 +41,11 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPEN_AI_KEY || secrets.OPENAI_API_KEY }}
           DATES: ${{ inputs.dates }}
           STORY: ${{ inputs.story }}
+          REDRAW: ${{ inputs.redraw }}
         run: |
-          if [ -n "$STORY" ]; then
+          if [ -n "$STORY" ] && [ "$REDRAW" = true ]; then
+            npx tsx scripts/redraw-photo.ts art-trial "$DATES" "$STORY"
+          elif [ -n "$STORY" ]; then
             npx tsx scripts/art-one.ts art-trial "$DATES" "$STORY"
           else
             npx tsx scripts/art-trial.ts art-trial ${DATES:-2026-12-20 2026-12-19 2026-12-18}

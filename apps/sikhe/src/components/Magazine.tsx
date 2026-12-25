@@ -11,6 +11,7 @@ import { outletName } from "./StoryCard";
 import { storyKey, type PageRef } from "@/lib/pages";
 import { PageBar, PageDiscussion, TextAction } from "./Discussions";
 import { DIASPORA_REGIONS, fileStory, type Filing, PUNJAB_TOPICS } from "@/lib/desks";
+import { PhoneTabs } from "./Phone";
 import { Text } from "./Text";
 import { FollowStory } from "./Topics";
 
@@ -154,7 +155,7 @@ function Jump({ edition, article }: { edition: Edition; article: EditionArticle 
 
 
 /** A section's heading on the front page: a heavy rule, the name, and a line saying what's in it. */
-function SectionHead({ title, note, link }: { title: string; note?: string; link?: { label: string; href: Href } }) {
+export function SectionHead({ title, note, link }: { title: string; note?: string; link?: { label: string; href: Href } }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.stripHead, { borderTopColor: colors.rule, borderBottomColor: colors.line }]}>
@@ -507,10 +508,10 @@ function LeadStory({ story, art, narrow }: { story: FrontStory; art: Art; narrow
       <StoryLink story={story}>
         {(hovered) => (
           <>
-            {image ? <FrontPicture image={image} aspect={narrow ? 2.1 : 2.9} /> : null}
+            {image ? <FrontPicture image={image} aspect={narrow ? 1.88 : 2.9} /> : null}
             <Kicker article={article} art={art} />
-            <Headline level={2} article={article} size={narrow ? 23 : 21} hovered={hovered} lines={3} />
-            <Text numberOfLines={narrow ? 3 : 2} style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 15 : 14.5, lineHeight: narrow ? 22 : 20, color: colors.inkSoft }}>
+            <Headline level={2} article={article} size={narrow ? 26 : 21} hovered={hovered} lines={narrow ? 5 : 3} />
+            <Text numberOfLines={narrow ? 5 : 2} style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 15 : 14.5, lineHeight: narrow ? 22 : 20, color: colors.inkSoft }}>
               {clampWords(article.dek, narrow ? 30 : 24)}
             </Text>
           </>
@@ -567,19 +568,14 @@ const boxed = (colors: { line: string; inkFaint: string }, hovered: boolean): Vi
  * the same height, and the whole box opens the story.
  */
 function FrontGrid({ stories, art, wide, narrow }: { stories: FrontStory[]; art: Art; wide: boolean; narrow: boolean }) {
-  const { colors } = useTheme();
   const keyOf = (f: FrontStory) => `${f.edition.date}/${f.article.slug}`;
   const leads = stories.slice(0, 2);
   const others = stories.slice(2);
   if (narrow) {
     return (
       <View style={{ gap: SPACE.lg }}>
-        {leads.map((f, n) => (
-          <View key={keyOf(f)} style={n > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg } : undefined}>
-            <LeadStory story={f} art={art} narrow />
-          </View>
-        ))}
-        <View style={{ gap: SPACE.md }}>{others.map((f) => <PhoneStory key={keyOf(f)} story={f} art={art} />)}</View>
+        {stories[0] ? <LeadStory story={stories[0]} art={art} narrow /> : null}
+        <PhoneRows items={stories.slice(1).map(pieceOf)} first />
       </View>
     );
   }
@@ -602,23 +598,61 @@ function FrontGrid({ stories, art, wide, narrow }: { stories: FrontStory[]; art:
   );
 }
 
-/** On a phone the smaller stories are a headline with a small picture beside it, so the page stays short. */
-function PhoneStory({ story, art }: { story: FrontStory; art: Art }) {
+/** A front-page story as one of the page's pieces. */
+const pieceOf = (story: FrontStory): Piece => ({ kind: "article", story, image: imageOf(story.article), date: story.edition.date, place: story.article.place ?? null, kicker: story.article.kicker, headline: story.article.headline });
+
+/** What makes two pictures the same one. */
+const pictureId = (image: FrontImage) => (image ? (image.kind === "photo" ? image.source : image.file) : null);
+
+/**
+ * Stories on a phone: a headline with a small picture beside it, one under
+ * another and divided by hairlines. A picture already shown isn't repeated.
+ * `first`: a line above the first one too.
+ */
+function PhoneRows({ items, first = false, shown = [] }: { items: Piece[]; first?: boolean; shown?: (string | null)[] }) {
   const { colors } = useTheme();
-  const image = imageOf(story.article);
+  const used = new Set(shown);
   return (
-    <StoryLink story={story}>
-      {(hovered) => (
-        <View style={[boxed(colors, hovered), { flexDirection: "row", gap: SPACE.md, alignItems: "flex-start" }]}>
-          <View style={{ flex: 1, gap: 5 }}>
-            <Kicker article={story.article} art={art} />
-            <Headline article={story.article} size={17} hovered={hovered} lines={4} />
-            <GridDate story={story} />
+    <View>
+      {items.map((p, n) => {
+        const own = p.kind === "article" ? p.image : null;
+        const image = own && !used.has(pictureId(own)) ? own : null;
+        if (image) used.add(pictureId(image));
+        return (
+          <View key={pieceKey(p)} style={{ borderTopWidth: n || first ? StyleSheet.hairlineWidth : 0, borderTopColor: colors.line, paddingTop: n || first ? SPACE.lg : 0, paddingBottom: n < items.length - 1 ? SPACE.lg : 0 }}>
+            <PieceLink piece={p}>
+              {(hovered) => (
+                <View style={{ flexDirection: "row", gap: SPACE.lg, alignItems: "flex-start" }}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+                    <PieceKicker piece={p} />
+                    <PieceHeadline piece={p} size={17} hovered={hovered} lines={4} />
+                    <PieceMeta piece={p} />
+                  </View>
+                  {image ? <SmallPicture image={image} width={104} aspect={1.33} /> : null}
+                </View>
+              )}
+            </PieceLink>
           </View>
-          {image ? <SmallPicture image={image} width={112} aspect={1.3} /> : null}
-        </View>
-      )}
-    </StoryLink>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A section on a phone's front page: its places or subjects as tabs, and the chosen one's stories beneath. */
+function PhoneSection({ title, all, groups }: { title: string; all: Href; groups: { label: string; items: Piece[]; more: { label: string; href: Href } }[] }) {
+  const [at, setAt] = useState<string | null>(null);
+  const group = groups.find((g) => g.label === at) ?? groups[0];
+  if (!group) return null;
+  return (
+    <View style={{ gap: SPACE.lg }}>
+      <View>
+        <SectionHead title={title} link={{ label: "See all ›", href: all }} />
+        <PhoneTabs items={groups.map((g) => ({ key: g.label, label: g.label }))} chosen={group.label} onChoose={setAt} />
+      </View>
+      <PhoneRows key={group.label} items={group.items} />
+      <MoreLink {...group.more} />
+    </View>
   );
 }
 
@@ -753,6 +787,22 @@ function Below({ news, wide, narrow }: { news: ReturnType<typeof belowPlan>; wid
         {row.map((node, n) => <View key={n} style={{ flex: 1, minWidth: 0 }}>{node}</View>)}
       </View>
     ));
+  const placeMore = (p: { label: string; show: string | null }) => ({ label: p.show ? `More from ${p.show === "canada" ? "Canada" : `the ${p.label}`} ›` : "More from around the world ›", href: (p.show ? `/diaspora?show=${p.show}` : "/diaspora") as Href });
+  const subjectMore = (b: { show: string | null }) => ({ label: b.show ? `More ${b.show === "politics" ? "Punjab politics" : "on Sikh institutions"} ›` : "More from Punjab ›", href: (b.show ? `/punjab?show=${b.show}` : "/punjab") as Href });
+  if (narrow) {
+    return (
+      <View style={{ gap: SPACE.xxl }}>
+        <PhoneSection title="Across the Diaspora" all={"/diaspora" as Href} groups={news.places.map((p) => ({ label: p.label, items: p.items, more: placeMore(p) }))} />
+        <PhoneSection title="From Punjab" all={"/punjab" as Href} groups={news.subjects.map((b) => ({ label: b.label, items: b.items, more: subjectMore(b) }))} />
+        {news.more.length ? (
+          <View style={{ gap: SPACE.lg }}>
+            <SectionHead title="More Articles" />
+            <PhoneRows items={news.more} />
+          </View>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View style={{ gap: SPACE.xl }}>
       {news.places.length ? (
@@ -760,9 +810,9 @@ function Below({ news, wide, narrow }: { news: ReturnType<typeof belowPlan>; wid
           <SectionHead title="Across the Diaspora" link={{ label: "All diaspora news ›", href: "/diaspora" as Href }} />
           {boxes(
             news.places.map((p) => (
-              <NewsBox key={p.label} label={p.label} items={p.items} more={{ label: p.show ? `More from ${p.show === "canada" ? "Canada" : `the ${p.label}`} ›` : "More from around the world ›", href: (p.show ? `/diaspora?show=${p.show}` : "/diaspora") as Href }} />
+              <NewsBox key={p.label} label={p.label} items={p.items} more={placeMore(p)} />
             )),
-            narrow ? 1 : wide ? 4 : 2,
+            wide ? 4 : 2,
           )}
         </View>
       ) : null}
@@ -771,24 +821,20 @@ function Below({ news, wide, narrow }: { news: ReturnType<typeof belowPlan>; wid
           <SectionHead title="From Punjab" link={{ label: "All Punjab news ›", href: "/punjab" as Href }} />
           {boxes(
             news.subjects.map((b) => (
-              <NewsBox key={b.label} label={b.label} items={b.items} picture={news.pictures} more={{ label: b.show ? `More ${b.show === "politics" ? "Punjab politics" : "on Sikh institutions"} ›` : "More from Punjab ›", href: (b.show ? `/punjab?show=${b.show}` : "/punjab") as Href }} />
+              <NewsBox key={b.label} label={b.label} items={b.items} picture={news.pictures} more={subjectMore(b)} />
             )),
-            narrow ? 1 : 3,
+            3,
           )}
         </View>
       ) : null}
       {news.more.length ? (
         <View style={{ gap: SPACE.md }}>
           <SectionHead title="More Articles" />
-          {narrow ? (
-            <Ruled items={news.more} render={(p) => <DeskLine piece={p} />} />
-          ) : (
-            rowsOf(news.more, 3).map((row, r) => (
-              <View key={r} style={{ flexDirection: "row", gap: SPACE.md }}>
-                {[0, 1, 2].map((n) => <View key={n} style={{ flex: 1, minWidth: 0 }}>{row[n] ? <View style={boxed(colors, false)}><DeskLead piece={row[n]} size={16} aspect={2.1} dek={false} /></View> : null}</View>)}
-              </View>
-            ))
-          )}
+          {rowsOf(news.more, 3).map((row, r) => (
+            <View key={r} style={{ flexDirection: "row", gap: SPACE.md }}>
+              {[0, 1, 2].map((n) => <View key={n} style={{ flex: 1, minWidth: 0 }}>{row[n] ? <View style={boxed(colors, false)}><DeskLead piece={row[n]} size={16} aspect={2.1} dek={false} /></View> : null}</View>)}
+            </View>
+          ))}
         </View>
       ) : null}
     </View>
@@ -1284,8 +1330,12 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
 export function BackIssues({ current }: { current: string }) {
   const { colors } = useTheme();
   const { data } = useEditions();
-  const wide = useWindowDimensions().width >= WIDE;
-  const earlier = (data ?? []).filter((e) => e.date !== current).slice(0, 10);
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE;
+  const [every, setEvery] = useState(false);
+  const recent = (data ?? []).filter((e) => e.date !== current).slice(0, 10);
+  // A phone shows a few until asked for the rest.
+  const earlier = width < NARROW && !every ? recent.slice(0, 4) : recent;
   if (!earlier.length) return null;
   // Two columns on a wide screen: down the first, then the second.
   const half = wide ? Math.ceil(earlier.length / 2) : earlier.length;
@@ -1309,6 +1359,7 @@ export function BackIssues({ current }: { current: string }) {
           </View>
         ))}
       </View>
+      {earlier.length < recent.length ? <TextAction label="Show more papers" onPress={() => setEvery(true)} /> : null}
     </View>
   );
 }
@@ -1495,7 +1546,7 @@ function QuietDate({ piece, subject }: { piece: Piece; subject?: string }) {
 }
 
 /** Punjab: a top story, then politics, life in Punjab and the rest of India in three matching columns. Each story shows once. */
-function PunjabFront({ categories, wide, narrow }: { categories: Category[]; open: Open; wide: boolean; narrow: boolean }) {
+function PunjabFront({ categories, wide }: { categories: Category[]; open: Open; wide: boolean }) {
   const { colors } = useTheme();
   const pick = deskPicker();
   const newestFirst = (items: Piece[]) => [...items].sort((a, b) => b.date.localeCompare(a.date));
@@ -1522,12 +1573,12 @@ function PunjabFront({ categories, wide, narrow }: { categories: Category[]; ope
     return [{ label, lead: first, rest: [...pictured, ...few.filter((p) => !pictured.includes(p))].slice(0, 3) }];
   });
   return (
-    <View style={{ gap: narrow ? SPACE.xxl : SPACE.xxl + 4 }}>
+    <View style={{ gap: SPACE.xxl + 4 }}>
       <PieceLink piece={lead}>
         {(hovered) => (
-          <View style={narrow || !image ? { gap: SPACE.md } : { flexDirection: "row", alignItems: "center", gap: wide ? SPACE.xxl + 4 : SPACE.xl }}>
-            {image ? <View style={narrow ? undefined : { flex: 1.35, minWidth: 0 }}><FrontPicture image={image} aspect={wide ? 2.5 : 2.1} artTop="9%" /></View> : null}
-            <View style={[{ gap: SPACE.md }, narrow || !image ? null : { flex: 1, minWidth: 0 }]}>
+          <View style={!image ? { gap: SPACE.md } : { flexDirection: "row", alignItems: "center", gap: wide ? SPACE.xxl + 4 : SPACE.xl }}>
+            {image ? <View style={{ flex: 1.35, minWidth: 0 }}><FrontPicture image={image} aspect={wide ? 2.5 : 2.1} artTop="9%" /></View> : null}
+            <View style={[{ gap: SPACE.md }, !image ? null : { flex: 1, minWidth: 0 }]}>
               <QuietDate piece={lead} subject={subject} />
               <PieceHeadline level={2} piece={lead} size={wide ? 29 : 23} hovered={hovered} lines={5} />
               <Text numberOfLines={5} style={{ fontFamily: FONT.serif, fontSize: wide ? 16 : 14.5, lineHeight: wide ? 23.5 : 21, color: colors.inkSoft }}>
@@ -1537,13 +1588,47 @@ function PunjabFront({ categories, wide, narrow }: { categories: Category[]; ope
           </View>
         )}
       </PieceLink>
-      <View style={[{ gap: narrow ? SPACE.xxl : wide ? 36 : SPACE.xl }, narrow ? null : { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl }]}>
+      <View style={{ gap: wide ? 36 : SPACE.xl, flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl }}>
         {columns.map((c) => (
-          <View key={c.label} style={narrow ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.xl } : { flex: 1, minWidth: 0 }}>
-            <PunjabColumn {...c} thumb={wide || narrow ? 112 : 76} />
+          <View key={c.label} style={{ flex: 1, minWidth: 0 }}>
+            <PunjabColumn {...c} thumb={wide ? 112 : 76} />
           </View>
         ))}
       </View>
+    </View>
+  );
+}
+
+/** Either page on a phone: one big story, then each country or subject under its own heading. Each story shows once. */
+function PhoneDesk({ kind, categories, open }: { kind: DeskKind; categories: Category[]; open: Open }) {
+  const all = categories.filter((c) => c.key !== "india").flatMap((c) => c.items).sort((a, b) => b.date.localeCompare(a.date));
+  const pool = all.length ? all : categories.flatMap((c) => c.items);
+  const newest = pool[0]!.date;
+  const { lead } = deskPicker()(pool.filter((p) => daysBetween(newest, p.date) <= 7).sort((a, b) => pullOf(b, newest) - pullOf(a, newest)));
+  const image = lead.kind === "article" ? lead.image : null;
+  return (
+    <View style={{ gap: SPACE.xxl }}>
+      <PieceLink piece={lead}>
+        {(hovered) => (
+          <View style={{ gap: 6 }}>
+            {image ? <FrontPicture image={image} aspect={1.88} /> : null}
+            <PieceKicker piece={lead} />
+            <PieceHeadline level={2} piece={lead} size={25} hovered={hovered} lines={5} />
+            <PieceMeta piece={lead} />
+          </View>
+        )}
+      </PieceLink>
+      {categories.map((c, n) => {
+        const items = c.items.filter((p) => pieceKey(p) !== pieceKey(lead)).slice(0, kind === "diaspora" && n > 1 ? 2 : 3);
+        if (!items.length) return null;
+        return (
+          <View key={c.key} style={{ gap: SPACE.lg }}>
+            <SectionHead title={c.label} />
+            <PhoneRows items={items} shown={[pictureId(image)]} />
+            {c.items.length > items.length + 1 ? <TextAction label={moreLabel(c)} onPress={() => open(c.key)} /> : null}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -1598,17 +1683,10 @@ function LeadingCountries({ countries, pick, open }: { countries: Category[]; pi
 }
 
 /** Diaspora, by country. */
-function DiasporaFront({ categories, open, wide, narrow }: { categories: Category[]; open: Open; wide: boolean; narrow: boolean }) {
+function DiasporaFront({ categories, open, wide }: { categories: Category[]; open: Open; wide: boolean }) {
   const { colors } = useTheme();
   const pick = deskPicker();
   const band: ViewStyle = { borderTopWidth: 2, borderTopColor: colors.rule, paddingTop: SPACE.md };
-  if (narrow) {
-    return (
-      <View style={{ gap: SPACE.xl }}>
-        {categories.map((c, n) => <View key={c.key} style={n > 0 ? band : undefined}><CountryColumn category={c} pick={pick} open={open} big={n < 2} count={n < 2 ? 3 : 2} /></View>)}
-      </View>
-    );
-  }
   const main = categories.filter((c) => c.key === "us" || c.key === "canada");
   const uk = categories.find((c) => c.key === "uk");
   const others = categories.filter((c) => !main.includes(c) && c !== uk);
@@ -1667,7 +1745,7 @@ function CategoryList({ category, narrow }: { category: Category; narrow: boolea
   return (
     <View style={{ gap: SPACE.md }}>
       <SectionHead title={category.label} note={`${category.items.length} ${category.items.length === 1 ? "story" : "stories"} from the last month, newest first`} />
-      {narrow || list.length < 4 ? (
+      {narrow ? <PhoneRows items={list} /> : list.length < 4 ? (
         <Ruled items={list} render={(p) => <DiasporaItem piece={p} />} />
       ) : (
         <Columns gap={28}>
@@ -1702,6 +1780,18 @@ export function Desk({ kind, edition }: { kind: DeskKind; edition: Edition }) {
     if (Platform.OS === "web") (bar.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
   };
   const Front = kind === "punjab" ? PunjabFront : DiasporaFront;
+  if (narrow) {
+    return (
+      <View style={{ gap: SPACE.lg }}>
+        <View ref={bar} style={{ gap: SPACE.xs }}>
+          {kind === "punjab" ? <Text level={1} style={{ fontFamily: FONT.serifBold, fontSize: 28, lineHeight: 35, color: colors.ink }}>Punjab</Text> : null}
+          <PhoneTabs items={[{ key: "all", label: "All" }, ...categories]} chosen={chosen?.key ?? "all"} onChoose={(key) => open(key === "all" ? null : key)} />
+        </View>
+        {chosen ? <CategoryList key={chosen.key} category={chosen} narrow /> : categories.length ? <PhoneDesk kind={kind} categories={categories} open={open} /> : <Text variant="small" color="inkFaint">No stories here in the last month.</Text>}
+        <PaperNote />
+      </View>
+    );
+  }
   const tabs = [
     <TextAction key="all" label="All" active={!chosen} onPress={() => open(null)} />,
     ...categories.map((c) => <TextAction key={c.key} label={c.label} active={c === chosen} onPress={() => open(c.key)} />),
@@ -1711,12 +1801,12 @@ export function Desk({ kind, edition }: { kind: DeskKind; edition: Edition }) {
       {kind === "punjab" ? (
         <View ref={bar} style={{ flexDirection: wide ? "row" : "column", alignItems: wide ? "baseline" : "flex-start", justifyContent: "space-between", gap: SPACE.sm, paddingBottom: SPACE.xs }}>
           <Text level={1} style={{ fontFamily: FONT.serifBold, fontSize: 30, lineHeight: 38, color: colors.ink }}>Punjab</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: narrow ? SPACE.lg : SPACE.xl, rowGap: SPACE.sm }} accessibilityRole="tablist">{tabs}</View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: SPACE.xl, rowGap: SPACE.sm }} accessibilityRole="tablist">{tabs}</View>
         </View>
       ) : (
-        <View ref={bar} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: narrow ? SPACE.md : SPACE.lg, rowGap: SPACE.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingBottom: SPACE.sm }} accessibilityRole="tablist">{tabs}</View>
+        <View ref={bar} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: SPACE.lg, rowGap: SPACE.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingBottom: SPACE.sm }} accessibilityRole="tablist">{tabs}</View>
       )}
-      {chosen ? <CategoryList key={chosen.key} category={chosen} narrow={narrow} /> : categories.length ? <Front categories={categories} open={open} wide={wide} narrow={narrow} /> : <Text variant="small" color="inkFaint">No stories here in the last month.</Text>}
+      {chosen ? <CategoryList key={chosen.key} category={chosen} narrow={false} /> : categories.length ? <Front categories={categories} open={open} wide={wide} /> : <Text variant="small" color="inkFaint">No stories here in the last month.</Text>}
       <PaperNote />
     </View>
   );

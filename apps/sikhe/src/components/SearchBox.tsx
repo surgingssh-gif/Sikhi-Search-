@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useTheme } from "@/theme/theme";
 import { FONT, RADIUS, SPACE } from "@/theme/tokens";
@@ -15,12 +15,17 @@ export function useDebounced<T>(value: T, ms = 350): T {
 }
 
 /** A search field with a clear button. Gurmukhi typed into it is shown in the Gurmukhi font. */
-export function SearchBox({ value, onChange, placeholder, label, plain = false, onSubmit }: { value: string; onChange: (v: string) => void; placeholder: string; label: string; plain?: boolean; onSubmit?: () => void }) {
+export function SearchBox({ value, onChange, placeholder, label, plain = false, onSubmit, focus = false }: { /** Puts the cursor in the field when it turns true. */ focus?: boolean; value: string; onChange: (v: string) => void; placeholder: string; label: string; plain?: boolean; onSubmit?: () => void }) {
   const { colors } = useTheme();
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  useEffect(() => {
+    if (focus) field.current?.focus();
+  }, [focus]);
   return (
     <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.line }, plain && styles.plain]}>
       <Ionicons name="search" size={18} color={plain ? colors.ink : colors.inkFaint} />
       <TextInput
+        ref={field}
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}

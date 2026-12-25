@@ -10,6 +10,8 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { useEffect, useState } from "react";
+import { View } from "react-native";
+import { PhoneMenu } from "@/components/Phone";
 import { PreviewProvider } from "@/components/StoryPreview";
 import { AreaProvider } from "@/lib/area";
 import { ChatsProvider } from "@/lib/ask";
@@ -90,8 +92,9 @@ function Root() {
     SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
   }, [colors.bg]);
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style={dark ? "light" : "dark"} />
+      <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="calendar/index" />
@@ -115,6 +118,8 @@ function Root() {
         <Stack.Screen name="account" />
         <Stack.Screen name="admin" />
       </Stack>
-    </>
+      </View>
+      <PhoneMenu />
+    </View>
   );
 }

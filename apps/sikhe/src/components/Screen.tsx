@@ -1,19 +1,20 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import type { ReactNode, Ref } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/theme/theme";
-import { PAGE_WIDTH, READING_WIDTH, SPACE } from "@/theme/tokens";
+import { FONT, PAGE_WIDTH, READING_WIDTH, SPACE } from "@/theme/tokens";
 import { Footer, Masthead } from "./Masthead";
+import { PhoneIntro, PhoneTopBar, usePhone } from "./Phone";
 import { Text } from "./Text";
 
 /**
  * A page: a large title, then a scrolling column that stays a readable width
  * on big screens. Pass `onRefresh` for pull to refresh, and `back` on a page
  * opened from a section. A section page passes `masthead`: it opens with the
- * newspaper masthead, its title becomes a section head, and it ends with the
- * footer.
+ * newspaper masthead (on a phone, under a slim bar that stays put), its title
+ * becomes a section head, and it ends with the footer.
  */
 export function Screen({
   title,
@@ -49,14 +50,16 @@ export function Screen({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  return (
+  const front = usePathname() === "/";
+  const phone = usePhone() && !!masthead;
+  const page = (
     <ScrollView
       ref={scrollRef}
-      style={{ backgroundColor: colors.bg }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + (masthead ? SPACE.md : SPACE.lg) }]}
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={[styles.content, { paddingTop: phone ? (front ? SPACE.md : SPACE.lg) : insets.top + (masthead ? SPACE.md : SPACE.lg) }]}
       refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}
     >
-      {masthead && (
+      {phone ? (front ? <View style={{ marginBottom: SPACE.lg }}><PhoneIntro /></View> : null) : masthead && (
         <View style={[styles.column, { maxWidth: PAGE_WIDTH, marginBottom: SPACE.lg }]}>
           <Masthead paper={paper} />
         </View>
@@ -76,7 +79,15 @@ export function Screen({
             </Text>
           </Pressable>
         )}
-        {masthead && title ? (
+        {phone && title && !section ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.md }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text level={1} style={{ fontFamily: FONT.serifBold, fontSize: 28, lineHeight: 35, color: colors.ink }}>{title}</Text>
+              {kicker && <Text style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 20, color: colors.inkSoft }}>{kicker}</Text>}
+            </View>
+            {right}
+          </View>
+        ) : masthead && title ? (
           <View style={[styles.sectionHead, { borderTopColor: colors.rule }]}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text variant="label" level={section ? undefined : 1}>
@@ -107,6 +118,13 @@ export function Screen({
         </View>
       )}
     </ScrollView>
+  );
+  if (!phone) return page;
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <PhoneTopBar heading={front || !!paper} />
+      {page}
+    </View>
   );
 }
 

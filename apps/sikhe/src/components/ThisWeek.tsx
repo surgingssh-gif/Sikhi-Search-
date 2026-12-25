@@ -104,15 +104,18 @@ function WeekList() {
         <View key={`${s.date}/${s.slug}`} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: narrow ? SPACE.md + 2 : SPACE.lg }}>
           <RowLink href={articleHref(s.date, s.slug)}>
             {(hovered) => (
-              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: narrow ? SPACE.md : SPACE.xl }}>
-                <Text accessibilityLabel={`Number ${n + 1}`} style={{ fontFamily: FONT.serif, fontSize: narrow ? 19 : 25, lineHeight: narrow ? 22 : 27, width: narrow ? 18 : 28, color: colors.inkFaint }}>{String(n + 1)}</Text>
-                <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-                  <Headline size={narrow ? 16 : 18} hovered={hovered}>{s.article.headline}</Headline>
-                  {/* On a phone the line under the headline would leave no room beside the picture. */}
-                  <Text numberOfLines={narrow && !s.why ? 3 : undefined} style={{ fontFamily: FONT.serif, fontSize: narrow ? 13.5 : 14.5, lineHeight: narrow ? 19 : 21, color: colors.inkSoft, maxWidth: 640 }}>{why(s, 28)}</Text>
-                  <Small label={s.article.kicker}>{dayLabel(s.date)}</Small>
+              <View style={{ gap: 8 }}>
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: narrow ? SPACE.md : SPACE.xl }}>
+                  <Text accessibilityLabel={`Number ${n + 1}`} style={{ fontFamily: FONT.serif, fontSize: narrow ? 19 : 25, lineHeight: narrow ? 22 : 27, width: narrow ? 18 : 28, color: colors.inkFaint }}>{String(n + 1)}</Text>
+                  <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+                    <Headline size={narrow ? 17 : 18} hovered={hovered}>{s.article.headline}</Headline>
+                    {narrow ? null : <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 21, color: colors.inkSoft, maxWidth: 640 }}>{why(s, 28)}</Text>}
+                    <Small label={s.article.kicker}>{dayLabel(s.date)}</Small>
+                  </View>
+                  {s.image ? <Thumb image={s.image} width={narrow ? 104 : wide ? 160 : 136} aspect={narrow ? 1.33 : 1.65} /> : null}
                 </View>
-                {s.image ? <Thumb image={s.image} width={narrow ? 80 : wide ? 160 : 136} aspect={narrow ? 1.1 : 1.65} /> : null}
+                {/* On a phone the reason runs the full width under the headline and picture, not squeezed between them. */}
+                {narrow ? <Text style={{ fontFamily: FONT.serif, fontSize: 14.5, lineHeight: 20.5, color: colors.inkSoft }}>{why(s, 28)}</Text> : null}
               </View>
             )}
           </RowLink>
@@ -213,7 +216,7 @@ export function ThisWeek() {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const narrow = width < NARROW;
-  const { q, topic } = useLocalSearchParams<{ q?: string; topic?: string }>();
+  const { q, topic, find } = useLocalSearchParams<{ q?: string; topic?: string; /** Set by the search button in the phone's top bar. */ find?: string }>();
   const follows = useFollowed();
   const { data: ongoing } = useTopics();
   const [query, setQuery] = useState(q ?? "");
@@ -231,6 +234,10 @@ export function ThisWeek() {
     if ((q ?? "") !== settled) setQuery(q ?? "");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new address changes what is typed
   }, [q]);
+  // Cleared once the cursor is in the field, so the button works again next time.
+  useEffect(() => {
+    if (find) router.setParams({ find: undefined });
+  }, [find]);
   const searching = settled.length >= 2;
   if (topic && !searching) return <TopicPage id={topic} follows={follows} />;
   // Those with the newest developments first.
@@ -242,7 +249,7 @@ export function ThisWeek() {
       {/* One slim grey bar: the search itself, with a few searches to start from. */}
       <View style={[{ backgroundColor: colors.sunken }, narrow ? { paddingBottom: SPACE.md } : { flexDirection: "row", alignItems: "center", paddingRight: SPACE.lg }]}>
         <View style={narrow ? undefined : { flex: 1, minWidth: 0 }}>
-          <SearchBox plain value={query} onChange={setQuery} placeholder="Search past news" label="Search past news" />
+          <SearchBox plain value={query} onChange={setQuery} placeholder="Search past news" label="Search past news" focus={!!find} />
         </View>
         <View style={[{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", rowGap: SPACE.xs }, narrow && { paddingHorizontal: SPACE.lg }]}>
           {TRY.map((t, n) => (
@@ -253,7 +260,7 @@ export function ThisWeek() {
         </View>
       </View>
       <View style={{ gap: 2 }}>
-        <Text level={1} style={{ fontFamily: FONT.serifBold, fontSize: 26, lineHeight: 33, color: colors.ink }}>{searching ? "Past news" : "This Week"}</Text>
+        <Text level={1} style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 28 : 26, lineHeight: narrow ? 35 : 33, color: colors.ink }}>{searching ? "Past news" : "This Week"}</Text>
         <Text style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 20, color: colors.inkSoft }}>
           {searching ? `Everything Sikhe has published${first ? ` since ${shortDay(first)}` : ""}` : `The news that mattered most${week.data ? `, ${shortDay(week.data.from)} to ${shortDay(week.data.to)}` : ""}`}
         </Text>

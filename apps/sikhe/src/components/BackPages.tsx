@@ -12,6 +12,7 @@ import type { Verse } from "@ask-sikhi/core";
 import { OBSERVED_AS } from "@ask-sikhi/core/calendar";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
+import { SectionHead } from "./Magazine";
 import { Text } from "./Text";
 
 /**
@@ -246,8 +247,10 @@ export function SikhWeek({ today }: { today: string }) {
   const days = (calendar?.events ?? []).filter((e) => e.date >= today && (e.date === today || e.major || e.category === "sangrand")).slice(0, 3);
   // An event one of the day cards already shows isn't told twice.
   const shown = new Set(days.map((e) => e.id));
-  const past = history?.events.find((e) => !shown.has(OBSERVED_AS[e.id] ?? "")) ?? history?.events[0];
+  const unseen = history?.events.find((e) => !shown.has(OBSERVED_AS[e.id] ?? ""));
+  const past = unseen ?? history?.events[0];
   const gap = compact ? SPACE.sm : SPACE.md;
+  if (compact) return <PhoneDays days={days} past={unseen} today={today} />;
 
   const hukam = <HukamnamaCard fill={wide} topHeight={topHeight} />;
   const dayCards = days.map((e) => (
@@ -282,6 +285,42 @@ export function SikhWeek({ today }: { today: string }) {
       )}
       <Text variant="meta" color="inkFaint">
         Paintings of the coming days: classical Sikh art from Wikimedia Commons. Days follow the SGPC calendar.{" "}
+        <Link href={WHY_DATES_DIFFER}>
+          <Text variant="meta" color="accentInk">Why dates differ ›</Text>
+        </Link>
+      </Text>
+    </View>
+  );
+}
+
+/** The same on a phone, where the Hukamnama is already at the top of the page: the coming days and this week's history as rows. */
+function PhoneDays({ days, past, today }: { days: CalendarEvent[]; past?: DatedHistoryEvent; today: string }) {
+  const { colors } = useTheme();
+  const { data } = useArticle(past?.wiki ?? "");
+  if (!days.length && !past) return null;
+  const away = (date: string) => {
+    const d = daysBetween(today, date);
+    return d === 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days`;
+  };
+  const row = (key: string, n: number, label: string, title: string, meta: string, image: string | null, href: Href, top?: boolean) => (
+    <Link key={key} href={href} asChild>
+      <Pressable accessibilityRole="link" style={StyleSheet.flatten([{ flexDirection: "row", gap: SPACE.lg, alignItems: "flex-start", paddingVertical: SPACE.lg }, n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }])}>
+        <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+          <Text style={{ fontFamily: FONT.sansBold, fontSize: 12.5, lineHeight: 17, color: colors.accentInk }}>{label}</Text>
+          <Text level={3} style={{ fontFamily: FONT.headline, fontSize: 17, lineHeight: 21, color: colors.ink }}>{title}</Text>
+          <Text variant="meta" color="inkFaint" style={{ fontSize: 12, lineHeight: 16 }}>{meta}</Text>
+        </View>
+        {image ? <Image source={image} style={{ width: 104, height: 78, backgroundColor: colors.sunken }} contentFit="cover" contentPosition={top ? "top" : "center"} accessible={false} /> : null}
+      </Pressable>
+    </Link>
+  );
+  return (
+    <View>
+      <SectionHead title="The Sikh Calendar" link={{ label: "See all ›", href: "/calendar" as Href }} />
+      {days.map((e, n) => row(e.id, n, away(e.date), e.en, `${shortDay(e.date)}  ·  ${e.ns}`, days.findIndex((d) => calendarArt(d) === calendarArt(e)) === n ? calendarArt(e) : null, "/calendar" as Href, true))}
+      {past ? row(past.id, days.length, "This week in Sikh history", past.title, `${past.date.slice(0, 4)}  ·  ${past.yearsAgo} years ago`, data?.article.image ?? null, articleHref(past.wiki)) : null}
+      <Text variant="meta" color="inkFaint">
+        Paintings: classical Sikh art from Wikimedia Commons.{" "}
         <Link href={WHY_DATES_DIFFER}>
           <Text variant="meta" color="accentInk">Why dates differ ›</Text>
         </Link>

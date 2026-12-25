@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Eras } from "@/components/CalendarExplorer";
 import { ArticleRow, CollectionCarousel, EventRow } from "@/components/History";
+import { ChoiceRow } from "@/components/Phone";
 import { Screen } from "@/components/Screen";
 import { SearchBox, useDebounced } from "@/components/SearchBox";
 import { Text } from "@/components/Text";
@@ -108,11 +109,11 @@ export default function HistoryScreen() {
       <View style={{ gap: SPACE.sm }}>
         <SearchBox value={query} onChange={setQuery} placeholder="Search Sikh history: a Guru, a battle, a place" label="Search Sikh history" />
         {!searching && (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm }}>
+          <ChoiceRow gap={SPACE.sm}>
             {SUGGESTIONS.map((s) => (
               <Chip key={s} label={s} onPress={() => setQuery(s)} />
             ))}
-          </View>
+          </ChoiceRow>
         )}
       </View>
 

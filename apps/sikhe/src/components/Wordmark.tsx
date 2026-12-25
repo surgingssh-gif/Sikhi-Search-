@@ -7,10 +7,10 @@ import { Text } from "./Text";
  * The logo: "Sikhe." in the paper's bold headline serif, the full stop in the
  * link blue, over a spaced tagline. No religious symbols.
  */
-export function Wordmark({ size = 28, tagline = true }: { size?: number; tagline?: boolean }) {
+export function Wordmark({ size = 28, tagline = true, heading = false }: { size?: number; tagline?: boolean; /** On the front page, the name is the page's heading. */ heading?: boolean }) {
   const { colors } = useTheme();
   return (
-    <View style={{ alignItems: "center" }} accessibilityRole="header" accessibilityLabel="Sikhe">
+    <View style={{ alignItems: "center" }} {...(heading ? { accessibilityRole: "header" as const, "aria-level": 1 } : {})} accessibilityLabel="Sikhe">
       <Text style={{ fontFamily: FONT.display, fontSize: size, lineHeight: size * 1.12, letterSpacing: -0.02 * size, color: colors.ink }}>
         Sikhe<Text style={{ fontFamily: FONT.display, fontSize: size, color: colors.accent }}>.</Text>
       </Text>

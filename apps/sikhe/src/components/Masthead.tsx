@@ -172,7 +172,7 @@ function AccountButtons({ narrow }: { narrow: boolean }) {
         <Pill label="Sign up" filled onPress={() => router.push(joinHref())} />
       </>
     );
-  if (!me.data) return <Pill label="Finish sign-up" filled href="/account" />;
+  if (!me.data) return <Pill label={narrow ? "Finish" : "Finish sign-up"} says="Finish sign-up" filled href="/account" />;
   return (
     <Link href="/account" asChild>
       <Pressable accessibilityRole="link" accessibilityLabel="Your profile" hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 7, height: 27 }}>
@@ -204,23 +204,24 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
   const date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   const ears = width >= 900;
 
-  // Phones: the name and buttons share one line, so the news starts sooner.
+  // Phones: the name sits between the buttons on one line, so the news starts sooner.
   if (narrow)
     return (
       <View>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm }}>
-          <Link href="/" asChild>
-            <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
-              <Wordmark size={31} tagline={false} heading={path === "/" || paper} />
-            </Pressable>
-          </Link>
-          <View style={styles.topbarRight}>
+        {/* Both sides take the same room, so the name is always in the middle. */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.sm }}>
+          <View style={[styles.topbarRight, { flex: 1 }]}>
             <Pill icon={dark ? "sunny-outline" : "moon-outline"} says={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
             <Pill icon="settings-outline" href="/settings" />
-            {discussionsEnabled && <AccountButtons narrow />}
           </View>
+          <Link href="/" asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
+              <Wordmark size={33} tagline={false} heading={path === "/" || paper} />
+            </Pressable>
+          </Link>
+          <View style={[styles.topbarRight, { flex: 1, justifyContent: "flex-end" }]}>{discussionsEnabled && <AccountButtons narrow />}</View>
         </View>
-        <Text variant="meta" color="inkSoft" numberOfLines={1} style={{ marginBottom: SPACE.sm }}>
+        <Text variant="meta" color="inkSoft" numberOfLines={1} style={{ textAlign: "center", marginTop: 1, marginBottom: SPACE.sm + 2 }}>
           {date}
           {ns ? <Text variant="meta" color="inkFaint">{`  ·  ${ns.label}`}</Text> : null}
         </Text>

@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { Link, router, usePathname, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { localDate, useCalendar, useHukamnama } from "@/lib/api";
 import { englishOf, openingLines } from "@/lib/shabad";
 import { useMyProfile, useSession } from "@/lib/discussions";
@@ -314,18 +313,17 @@ function PhoneAccount() {
 const UP_FRONT = 4;
 
 /**
- * The top of every page on a phone: one grey block, edge to edge, with the
- * name in the middle, the date, and five tabs that always fit. More opens the
- * other pages under the tabs.
+ * The top of every page on a phone: the date, the name in the middle and the
+ * account on one line, then five tabs that always fit between two thin rules.
+ * More opens the other pages under the tabs.
  */
 function PhoneTop({ path, paper, sikhDate }: { path: string; paper: boolean; sikhDate?: string }) {
   const { colors, dark, setAppearance } = useTheme();
-  const insets = useSafeAreaInsets();
   const small = useWindowDimensions().width < 350;
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   const rest = [...SECTIONS.slice(UP_FRONT), ...MORE.map((m) => ({ ...m, match: (p: string) => p.startsWith(String(m.href)) }))];
-  const date = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const date = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
   const tab = (label: string, active: boolean) => (
     <View style={{ height: 43, justifyContent: "center", borderBottomWidth: 2, borderBottomColor: active ? colors.ink : "transparent" }}>
       <Text style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: small ? 13.5 : 14.5, lineHeight: 20, color: active ? colors.ink : colors.inkSoft }}>{label}</Text>
@@ -337,24 +335,22 @@ function PhoneTop({ path, paper, sikhDate }: { path: string; paper: boolean; sik
     </View>
   );
   return (
-    // Out through the page's own margins, to the edges and the top of the screen.
-    <View style={{ backgroundColor: colors.sunken, marginHorizontal: -(SPACE.xl - 4), marginTop: -(insets.top + SPACE.md), paddingTop: insets.top + SPACE.lg + 3, paddingHorizontal: SPACE.xl - 4 }}>
+    <View style={{ paddingTop: SPACE.xs }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <View style={styles.phoneSide} />
+        <View style={styles.phoneSide}>
+          <Text numberOfLines={1} style={{ fontFamily: FONT.sansBold, fontSize: 12.5, lineHeight: 17, color: colors.ink }}>{date}</Text>
+          {sikhDate ? <Text numberOfLines={1} style={{ fontFamily: FONT.sansMedium, fontSize: 12.5, lineHeight: 17, color: colors.inkFaint }}>{sikhDate}</Text> : null}
+        </View>
         <View style={{ flex: 1, alignItems: "center" }}>
           <Link href="/" asChild>
             <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
-              <Wordmark size={42} tagline={false} heading={path === "/" || paper} />
+              <Wordmark size={small ? 36 : 40} tagline={false} heading={path === "/" || paper} />
             </Pressable>
           </Link>
         </View>
         <View style={[styles.phoneSide, { alignItems: "flex-end" }]}>{discussionsEnabled ? <PhoneAccount /> : null}</View>
       </View>
-      <Text numberOfLines={1} style={{ textAlign: "center", fontFamily: FONT.sansMedium, fontSize: 12.5, lineHeight: 17, color: colors.inkFaint, marginTop: 4, marginBottom: 7 }}>
-        {date}
-        {sikhDate ? `  ·  ${sikhDate}` : ""}
-      </Text>
-      <View role="navigation" accessibilityLabel="Main menu">
+      <View role="navigation" accessibilityLabel="Main menu" style={{ marginTop: SPACE.lg, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
           {SECTIONS.slice(0, UP_FRONT).map((s) => {
             const active = !open && s.match(path);
@@ -427,6 +423,6 @@ const styles = StyleSheet.create({
   sections: { flexDirection: "row", justifyContent: "center", gap: 30, paddingHorizontal: 2 },
   section: { paddingTop: 8 },
   sectionInner: { minHeight: 0 },
-  phoneSide: { width: 62 },
+  phoneSide: { width: 78 },
   footer: { marginTop: SPACE.xxl },
 });

@@ -63,5 +63,19 @@
   {"date": "2026-12-21", "slug": "akal-takht-presses-chief-khalsa-diwan-on-baptism-of-its-memb", "field": "photo.caption", "from": "the Golden Temple complex", "to": "the Darbar Sahib complex"},
   {"date": "2026-12-23", "slug": "sikh-representatives-present-kirpan-to-delhi-chief-minister-", "field": "paragraphs.7.text", "from": "Sri Darbar", "to": "Darbar"},
   {"date": "2026-12-24", "brief": 3, "field": "headline", "from": "Golden Temple", "to": "Harmandir Sahib"},
-  {"date": "2026-12-24", "brief": 3, "field": "text", "from": "the Golden Temple", "to": "Harmandir Sahib"}
+  {"date": "2026-12-24", "brief": 3, "field": "text", "from": "the Golden Temple", "to": "Harmandir Sahib"},
+  {"date": "2026-11-18", "slug": "parwinder-kaur-brings-guru-nanak-s-message-of-equality-to-we", "field": "paragraphs.7.text", "from": "a small version of the Sikh scripture", "to": "a small book of Gurbani"},
+  {"date": "2026-11-19", "slug": "delhi-sikhs-demand-answers-after-sacrilege-at-tilak-nagar-gu", "field": "paragraphs.1.text", "from": "a page of the scripture", "to": "an Ang of Sri Guru Granth Sahib Ji"},
+  {"date": "2026-11-19", "slug": "delhi-sikhs-demand-answers-after-sacrilege-at-tilak-nagar-gu", "field": "paragraphs.2.text", "from": "torn pages of the scripture", "to": "torn Angs of Sri Guru Granth Sahib Ji"},
+  {"date": "2026-11-20", "slug": "delhi-sikhs-demand-answers-after-sacrilege-at-tilak-nagar-gu", "field": "paragraphs.2.text", "from": "a page of the scripture", "to": "an Ang of Sri Guru Granth Sahib Ji"},
+  {"date": "2026-11-23", "slug": "akal-takht-acts-after-sacrilege-at-delhi-s-tilak-nagar-gurdw", "field": "paragraphs.5.text", "from": "a page of Guru Granth Sahib at", "to": "an Ang of Sri Guru Granth Sahib Ji at"},
+  {"date": "2026-11-23", "slug": "akal-takht-acts-after-sacrilege-at-delhi-s-tilak-nagar-gurdw", "field": "paragraphs.5.text", "from": "torn pages of the scripture", "to": "torn Angs"},
+  {"date": "2026-12-16", "slug": "gujarat-deputy-cm-apologises-at-akal-takht-over-visnagar-gur", "field": "paragraphs.18.text", "from": "that sacred scripture and heritage be treated with care", "to": "that Sri Guru Granth Sahib Ji and Sikh heritage be treated with respect"},
+  {"date": "2026-12-21", "slug": "akal-takht-presses-chief-khalsa-diwan-on-baptism-of-its-memb", "field": "headline", "from": "Akal Takht Presses Chief Khalsa Diwan on Baptism of Its Members", "to": "Akal Takht Asks Chief Khalsa Diwan Which Members Are Amritdhari"},
+  {"date": "2026-12-21", "slug": "akal-takht-presses-chief-khalsa-diwan-on-baptism-of-its-memb", "field": "banner", "from": "Baptism List", "to": "Amritdhari List"},
+  {"date": "2026-12-21", "slug": "akal-takht-presses-chief-khalsa-diwan-on-baptism-of-its-memb", "field": "paragraphs.3.text", "from": "how many of them are baptised", "to": "how many of them are Amritdhari"},
+  {"date": "2026-12-24", "slug": "sikhs-protest-outside-indian-high-commission-in-london-with-", "field": "paragraphs.14.text", "from": "Pannun told reporters,", "to": "Gurpatwant Singh Pannun, general counsel of Sikhs for Justice, told reporters,"},
+  {"date": "2026-12-24", "slug": "punjab-minister-claims-ahmedabad-gurdwara-faces-demolition-c", "field": "paragraphs.10.text", "from": "in which the scripture was allegedly seen", "to": "in which the saroop was allegedly seen"},
+  {"date": "2026-12-24", "slug": "punjab-minister-claims-ahmedabad-gurdwara-faces-demolition-c", "place": "Ahmedabad"},
+  {"date": "2026-12-22", "slug": "elm-park-gathering-and-toronto-rally-show-differing-diaspora", "remove": true}
 ]

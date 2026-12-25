@@ -3,11 +3,23 @@
  * scripts/wording-changes.json. Each one replaces exact words in one field of
  * one story or brief. Running it again changes nothing, and a change whose
  * words aren't there is skipped, so it is safe on every build. Web addresses,
- * sources and pictures are never touched.
+ * sources and pictures are never touched. An entry can instead put right where
+ * a story happened ("place", which redraws its map) or take a story down
+ * ("remove").
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Edition } from "@ask-sikhi/core";
+import { drawMap, mapPlaceOf } from "@ask-sikhi/core/art";
+
+interface StoryFix {
+  date: string;
+  slug: string;
+  /** The town where the story happened. */
+  place?: string;
+  /** Takes the story down. */
+  remove?: true;
+}
 
 interface WordingChange {
   date: string;
@@ -38,15 +50,36 @@ function change(piece: unknown, { field, from, to }: WordingChange): boolean {
   return true;
 }
 
+async function fix(issue: Edition, { slug, place, remove }: StoryFix, editionsDir: string): Promise<boolean> {
+  const story = issue.articles.find((a) => a.slug === slug);
+  if (!story) return false;
+  if (remove) {
+    issue.articles = issue.articles.filter((a) => a !== story);
+    return true;
+  }
+  if (!place || story.place === place) return false;
+  const at = mapPlaceOf({ ...story, place });
+  if (!at) throw new Error(`${place} isn't a town the maps know.`);
+  const file = `${issue.date}/${slug}-map.svg`;
+  await mkdir(path.join(editionsDir, issue.date), { recursive: true });
+  await writeFile(path.join(editionsDir, file), drawMap(at));
+  story.place = place;
+  story.map = { file, alt: `A map showing where ${at.name} is.`, caption: at.name };
+  return true;
+}
+
 export async function changeWording(changesFile: string, editionsDir: string): Promise<number> {
-  const changes = (await read<WordingChange[]>(changesFile)) ?? [];
+  const changes = (await read<(WordingChange | StoryFix)[]>(changesFile)) ?? [];
   const latest = await read<Edition>(path.join(editionsDir, "latest.json"));
   let made = 0;
   for (const date of new Set(changes.map((c) => c.date))) {
     const file = path.join(editionsDir, `${date}.json`);
     const issue = await read<Edition>(file);
     if (!issue) continue;
-    const done = changes.filter((c) => c.date === date && change(c.slug ? issue.articles.find((a) => a.slug === c.slug) : issue.briefs[c.brief!], c)).length;
+    let done = 0;
+    for (const c of changes.filter((c) => c.date === date)) {
+      if ("field" in c ? change(c.slug ? issue.articles.find((a) => a.slug === c.slug) : issue.briefs[c.brief!], c) : await fix(issue, c, editionsDir)) done++;
+    }
     if (!done) continue;
     made += done;
     await writeFile(file, JSON.stringify(issue));

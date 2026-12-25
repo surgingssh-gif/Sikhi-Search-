@@ -17,6 +17,7 @@
  */
 import { adoptArt } from "./adopt-art";
 import { adoptArticles } from "./adopt-articles";
+import { changeWording } from "./change-wording";
 import { draftedIssues, draftsOf, Newsroom, publishApproved, weekDue, type NewsroomState } from "./newsroom";
 import { draftTopics } from "./topics";
 import { readEditions, updateSearch } from "./week";
@@ -181,6 +182,14 @@ try {
   if (adopted) console.log(`${adopted} approved rewrites added.`);
 } catch (err) {
   console.error("The approved rewrites couldn't be added:", err);
+}
+
+// Then the approved wording changes, which have to follow the rewrites.
+try {
+  const made = await changeWording(path.join(import.meta.dirname, "wording-changes.json"), editionsDir);
+  if (made) console.log(`${made} approved wording changes made.`);
+} catch (err) {
+  console.error("The approved wording changes couldn't be made:", err);
 }
 
 // Artwork approved in a trial goes in as it is.

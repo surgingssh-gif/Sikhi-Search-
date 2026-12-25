@@ -12,8 +12,8 @@
  * everywhere: the stories' instructions, the checks and the history pages.
  */
 export const WORDING = {
-  /** November 1984, in Sikhe's own words. "Genocide" is always allowed with who calls it that. */
-  nov1984: "the November 1984 massacres of Sikhs",
+  /** November 1984, in Sikhe's own words. Chosen by the owner on 2026-12-24. */
+  nov1984: "the 1984 Sikh Genocide",
 };
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -21,7 +21,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const STYLE_GUIDE = `Sikhe's wording:
 - Amrit: write "Amrit", "Amrit Sanchar", "took Amrit", "Amritdhari". Never "baptism", "baptised" or "baptised Sikh".
 - Sri Guru Granth Sahib Ji is the living Guru of the Sikhs. Use the full name the first time and "Guru Sahib" or "Sri Guru Granth Sahib Ji" after it; a physical copy is a "saroop". Never "holy book", "scripture", "sacred text" or "copy of the Guru Granth Sahib".
-- November 1984: write "${WORDING.nov1984}". Never "riots", "clashes" or "unrest" in your own words. Use "genocide" when a legislature, court, organisation or person in the story calls it that, and say who.
+- November 1984: write "${WORDING.nov1984}". Never "riots", "anti-Sikh violence", "clashes" or "unrest" in your own words. This is Sikhe's name for it, not everyone's: when you report what a person, court or publisher said, don't suggest they used the word "genocide" if they didn't. Quote their words, or write "the killings" or "what happened in 1984".
 - The Gurus are always named in full with "Guru" and "Ji": Guru Nanak Dev Ji, Guru Gobind Singh Ji. Never a bare name, and never "died" or "was killed": a Guru "attained shaheedi" (Guru Arjan Dev Ji, Guru Tegh Bahadur Sahib Ji) or passed away ("Joti Jot").
 - Shaheeds and honoured Sikhs keep their titles at first mention: Sahibzada Baba Ajit Singh Ji, Mata Gujri Ji, Baba Deep Singh Ji, Baba Banda Singh Bahadur, Bhai Jaswant Singh Khalra, Sant Jarnail Singh Bhindranwale.
 - Quotations and official names stay exactly as they are, even when they use other words. Don't correct a speaker, a law, a court case or an organisation's name.`;
@@ -43,7 +43,7 @@ export function styleProblems(text: string): string[] {
   };
   say(/\bbapti[sz]\w*/i, 'write "Amrit", "Amrit Sanchar" or "Amritdhari"');
   say(/\b(sikh |sacred |holy |primary )?(scriptures?|holy book)\b/i, 'write "Sri Guru Granth Sahib Ji", or "saroop" for a physical copy');
-  say(/\b(1984|anti-sikh)[^.]{0,30}\briot(s|ing)?\b|\briot(s|ing)?\b[^.]{0,30}\b1984\b/i, `write "${WORDING.nov1984}"`);
+  say(/\b(1984|anti-sikh)[^.]{0,30}\briot(s|ing)?\b|\briot(s|ing)?\b[^.]{0,30}\b1984\b|\b1984 anti-sikh violence\b/i, `write "${WORDING.nov1984}"`);
   say(/(?<!Guru )\b(Nanak Dev|Angad Dev|Amar Das|Arjan Dev|Tegh Bahadur|Gobind Singh)\b(?! (?:[A-Z]|Institut|Colleg|School|Univers|Hospital|Road|Marg|Nagar|Chair))/, "name the Guru in full, with \"Guru\" and \"Ji\"");
   return found;
 }
@@ -56,8 +56,8 @@ const REPLACEMENTS: [RegExp, string][] = [
   [/\b(?:be|been|get|getting) bapti[sz]ed\b/gi, "take Amrit"],
   [/\bbaptism\b/gi, "Amrit Sanchar"],
   [/\bbapti[sz]ed\b/gi, "Amritdhari"],
-  [/\bthe 1984 anti-Sikh (?:riots|pogroms?)\b/gi, WORDING.nov1984],
-  [/\b1984 anti-Sikh (?:riots|pogroms?)\b/gi, capital(WORDING.nov1984)],
+  // Whatever comes before it ("the", "a … case") stays.
+  [/\b1984 anti-Sikh (?:riots|pogroms?)\b/gi, WORDING.nov1984.replace(/^the /, "")],
 ];
 
 /** Wikipedia's words in Sikhe's wording, for labels, descriptions and article text. Quotations are left alone. */

@@ -375,7 +375,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     date: "1984-11-01",
     title: WORDING.nov1984.replace(/^./, (c) => c.toUpperCase()),
     summary:
-      "Organised mobs, many led by Congress party figures, killed thousands of Sikhs in Delhi and other cities over several days while police stood by. Sikhs remember it as a genocide.",
+      "Organised mobs, many led by Congress party figures, killed thousands of Sikhs in Delhi and other cities over several days while police stood by.",
     wiki: "1984 anti-Sikh riots",
     tags: ["1984", "shaheedi"],
   },

@@ -18,7 +18,9 @@ describe("the style guide", () => {
     expect(sikhWording("Primary scripture of Sikhism")).toBe("The living Guru of the Sikhs");
     // The Dasam Granth's label is about another granth, so it stays.
     expect(sikhWording("Secondary scripture of Sikhism")).toBe("Secondary scripture of Sikhism");
-    expect(sikhWording("1984 anti-Sikh riots")).toBe(WORDING.nov1984.replace(/^t/, "T"));
+    expect(sikhWording("1984 anti-Sikh riots")).toBe("1984 Sikh Genocide");
+    expect(sikhWording("The 1984 anti-Sikh riots began. A 1984 anti-Sikh riots case followed.")).toBe("The 1984 Sikh Genocide began. A 1984 Sikh Genocide case followed.");
+    expect(sikhWording(`The report is titled "1984 anti-Sikh riots".`)).toBe(`The report is titled "1984 anti-Sikh riots".`);
     expect(sikhWording("Victims of the 1984 anti-Sikh riots")).toBe(`Victims of ${WORDING.nov1984}`);
     expect(sikhWording("He was baptised in 1699, among baptized Sikhs.")).toBe("He took Amrit in 1699, among Amritdhari Sikhs.");
     expect(sikhWording(`He said "I was baptised".`)).toBe(`He said "I was baptised".`);

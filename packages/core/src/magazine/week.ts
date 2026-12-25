@@ -157,8 +157,8 @@ async function checkedLines(stories: Chosen[], step: string, system: string, wor
   return { lines: passed, costUsd };
 }
 
-/** Picks the week ending with the newest of these issues. */
-export async function pickWeek(editions: Edition[], llm: JsonLlm, log: (m: string) => void = () => {}): Promise<{ week: Week; costUsd: number } | null> {
+/** Picks the week ending with the newest of these issues. `flags` says what it still lacks, for the editor; the tries on the way are only logged. */
+export async function pickWeek(editions: Edition[], llm: JsonLlm, log: (m: string) => void = () => {}): Promise<{ week: Week; flags: string[]; costUsd: number } | null> {
   const to = editions.map((e) => e.date).sort().at(-1);
   if (!to) return null;
   const from = daysBefore(to, 6);
@@ -187,7 +187,11 @@ export async function pickWeek(editions: Edition[], llm: JsonLlm, log: (m: strin
     }),
   ]);
   const briefing = stories.flatMap(({ id, date, slug }) => (brief.lines.has(id) ? [{ text: brief.lines.get(id)!, date, slug }] : []));
+  const flags = stories.filter((s) => !whys.lines.has(s.id)).map((s) => `"${s.article.headline}" has no line under it: none that was tried passed the fact check.`);
+  if (briefing.length < BRIEFING_LEAST) flags.push("There is no Weekly Briefing this time: too few of its sentences passed the checks.");
+  else for (const s of stories.slice(0, BRIEFING_MOST)) if (!brief.lines.has(s.id)) flags.push(`"${s.article.headline}" is in the list but not in the briefing: no sentence for it passed the checks.`);
   return {
+    flags,
     week: { from, to, stories: stories.map(({ id, date, slug }) => ({ date, slug, why: whys.lines.get(id) ?? null })), briefing: briefing.length >= BRIEFING_LEAST ? briefing : null },
     costUsd: usage.costUsd + whys.costUsd + brief.costUsd,
   };

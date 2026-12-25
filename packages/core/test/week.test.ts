@@ -92,6 +92,18 @@ describe("the weekly briefing", () => {
     expect(picked!.week.briefing).toBeNull();
     expect(picked!.week.stories).toHaveLength(2);
   });
+  it("tells the editor only what the finished week lacks, not each try on the way", async () => {
+    const good = { W3: "Four men will be tried in Surrey.", W1: "The Ninth Circuit ruled." };
+    const retried = editor([{ ...both[0]!, why: "It is a rare step.", again: "Four men will be tried in Surrey." }, both[1]!], (line) => !line.includes("rare"), good);
+    const log: string[] = [];
+    expect((await pickWeek(EDITIONS, retried.llm, (m) => log.push(m)))!.flags).toEqual([]);
+    expect(log.join()).toContain("rare step");
+    const failed = editor([{ ...both[0]!, why: "Something invented." }, both[1]!], (line) => !line.includes("invented"), { ...good, W1: "Something invented." });
+    const flags = (await pickWeek(EDITIONS, failed.llm))!.flags;
+    expect(flags).toHaveLength(2);
+    expect(flags[0]).toContain("Trial Date Set in Nijjar Case");
+    expect(flags[1]).toMatch(/no Weekly Briefing/);
+  });
 });
 
 describe("searching past stories", () => {

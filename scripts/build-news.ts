@@ -285,9 +285,8 @@ if (llm && state && newsroom) {
   const newest = editions.map((e) => e.date).sort().at(-1);
   if (newest && weekDue(state, newest, today))
     try {
-      const notes: string[] = [];
-      const picked = await pickWeek(editions, llm, (m) => notes.push(m));
-      if (picked) await saveDrafts(newest, [{ kind: "week", slug: "week", payload: picked.week, flags: notes.filter((n) => /turned down|couldn't/.test(n)).map((n) => n.slice(0, 400)) }]);
+      const picked = await pickWeek(editions, llm);
+      if (picked) await saveDrafts(newest, [{ kind: "week", slug: "week", payload: picked.week, flags: picked.flags }]);
       if (picked) console.log(`The week to ${picked.week.to} is waiting for approval, for $${picked.costUsd.toFixed(4)}.`);
     } catch (err) {
       console.error(`The week's stories couldn't be chosen or saved (${err instanceof Error ? err.name : "error"}).`);

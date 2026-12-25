@@ -51,33 +51,13 @@ function Small({ label, children }: { label?: string; children: string }) {
   );
 }
 
-/** The week in one short paragraph. Each sentence opens the story it tells. A phone shows the first sentence, and the rest when asked. */
+/** The week in one short paragraph. Each sentence opens the story it tells. */
 function WeekBriefing() {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const [on, setOn] = useState<string | null>(null);
   const { data } = useWeek();
-  const [open, setOpen] = useState(false);
   if (!data?.briefing?.length) return null;
-  if (width < NARROW) {
-    const lines = open ? data.briefing : data.briefing.slice(0, 1);
-    return (
-      // Set like the stories below it: a thin line, no box.
-      <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md + 2, gap: 6 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: FONT.sansBold, fontSize: 12.5, lineHeight: 17, color: colors.accentInk }}>Weekly Briefing</Text>
-        <View style={{ gap: SPACE.md }}>
-          {lines.map((b) => (
-            <Text key={b.slug} accessibilityRole="link" onPress={() => router.push(articleHref(b.date, b.slug))} style={{ fontFamily: FONT.serif, fontSize: 16, lineHeight: 23, color: colors.ink }}>{b.text}</Text>
-          ))}
-        </View>
-        {data.briefing.length > 1 ? (
-          <Pressable accessibilityRole="button" aria-expanded={open} onPress={() => setOpen(!open)} hitSlop={8} style={{ alignSelf: "flex-start", paddingVertical: 4 }}>
-            <Text style={{ fontFamily: FONT.sansBold, fontSize: 13.5, lineHeight: 19, color: colors.accentInk }}>{open ? "Show less" : "Read the full briefing ›"}</Text>
-          </Pressable>
-        ) : null}
-      </View>
-    );
-  }
   const wide = width >= WIDE;
   return (
     <View style={{ borderWidth: 1, borderColor: colors.line, padding: wide ? SPACE.xl : SPACE.lg, gap: wide ? SPACE.xxl : SPACE.sm, flexDirection: wide ? "row" : "column" }}>

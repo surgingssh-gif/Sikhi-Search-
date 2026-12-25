@@ -113,7 +113,7 @@ const CLOCKS = [
 ];
 
 /** The time now in each city, kept current. */
-function WorldClocks({ wrap = false, count = CLOCKS.length }: { wrap?: boolean; count?: number }) {
+function WorldClocks({ wrap = false }: { wrap?: boolean }) {
   const { colors } = useTheme();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -121,8 +121,8 @@ function WorldClocks({ wrap = false, count = CLOCKS.length }: { wrap?: boolean; 
     return () => clearInterval(timer);
   }, []);
   return (
-    <View style={[styles.clocks, wrap && { flexWrap: "wrap", justifyContent: "center", rowGap: 4 }]} accessibilityLabel="The time in Punjab and abroad">
-      {CLOCKS.slice(0, count).map((c, n) => (
+    <View style={[styles.clocks, wrap && { flexWrap: "wrap", justifyContent: "center", rowGap: 4 }]} accessibilityLabel="The time in Amritsar, Lahore, London and New York">
+      {CLOCKS.map((c, n) => (
         <View key={c.city} style={[styles.clock, n === 0 && !wrap && { paddingLeft: 0 }, n > 0 && !(wrap && n === 2) && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line }]}>
           <Text variant="meta" color="inkFaint" style={styles.clockCity}>
             {c.city}
@@ -172,7 +172,7 @@ function AccountButtons({ narrow }: { narrow: boolean }) {
         <Pill label="Sign up" filled onPress={() => router.push(joinHref())} />
       </>
     );
-  if (!me.data) return <Pill label={narrow ? "Finish" : "Finish sign-up"} says="Finish sign-up" filled href="/account" />;
+  if (!me.data) return <Pill label="Finish sign-up" filled href="/account" />;
   return (
     <Link href="/account" asChild>
       <Pressable accessibilityRole="link" accessibilityLabel="Your profile" hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 7, height: 27 }}>
@@ -204,31 +204,30 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
   const date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   const ears = width >= 900;
 
-  // Phones: the name sits between the buttons on one line, so the news starts sooner.
+  // Phones: the name and buttons share one line, so the news starts sooner.
   if (narrow)
     return (
-      <View style={{ paddingTop: SPACE.sm, paddingBottom: SPACE.xs }}>
-        {/* Both sides take the same room, so the name is always in the middle. */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.sm }}>
-          <View style={[styles.topbarRight, { flex: 1 }]}>
-            <Pill icon={dark ? "sunny-outline" : "moon-outline"} says={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
-            <Pill icon="settings-outline" href="/settings" />
-          </View>
+      <View>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm }}>
           <Link href="/" asChild>
             <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
-              <Wordmark size={36} tagline={false} heading={path === "/" || paper} />
+              <Wordmark size={31} tagline={false} heading={path === "/" || paper} />
             </Pressable>
           </Link>
-          <View style={[styles.topbarRight, { flex: 1, justifyContent: "flex-end" }]}>{discussionsEnabled && <AccountButtons narrow />}</View>
+          <View style={styles.topbarRight}>
+            <Pill icon={dark ? "sunny-outline" : "moon-outline"} says={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
+            <Pill icon="settings-outline" href="/settings" />
+            {discussionsEnabled && <AccountButtons narrow />}
+          </View>
         </View>
-        <Text variant="meta" color="inkSoft" numberOfLines={1} style={{ textAlign: "center", marginTop: SPACE.xs + 1, marginBottom: SPACE.lg + 2 }}>
+        <Text variant="meta" color="inkSoft" numberOfLines={1} style={{ marginBottom: SPACE.sm }}>
           {date}
           {ns ? <Text variant="meta" color="inkFaint">{`  ·  ${ns.label}`}</Text> : null}
         </Text>
         <View style={{ borderTopWidth: 2, borderColor: colors.rule }} />
         <Sections path={path} narrow />
         {path === "/" ? (
-          <View style={[styles.earBox, { borderColor: colors.line, backgroundColor: colors.surface, marginTop: SPACE.lg + 4, paddingVertical: SPACE.md + 3, paddingHorizontal: SPACE.lg }]}>
+          <View style={[styles.earBox, { borderColor: colors.line, backgroundColor: colors.surface, marginTop: SPACE.md }]}>
             <HukamnamaEar />
           </View>
         ) : null}
@@ -240,8 +239,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
       {/* The top bar: the time in four cities, and the buttons. */}
       <View style={[styles.topbar, { borderBottomColor: colors.line }]}>
           <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1 }}>
-            {/* Fewer on a tablet, so they don't run into the buttons. */}
-            <WorldClocks count={ears ? 4 : width >= 800 ? 3 : 2} />
+            <WorldClocks />
             {ears && <View style={[styles.clock, { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line }]}>
               <Text variant="meta" color="inkFaint" style={styles.clockCity}>
                 Sunrise, Amritsar
@@ -319,18 +317,18 @@ function Sections({ path, narrow }: { path: string; narrow: boolean }) {
         onContentSizeChange={(w) => setBox((b) => ({ ...b, content: w }))}
         showsHorizontalScrollIndicator={false}
         style={[styles.sectionsBar, { borderBottomColor: colors.line }]}
-        contentContainerStyle={[styles.sections, narrow && { gap: 27 }, !narrow && { flexGrow: 1, justifyContent: "center" }]}
+        contentContainerStyle={[styles.sections, narrow && { gap: 22 }, !narrow && { flexGrow: 1, justifyContent: "center" }]}
       >
         {SECTIONS.map((s) => {
           const active = s.match(path);
           return (
             <Link key={s.label} href={s.href} asChild>
-              <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} onLayout={(e) => { const x = e.nativeEvent.layout.x; setPlaces((p) => (p[s.label] === x ? p : { ...p, [s.label]: x })); }} style={narrow ? styles.sectionRoomy : styles.section}>
+              <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} onLayout={(e) => { const x = e.nativeEvent.layout.x; setPlaces((p) => (p[s.label] === x ? p : { ...p, [s.label]: x })); }} style={styles.section}>
                 {(state) => {
                   // Active: ink and a 2-point rule under it. Hover: ink, and a hairline that hints at the rule.
                   const hovered = !active && !!(state as { hovered?: boolean }).hovered;
                   return (
-                    <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: (narrow ? 5 : 0) + (active ? 6 : 7) }]}>
+                    <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: active ? 6 : 7 }]}>
                       <Text variant="meta" color={active || hovered ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: narrow ? 14 : 13.5, letterSpacing: 0.2 }}>
                         {s.label}
                       </Text>
@@ -399,7 +397,6 @@ const styles = StyleSheet.create({
   sectionsBar: { borderBottomWidth: StyleSheet.hairlineWidth, flexGrow: 0 },
   sections: { flexDirection: "row", gap: 30, paddingHorizontal: 2 },
   section: { paddingTop: 8 },
-  sectionRoomy: { paddingTop: 13 },
   sectionInner: { minHeight: 0 },
   more: { position: "absolute", right: 0, top: 0, bottom: 1, width: 52, alignItems: "flex-end", justifyContent: "center" },
   footer: { marginTop: SPACE.xxl },

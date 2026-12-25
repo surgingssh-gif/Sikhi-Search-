@@ -12,6 +12,7 @@ import { PageBar, PageDiscussion } from "@/components/Discussions";
 import { openStory } from "@/lib/stories";
 import { useTheme } from "@/theme/theme";
 import { RADIUS, SPACE } from "@/theme/tokens";
+import { usePageTitle } from "@/lib/page-title";
 
 /** A Wikipedia article on Sikh history, read in the app, with its source and licence. */
 export default function ArticleScreen() {
@@ -19,6 +20,7 @@ export default function ArticleScreen() {
   const title = String(useLocalSearchParams<{ title: string }>().title ?? "");
   const { data, error, isPending, refetch } = useArticle(title);
   const article = data?.article;
+  usePageTitle(honourNames(article?.title ?? title));
   const { start } = useChats();
   const canAsk = useAskAvailable().data?.ai;
   const page: PageRef | null = article ? { key: articleKey(article.title), title: honourNames(article.title), kicker: "History" } : null;

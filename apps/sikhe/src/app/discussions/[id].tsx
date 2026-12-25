@@ -43,6 +43,7 @@ import { joinHref } from "@/lib/signin";
 import { discussionsEnabled, supabase } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
+import { usePageTitle } from "@/lib/page-title";
 
 /** One discussion: its opening post, then the replies as threads. */
 export default function DiscussionScreen() {
@@ -58,6 +59,7 @@ function DiscussionPage() {
   const me = useMyProfile(uid);
   const isMod = me.data?.role === "moderator" || me.data?.role === "admin";
   const d = useDiscussion(id);
+  usePageTitle(d.data?.title);
   const replies = useReplies(id);
   const marks = useMyMarks(id, uid);
   const related = useRelated(d.data);

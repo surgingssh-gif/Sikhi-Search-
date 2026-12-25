@@ -122,6 +122,10 @@ jobs:
           rm -rf apps/sikhe/dist/data
           npx tsx scripts/build-news.ts apps/sikhe/dist/data .news-memory.json .editions
 
+      # Each page's own title, description and link preview, in its HTML.
+      - name: Write a page for every address
+        run: npx tsx scripts/build-pages.ts apps/sikhe/dist .editions
+
       - name: Save the back issues
         if: always()
         uses: actions/cache/save@v4

@@ -13,6 +13,7 @@ import { categoryName, markTopicSeen, messageOf, useDiscussionActions, useDiscus
 import { discussionsEnabled } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
 import { FONT } from "@/theme/tokens";
+import { usePageTitle } from "@/lib/page-title";
 
 const ORDERS: { key: Extract<Listing, "week" | "new" | "top" | "stories">; label: string }[] = [
   { key: "week", label: "Popular" },
@@ -37,6 +38,7 @@ function Topic({ id }: { id: string }) {
   const [describing, setDescribing] = useState(false);
   const topic = useForumTopics({ ids: [id] });
   const t = topic.data?.items[0];
+  usePageTitle(t && `${t.name}: Discussions`);
   const list = useDiscussionList({ listing: order, topic: id, uid, page, enabled: !!t });
   const others = useForumTopics({ category: t?.category ?? null, limit: 7 });
   const mine = useMyTopics(uid);

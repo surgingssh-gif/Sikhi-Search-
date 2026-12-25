@@ -13,7 +13,8 @@
     "./rules": "./src/magazine/rules.ts",
     "./topics": "./src/magazine/topics.ts",
     "./search": "./src/magazine/search.ts",
-    "./calendar": "./src/calendar/explorer.ts"
+    "./calendar": "./src/calendar/explorer.ts",
+    "./site": "./src/site.ts"
   },
   "scripts": {
     "test": "vitest run",

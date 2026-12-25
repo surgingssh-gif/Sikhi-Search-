@@ -15,6 +15,7 @@ import { AreaProvider } from "@/lib/area";
 import { ChatsProvider } from "@/lib/ask";
 import { LibraryProvider } from "@/lib/library";
 import { loadPrefs, remindersSupported, scheduleReminders } from "@/lib/reminders";
+import { usePathTitle } from "@/lib/page-title";
 import { ThemeProvider, useTheme } from "@/theme/theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -84,6 +85,7 @@ export default function RootLayout() {
 function Root() {
   const { colors, dark } = useTheme();
   useReminders();
+  usePathTitle();
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
   }, [colors.bg]);

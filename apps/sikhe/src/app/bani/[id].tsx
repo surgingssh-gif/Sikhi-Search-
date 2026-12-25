@@ -7,6 +7,7 @@ import { ErrorState, Loading } from "@/components/ui";
 import { friendlyError } from "@/lib/api";
 import { baniTitle, useBani, type BaniVerse } from "@/lib/gurbani";
 import { FONT, SPACE } from "@/theme/tokens";
+import { usePageTitle } from "@/lib/page-title";
 
 /** Lines that share a paragraph number are recited together. */
 function paragraphs(verses: BaniVerse[]): BaniVerse[][] {
@@ -24,6 +25,7 @@ export default function BaniScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const { data, error, isPending, refetch } = useBani(id);
   const bani = data?.bani;
+  usePageTitle(bani && baniTitle(bani));
 
   return (
     <Screen back title={bani ? baniTitle(bani) : "Bani"}>

@@ -1,3 +1,4 @@
+import { LAST_ANG } from "@ask-sikhi/core/site";
 import type { AngContents, Bani, BaniSummary, GurbaniSearchMode, SearchResult, Shabad, Verse } from "@ask-sikhi/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getJson } from "./api";
@@ -81,7 +82,7 @@ export function useGurbaniSearch(query: string, mode: GurbaniSearchMode) {
   });
 }
 
-export const LAST_ANG = 1430;
+export { LAST_ANG };
 
 /** Nitnem banis by BaniDB id, in the order they are usually recited. */
 export const NITNEM = [2, 4, 6, 9, 10, 21, 23];

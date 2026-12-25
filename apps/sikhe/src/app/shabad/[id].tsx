@@ -13,6 +13,8 @@ import { englishOf, openingLines } from "@/lib/shabad";
 import { friendlyError, useHukamnama } from "@/lib/api";
 import { useShabad } from "@/lib/gurbani";
 import { SPACE } from "@/theme/tokens";
+import { usePageTitle } from "@/lib/page-title";
+import { shorten } from "@ask-sikhi/core/site";
 
 /** A whole shabad. Opened from search, `?verse=` marks the line that was found. */
 export default function ShabadScreen() {
@@ -23,6 +25,7 @@ export default function ShabadScreen() {
   const shabad = data?.shabad;
   const { data: today } = useHukamnama();
   const isToday = !!today?.shabads.some((s) => s.shabadId === id);
+  usePageTitle(isToday ? "Today's Hukamnama from Sri Darbar Sahib" : shabad && `Shabad, Ang ${shabad.ang}: ${shorten(englishOf(openingLines(shabad.verses, 1)[0] ?? shabad.verses[0]!), 90)}`);
   const { start } = useChats();
   const canAsk = useAskAvailable().data?.ai;
   const askAbout = () => {

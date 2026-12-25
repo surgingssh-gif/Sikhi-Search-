@@ -9,7 +9,7 @@ import { SearchBox, useDebounced } from "@/components/SearchBox";
 import { Text } from "@/components/Text";
 import { Card, Chip, Divider, ErrorState, Loading, Section } from "@/components/ui";
 import { friendlyError, localDate, useHistoryAround } from "@/lib/api";
-import { anniversaryLabel, useHistoryCollections, useHistorySearch } from "@/lib/history";
+import { anniversaryLabel, shortDate, WHY_DATES_DIFFER, useHistoryCollections, useHistorySearch } from "@/lib/history";
 import { useTheme } from "@/theme/theme";
 import { SPACE } from "@/theme/tokens";
 
@@ -67,10 +67,15 @@ function ThisWeek() {
             {n > 0 && <Divider />}
             <EventRow
               event={e}
-              when={anniversaryLabel(e, today)}
+              when={`${anniversaryLabel(e, today)}${e.observed ? ` · SGPC calendar; historical date ${shortDate(e.date)}` : ""}`}
             />
           </View>
         ))}
+        {data.events.slice(0, 3).some((e) => e.observed) ? (
+          <Link href={WHY_DATES_DIFFER}>
+            <Text variant="meta" color="accentInk">Why dates differ ›</Text>
+          </Link>
+        ) : null}
       </Card>
     </Section>
   );

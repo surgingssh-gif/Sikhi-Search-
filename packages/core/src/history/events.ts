@@ -1,3 +1,4 @@
+import { observedOn } from "../calendar/observed";
 import { WORDING } from "../style";
 
 /**
@@ -468,6 +469,8 @@ export interface DatedHistoryEvent extends HistoryEvent {
   yearsAgo: number;
   /** Days from the given date to this year's anniversary (negative: already passed). */
   daysAway: number;
+  /** The day the SGPC calendar marks it this year, where that isn't the historical day. */
+  observed: string | null;
 }
 
 const DAY = 86_400_000;
@@ -479,7 +482,8 @@ function utcDay(iso: string): number {
 
 /**
  * Events whose anniversary falls within `before` days before and `after` days
- * after `today` (YYYY-MM-DD), nearest first. Handles the turn of the year.
+ * after `today` (YYYY-MM-DD), nearest first. Handles the turn of the year. An
+ * event the SGPC calendar marks is counted from the SGPC's day.
  */
 export function eventsAround(today: string, before = 7, after = 7, events = HISTORY_EVENTS): DatedHistoryEvent[] {
   const now = utcDay(today);
@@ -489,10 +493,12 @@ export function eventsAround(today: string, before = 7, after = 7, events = HIST
     const monthDay = event.date.slice(5);
     for (const y of [year - 1, year, year + 1]) {
       // 29 February anniversaries fall on 1 March in other years.
-      const anniversary = utcDay(`${y}-${monthDay}`);
+      const on = new Date(utcDay(`${y}-${monthDay}`)).toISOString().slice(0, 10);
+      const observed = observedOn(event.id, on);
+      const anniversary = utcDay(observed ?? on);
       const daysAway = Math.round((anniversary - now) / DAY);
       if (daysAway >= -before && daysAway <= after) {
-        out.push({ ...event, daysAway, yearsAgo: y - Number(event.date.slice(0, 4)) });
+        out.push({ ...event, daysAway, yearsAgo: y - Number(event.date.slice(0, 4)), observed: observed && observed !== on ? observed : null });
       }
     }
   }

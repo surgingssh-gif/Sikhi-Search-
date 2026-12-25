@@ -17,7 +17,7 @@ const VIEWS: CalendarView[] = ["month", "year", "agenda"];
  */
 export default function CalendarScreen() {
   const today = localDate();
-  const params = useLocalSearchParams<{ date?: string; view?: string }>();
+  const params = useLocalSearchParams<{ date?: string; view?: string; why?: string }>();
   const date = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) && !Number.isNaN(Date.parse(params.date)) ? params.date : today;
   const view: CalendarView = VIEWS.includes(params.view as CalendarView) ? (params.view as CalendarView) : "month";
   const phone = useWindowDimensions().width < 760;
@@ -61,7 +61,7 @@ export default function CalendarScreen() {
       </View>
       {phone && view === "month" ? <DayList from={listFrom === today ? addDays(today, 1) : listFrom} days={45} today={today} title={listFrom === today ? "Coming up" : undefined} onSelect={(d) => go({ date: d })} /> : null}
       <SavedDates today={today} />
-      <AboutDates />
+      <AboutDates explain={params.why === "dates"} />
     </Screen>
   );
 }

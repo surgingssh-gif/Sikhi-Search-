@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { observedOn } from "@ask-sikhi/core/calendar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 /**
@@ -42,11 +43,12 @@ export function useSavedDates() {
   };
 }
 
-/** The next day a saved date falls on, from `today`: the observance's own date, or the anniversary's next occurrence. */
+/** The next day a saved date falls on, from `today`: the observance's own date, or the anniversary's next occurrence: the SGPC calendar's day where it marks the event. */
 export function nextOccurrence(s: SavedDate, today: string): string | null {
   if (s.kind === "observance") return s.date >= today ? s.date : null;
   const year = Number(today.slice(0, 4));
   const md = s.date.slice(5) === "02-29" ? "03-01" : s.date.slice(5);
-  const thisYear = `${year}-${md}`;
-  return thisYear >= today ? thisYear : `${year + 1}-${md}`;
+  const id = s.key.replace(/^hist:/, "");
+  const days = [year - 1, year, year + 1].map((y) => observedOn(id, `${y}-${md}`) ?? `${y}-${md}`).sort();
+  return days.find((d) => d >= today) ?? `${year + 1}-${md}`;
 }

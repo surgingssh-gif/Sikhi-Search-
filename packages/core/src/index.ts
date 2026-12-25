@@ -42,5 +42,6 @@ export * from "./magazine/research";
 export * from "./history/events";
 export * from "./news/readers";
 export * from "./style";
+export * from "./calendar/observed";
 export * from "./calendar/jantri";
 export * from "./history/wikipedia";

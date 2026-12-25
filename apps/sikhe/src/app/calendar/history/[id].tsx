@@ -7,8 +7,8 @@ import { articleHref } from "@/components/Magazine";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { localDate } from "@/lib/api";
-import { ERAS, eraOf, keywords, longDay, openGoogle, saveIcs, singleIcs, useArchive, type ArchiveEntry } from "@/lib/calendar-explorer";
-import { useArticle } from "@/lib/history";
+import { ERAS, eraOf, keywords, longDay, OBSERVED_AS, openGoogle, saveIcs, singleIcs, useArchive, type ArchiveEntry } from "@/lib/calendar-explorer";
+import { useArticle, WHY_DATES_DIFFER } from "@/lib/history";
 import { useSavedDates } from "@/lib/saved-dates";
 import { HISTORY_EVENTS } from "@ask-sikhi/core/history";
 import { useTheme } from "@/theme/theme";
@@ -40,8 +40,10 @@ export default function HistoryEventScreen() {
   const era = ERAS.find((e) => e.id === eraOf(event.date))!;
   const related = (event.related ?? []).map((r) => HISTORY_EVENTS.find((e) => e.id === r)).filter((e): e is (typeof HISTORY_EVENTS)[number] => !!e);
   const sameDay = HISTORY_EVENTS.filter((e) => e.id !== event.id && e.date.slice(5) === event.date.slice(5));
-  const next = nextOccurrence({ key: "", title: "", date: event.date, kind: "history" }, today)!;
-  const years = Number(next.slice(0, 4)) - Number(event.date.slice(0, 4));
+  const next = nextOccurrence({ key: `hist:${event.id}`, title: "", date: event.date, kind: "history" }, today)!;
+  const differs = !!OBSERVED_AS[event.id] && next.slice(5) !== event.date.slice(5);
+  // A day that slips into January still counts from the year before.
+  const years = Math.round((Date.parse(next) - Date.parse(event.date)) / (365.2425 * 86_400_000));
   // Sikhe reporting that names it: two or more of its meaningful title words, or one of its people.
   const k = keywords(`${event.title} ${(event.people ?? []).join(" ")}`);
   const reporting: ArchiveEntry[] = archive.entries.filter((e) => {
@@ -126,8 +128,16 @@ export default function HistoryEventScreen() {
           <View style={{ gap: 4 }}>
             <Head title="Anniversary" />
             <Text variant="small">
-              {years} years on {longDay(next)}.
+              {years} years on {longDay(next)}{OBSERVED_AS[event.id] ? ", the day the SGPC calendar marks it" : ""}.
             </Text>
+            {differs ? (
+              <Text variant="small" color="inkSoft">
+                The historical date is {longDay(event.date, false)}.{" "}
+                <Link href={WHY_DATES_DIFFER}>
+                  <Text variant="small" color="accentInk">Why dates differ ›</Text>
+                </Link>
+              </Text>
+            ) : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.md }}>
               <TextAction label={isSaved(key) ? "Date saved ✓" : "Save the date"} active={isSaved(key)} onPress={() => toggle({ key, title: event.title, date: event.date, kind: "history" })} />
               <TextAction label="Google Calendar" onPress={() => openGoogle({ date: ics.date, title: ics.title, description: ics.description })} />

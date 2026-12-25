@@ -21,11 +21,11 @@ const NOTES: [RegExp, string][] = [
   ],
   [
     /vadde sahibzade|chamkaur/i,
-    "Sahibzada Ajit Singh and Sahibzada Jujhar Singh, the elder sons of Guru Gobind Singh Ji, fell fighting at Chamkaur in December 1704, with the Singhs who stood beside them against a far larger Mughal force.",
+    "Sahibzada Baba Ajit Singh Ji and Sahibzada Baba Jujhar Singh Ji, the elder sons of Guru Gobind Singh Ji, fell fighting at Chamkaur in December 1704, with the Singhs who stood beside them against a far larger Mughal force.",
   ],
   [
     /chhote sahibzade|mata gujri/i,
-    "Sahibzada Zorawar Singh and Sahibzada Fateh Singh, aged nine and six, were bricked alive at Sirhind on the orders of its governor, Wazir Khan, after refusing to give up their faith. Their grandmother, Mata Gujri Ji, passed away in the cold tower where they were held.",
+    "Sahibzada Baba Zorawar Singh Ji and Sahibzada Baba Fateh Singh Ji, aged nine and six, were bricked alive at Sirhind on the orders of its governor, Wazir Khan, after refusing to give up their faith. Their grandmother, Mata Gujri Ji, passed away in the cold tower where they were held.",
   ],
   [
     /parivar vichhora/i,

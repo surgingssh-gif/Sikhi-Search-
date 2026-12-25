@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Link, router, type Href } from "expo-router";
-import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react";
 import { Linking, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { articleHref } from "@/components/Magazine";
 import { Text } from "@/components/Text";
@@ -14,6 +14,7 @@ import {
   CALENDAR_SYSTEMS,
   dayContents,
   dayMonth,
+  eventOf,
   ERAS,
   eraOf,
   feedUrl,
@@ -28,6 +29,7 @@ import {
   nanakshahiDate,
   observanceIcs,
   observancesBetween,
+  observedOn,
   openGoogle,
   parseDate,
   saveIcs,
@@ -37,6 +39,7 @@ import {
   upcoming,
   useArchive,
 } from "@/lib/calendar-explorer";
+import { WHY_DATES_DIFFER } from "@/lib/history";
 import { nextOccurrence, useSavedDates } from "@/lib/saved-dates";
 import { HISTORY_EVENTS, wikipediaUrl } from "@ask-sikhi/core/history";
 import { useTheme } from "@/theme/theme";
@@ -204,9 +207,30 @@ function byDay(from: string, to: string): Map<string, CalendarEvent[]> {
   return days;
 }
 
+/** Whether the SGPC calendar marks an event this year with an observance of its own, which stands for it on the calendar. */
+const markedElsewhere = (eventId: string, d: string) => observedOn(eventId, d) !== null;
+
+/** When an observance's event happened, where that isn't the day the SGPC marks it. */
+function historicalDate(e: CalendarEvent): string | null {
+  const event = HISTORY_EVENTS.find((h) => h.id === eventOf(e.id));
+  return event && event.date.slice(5) !== e.date.slice(5) ? event.date : null;
+}
+
+/** The historical date beside an observance, or the SGPC's day beside a historical one, and why they differ. */
+function OtherDate({ children }: { children: string }) {
+  return (
+    <Text variant="small" color="inkSoft">
+      {children}{" "}
+      <Link href={WHY_DATES_DIFFER}>
+        <Text variant="small" color="accentInk">Why dates differ ›</Text>
+      </Link>
+    </Text>
+  );
+}
+
 function dayLabel(d: string, events: CalendarEvent[]): string {
   const ns = nanakshahiDate(d);
-  return [longDay(d), ns ? `${ns.label} Nanakshahi` : null, ...events.map((e) => e.en), ...historyOnDay(d).map((h) => `${h.date.slice(0, 4)}: ${h.title}`)].filter(Boolean).join(". ");
+  return [longDay(d), ns ? `${ns.label} Nanakshahi` : null, ...events.map((e) => e.en), ...historyOnDay(d).filter((h) => !markedElsewhere(h.id, d)).map((h) => `${h.date.slice(0, 4)}: ${h.title}`)].filter(Boolean).join(". ");
 }
 
 /** The big calendar: a box for each day, with its painting on the major ones. */
@@ -230,7 +254,7 @@ export function MonthGrid({ date, today, onSelect }: { date: string; today: stri
           {week.map((d) => {
             const inMonth = Number(d.slice(5, 7)) === m;
             const events = days.get(d) ?? [];
-            const hist = historyOnDay(d);
+            const hist = historyOnDay(d).filter((h) => !markedElsewhere(h.id, d));
             const big = inMonth ? events.find((e) => e.major) : undefined;
             const isToday = d === today;
             const names = [...events.map((e) => shortName(e)), ...hist.map((h) => `${h.date.slice(0, 4)}: ${h.title}`)];
@@ -304,7 +328,7 @@ export function SmallMonth({ y, m, date, today, onSelect, cell }: { y: number; m
             const events = days.get(d) ?? [];
             const big = events.some((e) => e.major);
             const on = d === (roomy ? date : today);
-            const marked = events.length > 0 || historyOnDay(d).length > 0;
+            const marked = events.length > 0 || historyOnDay(d).some((h) => !markedElsewhere(h.id, d));
             const ink = on ? colors.onAccent : big || d === today ? colors.accentInk : colors.ink;
             return (
               <Pressable key={d} onPress={() => onSelect(d)} accessibilityRole="button" accessibilityLabel={dayLabel(d, events)} accessibilityState={{ selected: d === date }} style={{ flex: 1, height: cell, borderRadius: 3, alignItems: "center", justifyContent: "center", gap: 2, backgroundColor: on ? colors.accent : big ? colors.accentWash : "transparent" }}>
@@ -469,6 +493,7 @@ export function DayPanel({ date, today, onDate }: { date: string; today: string;
               <Text style={{ fontFamily: FONT.headline, fontSize: e.major ? 23 : 20, lineHeight: e.major ? 29 : 26, color: colors.ink }}>{e.en}</Text>
               {e.category !== "sangrand" ? <Text style={{ fontFamily: FONT.gurmukhi, fontSize: 17, lineHeight: 28, color: colors.inkSoft }}>{e.pa}</Text> : null}
               <Text style={{ fontFamily: FONT.sans, fontSize: wide ? 16.5 : 15, lineHeight: wide ? 25 : 22.5, color: colors.inkSoft }}>{calendarNote(e)}</Text>
+              {historicalDate(e) ? <OtherDate>{`Historical date: ${longDay(historicalDate(e)!, false)}. This is the SGPC calendar's day.`}</OtherDate> : null}
               <SaveActions event={e} />
             </View>
             {e.major && wide ? <Image source={calendarArt(e)} style={{ width: 210, height: 210, borderRadius: 3, backgroundColor: colors.sunken }} contentFit="cover" contentPosition={calendarArtPosition(e)} accessible={false} /> : null}
@@ -478,7 +503,8 @@ export function DayPanel({ date, today, onDate }: { date: string; today: string;
           <View style={{ gap: 12 }}>
             {label("On this day in Sikh history")}
             {history.map((h) => (
-              <Link key={h.id} href={`/calendar/history/${h.id}` as Href} asChild>
+              <View key={h.id} style={{ gap: 4 }}>
+              <Link href={`/calendar/history/${h.id}` as Href} asChild>
                 <Pressable accessibilityRole="link">
                   <View style={{ flexDirection: "row", gap: 18 }}>
                     <Text style={{ fontFamily: FONT.display, fontSize: 23, lineHeight: 28, color: colors.accentInk, width: 58 }}>{h.date.slice(0, 4)}</Text>
@@ -489,6 +515,12 @@ export function DayPanel({ date, today, onDate }: { date: string; today: string;
                   </View>
                 </Pressable>
               </Link>
+              {(observedOn(h.id, date) ?? date) !== date ? (
+                <View style={{ paddingLeft: 76 }}>
+                  <OtherDate>{`This is the historical date. The SGPC calendar marks it on ${longDay(observedOn(h.id, date)!)}.`}</OtherDate>
+                </View>
+              ) : null}
+              </View>
             ))}
           </View>
         ) : null}
@@ -596,14 +628,22 @@ export function Eras() {
 
 // ——— Where the dates come from ———
 
-export function AboutDates() {
+export function AboutDates({ explain = false }: { explain?: boolean }) {
   const { colors } = useTheme();
   const wide = useWindowDimensions().width >= 900;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(explain);
+  const box = useRef<ComponentRef<typeof View>>(null);
+  // "Why dates differ" links from other pages open this and bring it into view.
+  useEffect(() => {
+    if (!explain) return;
+    setOpen(true);
+    const t = setTimeout(() => (box.current as unknown as HTMLElement | null)?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 400);
+    return () => clearTimeout(t);
+  }, [explain]);
   const feed = feedUrl();
   const { from, to } = jantriRange();
   return (
-    <View style={{ gap: SPACE.lg, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: SPACE.lg }}>
+    <View ref={box} style={{ gap: SPACE.lg, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: SPACE.lg }}>
       <Text variant="small" color="inkSoft" style={{ maxWidth: 820 }}>
         These dates come from the SGPC&apos;s printed Nanakshahi calendar, {longDay(from, false)} to {longDay(to, false)}. Your gurdwara may mark a day on a different date, because not everyone follows the same calendar.
       </Text>
@@ -624,7 +664,7 @@ export function AboutDates() {
             ))}
           </View>
           <Text variant="small" color="inkSoft">{METHOD.jantri}</Text>
-          <Text variant="small" color="inkSoft">History anniversaries are the everyday (Gregorian) dates on which events happened, each checked against its cited source before it is added. They are not religious observances.</Text>
+          <Text variant="small" color="inkSoft">History anniversaries are the everyday (Gregorian) dates on which events happened, each checked against its cited source before it is added. They are not religious observances. Where the SGPC calendar marks the same event, Sikhe goes by the SGPC's day and gives the other as the historical date.</Text>
         </View>
       ) : null}
     </View>

@@ -28,6 +28,11 @@ are not religious observances: Guru Nanak Dev Ji's birth (15 April 1469) is
 shown as a history anniversary, while his Gurpurab is the Katak Puranmashi
 date in the Jantri.
 
+Where an event has both dates, the SGPC's day is used everywhere: the front
+page, the calendar, reminders and saved days. The other is labelled the
+historical date, with a link to "Why dates differ". The pairs are listed in
+`packages/core/src/calendar/observed.ts`.
+
 ## Adding a year of the Jantri
 
 When the SGPC publishes a new Jantri, regenerate `jantri-data.ts` from the

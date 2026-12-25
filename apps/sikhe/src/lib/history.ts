@@ -79,3 +79,9 @@ export function anniversaryLabel(e: { date: string; daysAway: number; yearsAgo: 
         new Date(new Date(`${today}T12:00:00`).getTime() + e.daysAway * 86_400_000).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
   return `${day} · ${e.yearsAgo} years ago`;
 }
+
+/** The explainer at the foot of the Calendar, opened. */
+export const WHY_DATES_DIFFER = "/calendar?why=dates" as const;
+
+/** "Dec 26, 1704". */
+export const shortDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });

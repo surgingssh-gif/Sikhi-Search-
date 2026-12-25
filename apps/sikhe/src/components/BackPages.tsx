@@ -1,14 +1,15 @@
 import { Image } from "expo-image";
-import { router, type Href } from "expo-router";
+import { Link, router, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Image as RNImage, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import type { CalendarEvent, DatedHistoryEvent } from "@/lib/api";
 import { useCalendar, useHistoryAround, useHukamnama } from "@/lib/api";
 import { calendarArt } from "@/lib/calendar-art";
 import { calendarNote } from "@/lib/calendar-notes";
-import { useArticle } from "@/lib/history";
+import { shortDate, useArticle, WHY_DATES_DIFFER } from "@/lib/history";
 import { englishOf, openingLines } from "@/lib/shabad";
 import type { Verse } from "@ask-sikhi/core";
+import { OBSERVED_AS } from "@ask-sikhi/core/calendar";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
 import { Text } from "./Text";
@@ -226,8 +227,8 @@ function HistoryCard({ event, today, topHeight }: { event: DatedHistoryEvent; to
         {event.summary}
       </Text>
       <View style={{ flex: 1 }} />
-      <Text variant="meta" color="inkFaint" numberOfLines={1}>
-        {day}
+      <Text variant="meta" color="inkFaint" numberOfLines={2}>
+        {event.observed ? `${day} (SGPC) · historical date ${shortDate(event.date)}` : day}
       </Text>
     </Shell>
   );
@@ -243,7 +244,9 @@ export function SikhWeek({ today }: { today: string }) {
   const { data: calendar } = useCalendar(today, 45);
   const { data: history } = useHistoryAround(today, 0, 6);
   const days = (calendar?.events ?? []).filter((e) => e.date >= today && (e.date === today || e.major || e.category === "sangrand")).slice(0, 3);
-  const past = history?.events[0];
+  // An event one of the day cards already shows isn't told twice.
+  const shown = new Set(days.map((e) => e.id));
+  const past = history?.events.find((e) => !shown.has(OBSERVED_AS[e.id] ?? "")) ?? history?.events[0];
   const gap = compact ? SPACE.sm : SPACE.md;
 
   const hukam = <HukamnamaCard fill={wide} topHeight={topHeight} />;
@@ -278,7 +281,10 @@ export function SikhWeek({ today }: { today: string }) {
         </View>
       )}
       <Text variant="meta" color="inkFaint">
-        Paintings of the coming days: classical Sikh art from Wikimedia Commons.
+        Paintings of the coming days: classical Sikh art from Wikimedia Commons. Days follow the SGPC calendar.{" "}
+        <Link href={WHY_DATES_DIFFER}>
+          <Text variant="meta" color="accentInk">Why dates differ ›</Text>
+        </Link>
       </Text>
     </View>
   );

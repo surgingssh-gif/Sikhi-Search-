@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { eventsAround, HISTORY_EVENTS, type HistoryEvent } from "../src";
+import { eventsAround, HISTORY_EVENTS, OBSERVED_AS, observedOn, type HistoryEvent } from "../src";
+import { JANTRI_EVENTS } from "../src/calendar/jantri-data";
 
 const event = (id: string, date: string): HistoryEvent => ({ id, date, title: id, summary: "", wiki: id, tags: [] });
 
@@ -30,5 +31,31 @@ describe("eventsAround", () => {
       expect(Number.isNaN(Date.parse(e.date))).toBe(false);
       expect(e.summary.length).toBeGreaterThan(20);
     }
+  });
+});
+
+describe("dates the SGPC calendar also marks", () => {
+  it("names real events and real observances", () => {
+    const ids = new Set(HISTORY_EVENTS.map((e) => e.id));
+    const days = new Set(JANTRI_EVENTS.map((e) => e.id));
+    for (const [event, observance] of Object.entries(OBSERVED_AS)) {
+      expect(ids, event).toContain(event);
+      expect(days, observance).toContain(observance);
+    }
+  });
+
+  it("goes by the SGPC's day and keeps the historical date", () => {
+    const around = eventsAround("2026-12-24", 7, 7);
+    const chhote = around.filter((e) => e.id === "chhote-sahibzade");
+    expect(chhote.map((e) => [e.daysAway, e.observed, e.date])).toEqual([[4, "2026-12-28", "1704-12-26"]]);
+    const chamkaur = around.filter((e) => e.id === "battle-of-chamkaur");
+    expect(chamkaur.map((e) => [e.daysAway, e.observed])).toEqual([[-1, "2026-12-23"]]);
+  });
+
+  it("follows a day across New Year, and uses the historical day in years not printed", () => {
+    expect(observedOn("guru-gobind-singh-born", "2026-12-22")).toBe("2027-01-15");
+    expect(observedOn("guru-gobind-singh-born", "2025-12-22")).toBe("2025-12-27");
+    expect(observedOn("chhote-sahibzade", "2031-12-26")).toBeNull();
+    expect(eventsAround("2031-12-26", 0, 0).map((e) => [e.id, e.observed])).toEqual([["chhote-sahibzade", null]]);
   });
 });

@@ -25,7 +25,7 @@ export interface PageMeta {
   article?: { published: string; section: string };
   /** The address search engines should use instead, for pages that only forward to another. */
   canonical?: string;
-  /** Never listed in search engines, even after launch: accounts, moderation, writing a post. */
+  /** Never listed in search engines, even after launch: accounts, settings, moderation, writing a post. */
   hidden?: boolean;
 }
 
@@ -51,8 +51,9 @@ export const STATIC_PAGES: PageMeta[] = [
   { path: "/discussions", title: "Discussions", description: "Sikhs talking about the news, Sikhi, history and life in the diaspora. Anyone can read; sign in to take part." },
   { path: "/discussions/topics", title: "Discussion Topics", description: "Every topic people are discussing on Sikhe, from Sikhi and Punjab to politics, history and culture." },
   { path: "/discussions/new", title: "Start a Discussion", description: "Start a discussion on Sikhe.", hidden: true },
-  { path: "/article", title: "Sikh History Article", description: "An article on Sikh history, read on Sikhe with its source." },
-  { path: "/settings", title: "Settings", description: "How Sikhe looks and reads on this device." },
+  // One address for every Wikipedia article read here, so there is nothing of its own to list.
+  { path: "/article", title: "Sikh History Article", description: "An article on Sikh history, read on Sikhe with its source.", hidden: true },
+  { path: "/settings", title: "Settings", description: "How Sikhe looks and reads on this device.", hidden: true },
   { path: "/account", title: "Your Account", description: "Sign in to Sikhe, or manage your profile, saved pages and notifications.", hidden: true },
   { path: "/admin", title: "Moderation", description: "For Sikhe's moderators.", hidden: true },
   // Addresses that only open another page.
@@ -139,13 +140,16 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 export const DEFAULT_IMAGE = "/og-default.png";
 
 /** The tags for one page. Without `address`, for the page any unknown address gets, no address is claimed. */
-export function headTags(meta: PageMeta, { site = SITE_URL, address = true }: { site?: string; address?: boolean } = {}): string {
+export function headTags(meta: PageMeta, { site = SITE_URL, address = true, launched = false }: { site?: string; address?: boolean; launched?: boolean } = {}): string {
   const url = `${site}${meta.canonical ?? meta.path}`;
   const image = `${site}${meta.image ?? DEFAULT_IMAGE}`;
   const alt = meta.image ? (meta.imageAlt ?? meta.title) : "Sikhe, news of the Sikh kaum";
   const name = (n: string, v: string) => `<meta name="${n}" content="${esc(v)}">`;
   const prop = (n: string, v: string) => `<meta property="${n}" content="${esc(v)}">`;
+  // Before launch nothing is listed; after it, everything but the private pages and wrong addresses.
+  const listed = launched && address && !meta.hidden;
   return [
+    ...(listed ? [] : [name("robots", launched ? "noindex" : "noindex, nofollow")]),
     `<title>${esc(tabTitle(meta.title))}</title>`,
     name("description", meta.description),
     ...(address ? [`<link rel="canonical" href="${esc(url)}">`] : []),
@@ -167,12 +171,28 @@ export function headTags(meta: PageMeta, { site = SITE_URL, address = true }: { 
   ].join("\n    ");
 }
 
+/** What apps send to fetch a link's preview. They are let in before launch, or a shared link would show nothing. */
+const PREVIEW_BOTS = ["facebookexternalhit", "Facebot", "WhatsApp", "Twitterbot", "LinkedInBot", "Slackbot", "Slackbot-LinkExpanding", "Slack-ImgProxy", "TelegramBot", "Discordbot"];
+
+export function robotsTxt(launched: boolean, site = SITE_URL): string {
+  if (launched) return `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`;
+  return `# Not launched yet: only link previews are allowed.\n${PREVIEW_BOTS.map((b) => `User-agent: ${b}\n`).join("")}Allow: /\n\nUser-agent: *\nDisallow: /\n`;
+}
+
+/** Every page search engines may list. */
+export function sitemap(pages: PageMeta[], site = SITE_URL): string {
+  const urls = pages
+    .filter((p) => !p.hidden && !p.canonical)
+    .map((p) => `  <url><loc>${esc(`${site}${p.path}`)}</loc>${p.article ? `<lastmod>${esc(p.article.published)}</lastmod>` : ""}</url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+}
+
 const START = "<!-- page -->";
 const END = "<!-- /page -->";
 
 /** The app's HTML with one page's tags in its head. Safe to run on a page that already has some. */
 export function withHead(html: string, tags: string): string {
-  const bare = html.replace(new RegExp(`\\s*${START}[\\s\\S]*?${END}`), "").replace(/\s*<title>[\s\S]*?<\/title>/, "");
+  const bare = html.replace(new RegExp(`\\s*${START}[\\s\\S]*?${END}`), "").replace(/\s*<title>[\s\S]*?<\/title>/, "").replace(/<meta name="robots"[^>]*>/g, "");
   if (!/<meta name="viewport"[^>]*>/.test(bare)) throw new Error("The app's HTML has no viewport tag to put the page's tags after");
   // A function, so a "$" in a headline is only a "$".
   return bare.replace(/<meta name="viewport"[^>]*>/, (m) => `${m}\n    ${START}\n    ${tags}\n    ${END}`);

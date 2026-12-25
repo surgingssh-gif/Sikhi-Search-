@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HISTORY_EVENTS } from "../src/history/events";
-import { angMeta, articleMeta, eventMeta, headTags, issueMeta, shorten, STATIC_PAGES, tabTitle, titleOfPath, withHead } from "../src/site";
+import { angMeta, articleMeta, eventMeta, headTags, issueMeta, robotsTxt, shorten, sitemap, STATIC_PAGES, tabTitle, titleOfPath, withHead } from "../src/site";
 import type { EditionArticle } from "../src";
 
 const SHELL = `<head><meta name="robots" content="noindex, nofollow">
@@ -39,6 +39,27 @@ describe("page titles and previews", () => {
     expect(titleOfPath("/ang/12")).toBe("Ang 12, Sri Guru Granth Sahib Ji | Sikhe");
     expect(titleOfPath("/issue/2026-12-24")).toBe(tabTitle(issueMeta({ date: "2026-12-24", articles: [] }).title));
     expect(titleOfPath("/issue/2026-12-24/a-story")).toBeNull();
+  });
+
+  it("keeps the site out of search engines until it is launched", () => {
+    const page = STATIC_PAGES[0]!;
+    const shell = SHELL.replace(/<meta name="robots"[^>]*>/, "");
+    expect(withHead(shell, headTags(page))).toContain('content="noindex, nofollow"');
+    expect(robotsTxt(false)).toMatch(/User-agent: \*\nDisallow: \/\n$/);
+    expect(robotsTxt(false)).toMatch(/User-agent: Twitterbot\n[\s\S]*Allow: \//);
+    const live = withHead(withHead(shell, headTags(page)), headTags(page, { launched: true }));
+    expect(live).not.toContain("noindex");
+    expect(robotsTxt(true)).not.toContain("Disallow");
+    expect(robotsTxt(true)).toContain("Sitemap: https://sikhe.org/sitemap.xml");
+  });
+
+  it("never lists private pages, wrong addresses or forwarding ones", () => {
+    const account = STATIC_PAGES.find((p) => p.path === "/account")!;
+    expect(headTags(account, { launched: true })).toContain('content="noindex"');
+    expect(headTags(STATIC_PAGES[0]!, { launched: true, address: false })).toContain("noindex");
+    const map = sitemap(STATIC_PAGES);
+    expect(map).toContain("<loc>https://sikhe.org/week</loc>");
+    expect(map).not.toMatch(/account|admin|settings|gurbani/);
   });
 
   it("shortens at a word", () => {

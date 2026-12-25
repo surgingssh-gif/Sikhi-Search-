@@ -106,7 +106,7 @@ In the published site (`EXPO_PUBLIC_STATIC=1`) the app answers its own API reque
 
 Setup, once: add the Anthropic key as the repository secret `ANTHROPIC_API_KEY`, and for illustrations the OpenAI key as `OPENAI_API_KEY` (locally, `sh scripts/set-openai-key.sh`) (Settings > Secrets and variables > Actions), set Settings > Pages > Source to **GitHub Actions**, then run the workflow from the Actions tab. Pages on a private repository needs GitHub Pro.
 
-The site is marked `noindex`, so it stays out of search engines until launch. Before a public launch, check BaniDB's terms for showing translations, and whether showing a story's opening paragraphs in previews is acceptable.
+The site stays out of search engines until launch: `robots.txt` blocks them and every page says `noindex`. To launch, set the GitHub repository variable `SITE_LAUNCHED` to `true` (Settings, Secrets and variables, Actions, Variables) and run the site workflow; that lifts both and publishes `sitemap.xml`. Delete the variable to go back. Before a public launch, check BaniDB's terms for showing translations, and whether showing a story's opening paragraphs in previews is acceptable.
 
 ## API (v1)
 

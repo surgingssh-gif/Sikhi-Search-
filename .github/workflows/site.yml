@@ -85,12 +85,7 @@ jobs:
 
       - name: Build the website
         if: steps.site-cache.outputs.cache-hit != 'true'
-        run: |
-          npm run build:web
-          # Kept out of search engines until launch.
-          sed -i 's|<head>|<head><meta name="robots" content="noindex, nofollow">|' apps/sikhe/dist/index.html
-          # Pages has no rewrites; serving the app for unknown paths makes links like /news work.
-          cp apps/sikhe/dist/index.html apps/sikhe/dist/404.html
+        run: npm run build:web
 
       # What earlier runs worked out (ratings, summaries, links), so each story is only paid for once.
       - name: Restore the news memory
@@ -122,8 +117,12 @@ jobs:
           rm -rf apps/sikhe/dist/data
           npx tsx scripts/build-news.ts apps/sikhe/dist/data .news-memory.json .editions
 
-      # Each page's own title, description and link preview, in its HTML.
+      # Each page's own title, description and link preview, in its HTML; and whether search engines may list the
+      # site. They may not until the repository variable SITE_LAUNCHED is "true" (Settings > Secrets and variables >
+      # Actions > Variables).
       - name: Write a page for every address
+        env:
+          SITE_LAUNCHED: ${{ vars.SITE_LAUNCHED }}
         run: npx tsx scripts/build-pages.ts apps/sikhe/dist .editions
 
       - name: Save the back issues

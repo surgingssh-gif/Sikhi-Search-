@@ -4,6 +4,10 @@
  * and the like read a page without running it. Every file opens the same app.
  * Runs after build-news.ts, which has just put the issues into the site.
  *
+ * It also writes robots.txt and, once launched, sitemap.xml. One setting
+ * decides: SITE_LAUNCHED=true lets search engines list the site. Anything
+ * else keeps it out, with "noindex" on every page.
+ *
  * Usage: tsx scripts/build-pages.ts <dist folder> [editions folder]
  */
 import { createHash } from "node:crypto";
@@ -21,6 +25,8 @@ import {
   issueMeta,
   LAST_ANG,
   pictureOf,
+  robotsTxt,
+  sitemap,
   STATIC_PAGES,
   topicMeta,
   withHead,
@@ -76,7 +82,7 @@ async function discussionPages(): Promise<PageMeta[]> {
   }
 }
 
-export async function buildPages(dist: string, editionsDir: string): Promise<PageMeta[]> {
+export async function buildPages(dist: string, editionsDir: string, launched = false): Promise<PageMeta[]> {
   const shell = await readFile(path.join(dist, "index.html"), "utf8");
   // The dist folder may be a reused build: pages from the last run go first, so one that is gone doesn't linger.
   for (const dir of ["issue", "calendar", "discussions", "ang"]) await rm(path.join(dist, dir), { recursive: true, force: true });
@@ -98,7 +104,7 @@ export async function buildPages(dist: string, editionsDir: string): Promise<Pag
 
   for (const page of pages) {
     if (!/^\/[\w\-./]*$/.test(page.path) || page.path.includes("..")) throw new Error(`Not a page address: ${page.path}`);
-    const html = withHead(shell, headTags(page));
+    const html = withHead(shell, headTags(page, { launched }));
     if (page.path === "/") {
       await writeFile(path.join(dist, "index.html"), html);
       continue;
@@ -115,7 +121,10 @@ export async function buildPages(dist: string, editionsDir: string): Promise<Pag
   }
   // Any other address opens the app too: one it knows, such as a new discussion, or its page for a wrong one.
   const { title, description } = STATIC_PAGES[0]!;
-  await writeFile(path.join(dist, "404.html"), withHead(shell, headTags({ path: "/", title, description }, { address: false })));
+  await writeFile(path.join(dist, "404.html"), withHead(shell, headTags({ path: "/", title, description }, { address: false, launched })));
+  await writeFile(path.join(dist, "robots.txt"), robotsTxt(launched));
+  await rm(path.join(dist, "sitemap.xml"), { force: true });
+  if (launched) await writeFile(path.join(dist, "sitemap.xml"), sitemap(pages));
   return pages;
 }
 
@@ -125,6 +134,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error("Usage: tsx scripts/build-pages.ts <dist folder> [editions folder]");
     process.exit(1);
   }
-  const pages = await buildPages(dist, editionsDir);
+  const launched = process.env.SITE_LAUNCHED === "true";
+  const pages = await buildPages(dist, editionsDir, launched);
+  console.log(launched ? "Launched: search engines may list the site." : "Not launched: search engines are kept out (SITE_LAUNCHED isn't \"true\").");
   console.log(`${pages.length} pages written, ${pages.filter((p) => p.image).length} with their own preview picture.`);
 }

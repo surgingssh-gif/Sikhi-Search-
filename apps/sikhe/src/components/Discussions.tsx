@@ -7,7 +7,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Link, router, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Linking, Pressable, StyleSheet, TextInput, View, type TextStyle } from "react-native";
+import { Pressable, StyleSheet, TextInput, View, type TextStyle } from "react-native";
+import { external } from "@/lib/external";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
 import {
@@ -82,7 +83,7 @@ export function PostBody({ text, size = 15.5 }: { text: string; size?: number })
         <Text key={n} style={style} selectable>
           {linkify(para).map((part, i) =>
             part.href ? (
-              <Text key={i} style={{ ...style, color: colors.accentInk, textDecorationLine: "underline" }} accessibilityRole="link" onPress={() => Linking.openURL(part.href!)}>
+              <Text key={i} style={{ ...style, color: colors.accentInk, textDecorationLine: "underline" }} {...external(part.href)}>
                 {part.text}
               </Text>
             ) : (

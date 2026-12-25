@@ -84,7 +84,7 @@ function Topic({ id }: { id: string }) {
           {side ? null : <QuietAction label="‹ Discussions" onPress={() => router.push("/discussions")} />}
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
             <View style={{ flexGrow: 1, flexShrink: 1, minWidth: narrow ? "100%" : 0, gap: 2 }}>
-              <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 23 : 26, lineHeight: narrow ? 29 : 33, color: colors.ink }}>{t.name}</Text>
+              <Text level={1} style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 23 : 26, lineHeight: narrow ? 29 : 33, color: colors.ink }}>{t.name}</Text>
               <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12.5, lineHeight: 17, color: colors.inkFaint }}>{categoryName(t.category)}  ·  {t.member_count ? count(t.member_count, "member", "members") : count(t.discussion_count, "discussion", "discussions")}</Text>
             </View>
             <JoinButton id={t.id} name={t.name} joined={joined} />

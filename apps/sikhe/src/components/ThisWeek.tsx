@@ -253,7 +253,7 @@ export function ThisWeek() {
         </View>
       </View>
       <View style={{ gap: 2 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 26, lineHeight: 33, color: colors.ink }}>{searching ? "Past news" : "This Week"}</Text>
+        <Text level={1} style={{ fontFamily: FONT.serifBold, fontSize: 26, lineHeight: 33, color: colors.ink }}>{searching ? "Past news" : "This Week"}</Text>
         <Text style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 20, color: colors.inkSoft }}>
           {searching ? `Everything Sikhe has published${first ? ` since ${shortDay(first)}` : ""}` : `The news that mattered most${week.data ? `, ${shortDay(week.data.from)} to ${shortDay(week.data.to)}` : ""}`}
         </Text>

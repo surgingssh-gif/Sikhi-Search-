@@ -9,6 +9,7 @@ import { Text } from "@/components/Text";
 import { localDate } from "@/lib/api";
 import { ERAS, eraOf, keywords, longDay, OBSERVED_AS, openGoogle, saveIcs, singleIcs, useArchive, type ArchiveEntry } from "@/lib/calendar-explorer";
 import { useArticle, WHY_DATES_DIFFER } from "@/lib/history";
+import { external } from "@/lib/external";
 import { useSavedDates } from "@/lib/saved-dates";
 import { HISTORY_EVENTS } from "@ask-sikhi/core/history";
 import { useTheme } from "@/theme/theme";
@@ -57,12 +58,12 @@ export default function HistoryEventScreen() {
   const page: PageRef = { key: eventKey(event.id), title: event.title, kicker: "History" };
 
   return (
-    <Screen masthead title="Sikh history" kicker={era.name}>
+    <Screen masthead section title="Sikh history" kicker={era.name}>
       <View style={{ flexDirection: wide ? "row" : "column", gap: 40 }}>
         <View style={{ flex: 1.6, gap: SPACE.lg }}>
           <View style={{ gap: SPACE.sm }}>
             <Text style={{ fontFamily: FONT.display, fontSize: wide ? 64 : 44, lineHeight: wide ? 66 : 48, letterSpacing: -1.5, color: colors.accentInk }}>{event.date.slice(0, 4)}</Text>
-            <Text style={{ fontFamily: FONT.headline, fontSize: wide ? 32 : 25, lineHeight: wide ? 38 : 31, color: colors.ink }} accessibilityRole="header">
+            <Text style={{ fontFamily: FONT.headline, fontSize: wide ? 32 : 25, lineHeight: wide ? 38 : 31, color: colors.ink }} level={1}>
               {event.title}
             </Text>
             <Text variant="meta" color="inkSoft">
@@ -97,7 +98,7 @@ export default function HistoryEventScreen() {
           </View>
           <View style={{ gap: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.sm }}>
             <Text variant="label" color="inkFaint">Source</Text>
-            <TextAction label={`“${event.wiki}”, Wikipedia ›`} onPress={() => Linking.openURL(wiki(event.wiki))} />
+            <Text variant="small" color="accentInk" {...external(wiki(event.wiki))}>{`“${event.wiki}”, Wikipedia ›`}</Text>
             <Text variant="meta" color="inkFaint">The date was checked against this source before it was added. Dates are Gregorian; where an observance is kept on a lunar date, the calendar shows it separately.</Text>
           </View>
 

@@ -49,7 +49,7 @@ export function ForumTitle({ title, note, right }: { title: string; note?: strin
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: SPACE.md }}>
       <View style={{ flexShrink: 1 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 26, lineHeight: 33, color: colors.ink }}>{title}</Text>
+        <Text level={1} style={{ fontFamily: FONT.serifBold, fontSize: 26, lineHeight: 33, color: colors.ink }}>{title}</Text>
         {note ? <Text style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 20, color: colors.inkSoft }}>{note}</Text> : null}
       </View>
       {right}

@@ -1,10 +1,10 @@
 import { Image } from "expo-image";
 import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import { useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextStyle, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextStyle, type ViewStyle } from "react-native";
 import { editionFileUrl, useEarlierEditions, useEditions, useNews, type Edition, type EditionArt, type EditionArticle, type EditionBrief, type EditionParagraph, type EditionSource } from "@/lib/api";
 import { showsArt, GOVERNMENT_LINE, readerInterest } from "@ask-sikhi/core/rules";
-import { openStory } from "@/lib/stories";
+import { external } from "@/lib/external";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
 import { outletName } from "./StoryCard";
@@ -100,7 +100,7 @@ function Picture({ picture, bare = false, aspect }: { picture: PictureOf | null;
       {!bare && kind !== "map" && (
         <Text style={{ fontFamily: FONT.sans, fontSize: 11, lineHeight: 15, color: colors.inkFaint }}>
           {art.caption}{" "}
-          {picture.href ? <Text accessibilityRole="link" onPress={() => void Linking.openURL(picture.href!)} style={{ fontFamily: FONT.sans, fontSize: 11, lineHeight: 15, color: colors.inkFaint, textDecorationLine: "underline" }}>{picture.credit}</Text> : picture.credit}
+          {picture.href ? <Text {...external(picture.href)} style={{ fontFamily: FONT.sans, fontSize: 11, lineHeight: 15, color: colors.inkFaint, textDecorationLine: "underline" }}>{picture.credit}</Text> : picture.credit}
         </Text>
       )}
       {!bare && kind === "map" && (
@@ -351,7 +351,7 @@ function StoryRow({ edition, article, art, wide }: { edition: Edition; article: 
         <Link href={articleHref(edition.date, article.slug)} asChild>
           <Pressable accessibilityRole="link">
             {(state) => (
-              <Text accessibilityRole="header" style={{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * 1.22), letterSpacing: -0.12, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={2}>
+              <Text level={3} style={{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * 1.22), letterSpacing: -0.12, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={2}>
                 {article.headline}
               </Text>
             )}
@@ -415,11 +415,11 @@ export function FrontPicture({ image, aspect, artTop }: { image: NonNullable<Fro
 }
 
 
-function Headline({ article, size, hovered, lines = 4 }: { article: EditionArticle; size: number; hovered: boolean; lines?: number }) {
+function Headline({ article, size, hovered, lines = 4, level = 3 }: { article: EditionArticle; size: number; hovered: boolean; lines?: number; level?: 2 | 3 }) {
   const { colors } = useTheme();
   const big = size >= 30;
   return (
-    <Text accessibilityRole="header" numberOfLines={lines} style={[{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * (big ? 1.1 : 1.22)), letterSpacing: big ? -0.022 * size : -0.12, color: colors.ink, textDecorationLine: hovered ? "underline" : "none", textDecorationColor: colors.inkFaint }, BALANCE]}>
+    <Text level={level} numberOfLines={lines} style={[{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * (big ? 1.1 : 1.22)), letterSpacing: big ? -0.022 * size : -0.12, color: colors.ink, textDecorationLine: hovered ? "underline" : "none", textDecorationColor: colors.inkFaint }, BALANCE]}>
       {article.headline}
     </Text>
   );
@@ -509,7 +509,7 @@ function LeadStory({ story, art, narrow }: { story: FrontStory; art: Art; narrow
           <>
             {image ? <FrontPicture image={image} aspect={narrow ? 2.1 : 2.9} /> : null}
             <Kicker article={article} art={art} />
-            <Headline article={article} size={narrow ? 23 : 21} hovered={hovered} lines={3} />
+            <Headline level={2} article={article} size={narrow ? 23 : 21} hovered={hovered} lines={3} />
             <Text numberOfLines={narrow ? 3 : 2} style={{ fontFamily: FONT.displayItalic, fontSize: narrow ? 15 : 14.5, lineHeight: narrow ? 22 : 20, color: colors.inkSoft }}>
               {clampWords(article.dek, narrow ? 30 : 24)}
             </Text>
@@ -539,7 +539,7 @@ function SideStory({ story, art, wide }: { story: FrontStory; art: Art; wide: bo
           ) : null}
           <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
             <Kicker article={article} art={art} />
-            <Headline article={article} size={wide ? 17 : 16.5} hovered={hovered} lines={wide ? 3 : 4} />
+            <Headline level={2} article={article} size={wide ? 17 : 16.5} hovered={hovered} lines={wide ? 3 : 4} />
             {wide ? (
               <Text numberOfLines={2} style={{ fontFamily: FONT.serif, fontSize: 14, lineHeight: 19.5, color: colors.inkSoft }}>
                 {clampWords(article.dek, 18)}
@@ -729,7 +729,7 @@ function NewsBox({ label, items, more, picture = false }: { label: string; items
   if (!lead) return null;
   return (
     <View style={[boxed(colors, false), { gap: SPACE.md }]}>
-      <Text accessibilityRole="header" style={{ fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.9, textTransform: "uppercase", color: colors.accentInk }}>{label}</Text>
+      <Text level={3} style={{ fontFamily: FONT.sansBold, fontSize: 12, letterSpacing: 0.9, textTransform: "uppercase", color: colors.accentInk }}>{label}</Text>
       <DeskLead piece={lead.kind === "article" && !picture ? { ...lead, image: null } : lead} size={17} aspect={1.75} />
       {rest.map((p) => (
         <View key={pieceKey(p)} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.md }}>
@@ -1035,16 +1035,16 @@ function PieceLink({ piece, children, style }: { piece: Piece; children: (hovere
     );
   }
   return (
-    <Pressable accessibilityRole="link" onPress={() => openStory(piece.brief.source)} style={StyleSheet.flatten([{ gap: 7 }, style])}>
+    <Pressable {...external(piece.brief.source.url)} style={StyleSheet.flatten([{ gap: 7 }, style])}>
       {(state) => children(!!(state as { hovered?: boolean }).hovered)}
     </Pressable>
   );
 }
 
-function PieceHeadline({ piece, size, hovered, lines = 4 }: { piece: Piece; size: number; hovered: boolean; lines?: number }) {
+function PieceHeadline({ piece, size, hovered, lines = 4, level = 3 }: { piece: Piece; size: number; hovered: boolean; lines?: number; level?: 2 | 3 }) {
   const { colors } = useTheme();
   return (
-    <Text accessibilityRole="header" numberOfLines={lines} style={[{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * 1.24), letterSpacing: -0.12, color: colors.ink, textDecorationLine: hovered ? "underline" : "none", textDecorationColor: colors.inkFaint }, BALANCE]}>
+    <Text level={level} numberOfLines={lines} style={[{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * 1.24), letterSpacing: -0.12, color: colors.ink, textDecorationLine: hovered ? "underline" : "none", textDecorationColor: colors.inkFaint }, BALANCE]}>
       {piece.headline}
     </Text>
   );
@@ -1072,7 +1072,7 @@ function StoryCard({ edition, article, art, narrow, compact = false, variant }: 
                 </View>
               )}
               <Kicker article={article} art={art} />
-              <Text accessibilityRole="header" style={{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * (lead ? 1.12 : 1.22)), letterSpacing: lead ? -0.5 : -0.12, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={3}>
+              <Text level={3} style={{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * (lead ? 1.12 : 1.22)), letterSpacing: lead ? -0.5 : -0.12, color: colors.ink, textDecorationLine: (state as { hovered?: boolean }).hovered ? "underline" : "none" }} numberOfLines={3}>
                 {article.headline}
               </Text>
               {(!side || !pictured) && (
@@ -1184,7 +1184,7 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
           <Text style={[label, { color: colors.inkFaint }]}>›</Text>
           <Text style={[label, { color: article.tone === "good" ? colors.accentInk : colors.danger }]}>{article.kicker}</Text>
         </View>
-        <Text accessibilityRole="header" style={[{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * 1.12), letterSpacing: narrow ? -0.3 : -0.8, color: colors.ink }, BALANCE]}>
+        <Text level={1} style={[{ fontFamily: FONT.headline, fontSize: size, lineHeight: Math.round(size * 1.12), letterSpacing: narrow ? -0.3 : -0.8, color: colors.ink }, BALANCE]}>
           {article.headline}
         </Text>
         <Text style={{ fontFamily: FONT.serif, fontSize: narrow ? 18 : 20.5, lineHeight: narrow ? 26 : 29, color: colors.inkSoft }}>{article.dek}</Text>
@@ -1220,7 +1220,7 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
           <Text style={[label, { color: colors.ink }]}>{`Sources  ·  ${article.sources.length}`}</Text>
           <View>
             {article.sources.map((src, n) => (
-              <Pressable key={src.id} accessibilityRole="link" onPress={() => openStory(src)} style={{ flexDirection: "row", gap: SPACE.md, paddingVertical: SPACE.sm }}>
+              <Pressable key={src.id} {...external(src.url)} style={{ flexDirection: "row", gap: SPACE.md, paddingVertical: SPACE.sm }}>
                 {(state) => (
                   <>
                     <Text style={{ fontFamily: FONT.sans, fontSize: 13, lineHeight: 19, color: colors.inkFaint, width: 18 }}>{`${n + 1}.`}</Text>
@@ -1238,7 +1238,7 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
             <View>
               <Text style={[label, { color: colors.ink }]}>The original document</Text>
               {article.documents.map((d) => (
-                <Pressable key={d.url} accessibilityRole="link" onPress={() => openStory(d)} style={{ paddingVertical: SPACE.sm }}>
+                <Pressable key={d.url} {...external(d.url)} style={{ paddingVertical: SPACE.sm }}>
                   <Text style={{ fontFamily: FONT.sans, fontSize: 13.5, lineHeight: 19, color: colors.accentInk }}>{`${d.title} (${new URL(d.url).hostname.replace(/^www\./, "")})`}</Text>
                 </Pressable>
               ))}
@@ -1529,7 +1529,7 @@ function PunjabFront({ categories, wide, narrow }: { categories: Category[]; ope
             {image ? <View style={narrow ? undefined : { flex: 1.35, minWidth: 0 }}><FrontPicture image={image} aspect={wide ? 2.5 : 2.1} artTop="9%" /></View> : null}
             <View style={[{ gap: SPACE.md }, narrow || !image ? null : { flex: 1, minWidth: 0 }]}>
               <QuietDate piece={lead} subject={subject} />
-              <PieceHeadline piece={lead} size={wide ? 29 : 23} hovered={hovered} lines={5} />
+              <PieceHeadline level={2} piece={lead} size={wide ? 29 : 23} hovered={hovered} lines={5} />
               <Text numberOfLines={5} style={{ fontFamily: FONT.serif, fontSize: wide ? 16 : 14.5, lineHeight: wide ? 23.5 : 21, color: colors.inkSoft }}>
                 {clampWords(lead.kind === "article" ? lead.story.article.dek : lead.brief.text, 36)}
               </Text>
@@ -1710,7 +1710,7 @@ export function Desk({ kind, edition }: { kind: DeskKind; edition: Edition }) {
     <View style={{ gap: SPACE.lg }}>
       {kind === "punjab" ? (
         <View ref={bar} style={{ flexDirection: wide ? "row" : "column", alignItems: wide ? "baseline" : "flex-start", justifyContent: "space-between", gap: SPACE.sm, paddingBottom: SPACE.xs }}>
-          <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 30, lineHeight: 38, color: colors.ink }}>Punjab</Text>
+          <Text level={1} style={{ fontFamily: FONT.serifBold, fontSize: 30, lineHeight: 38, color: colors.ink }}>Punjab</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: narrow ? SPACE.lg : SPACE.xl, rowGap: SPACE.sm }} accessibilityRole="tablist">{tabs}</View>
         </View>
       ) : (

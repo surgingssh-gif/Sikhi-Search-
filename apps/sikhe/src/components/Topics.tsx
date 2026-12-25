@@ -6,7 +6,7 @@ import { friendlyError, useTopics } from "@/lib/api";
 import { useFollowed } from "@/lib/topics";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
-import { openStory } from "@/lib/stories";
+import { external } from "@/lib/external";
 import { articleHref } from "./Magazine";
 import { outletName } from "./StoryCard";
 import { Text } from "./Text";
@@ -112,7 +112,7 @@ export function TopicPage({ id, follows }: { id: string; follows: Follows }) {
     <View style={{ gap: SPACE.xl }}>
       <Link href={"/week" as Href}><Text style={{ fontFamily: FONT.sansMedium, fontSize: 13, color: colors.accentInk }}>‹ This Week</Text></Link>
       <View style={{ gap: SPACE.md }}>
-        <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 25 : 31, lineHeight: narrow ? 32 : 39, color: colors.ink }}>{topic.name}</Text>
+        <Text level={1} style={{ fontFamily: FONT.serifBold, fontSize: narrow ? 25 : 31, lineHeight: narrow ? 32 : 39, color: colors.ink }}>{topic.name}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.lg }}>
           <FollowButton topic={topic} follows={follows} />
           <Tag topic={topic} follows={follows} />
@@ -147,7 +147,7 @@ export function TopicPage({ id, follows }: { id: string; follows: Follows }) {
       <View style={[{ gap: SPACE.sm }, wide ? { width: 300, paddingLeft: SPACE.xl, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line } : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: SPACE.lg }]}>
         <Text accessibilityRole="header" style={{ fontFamily: FONT.serifBold, fontSize: 20, lineHeight: 26, color: colors.ink }}>Sources</Text>
         {sources.map((x) => (
-          <Pressable key={x.url} accessibilityRole="link" onPress={() => openStory(x)} style={{ paddingVertical: 4 }}>
+          <Pressable key={x.url} {...external(x.url)} style={{ paddingVertical: 4 }}>
             <Text style={{ fontFamily: FONT.sans, fontSize: 13, lineHeight: 19, color: colors.inkSoft }}>
               <Text style={{ fontFamily: FONT.sansBold, fontSize: 13, color: colors.ink }}>{outletName(x.outlet)}</Text>
               {`  ${x.title}`}

@@ -40,6 +40,7 @@ import {
   useArchive,
 } from "@/lib/calendar-explorer";
 import { WHY_DATES_DIFFER } from "@/lib/history";
+import { external } from "@/lib/external";
 import { nextOccurrence, useSavedDates } from "@/lib/saved-dates";
 import { HISTORY_EVENTS, wikipediaUrl } from "@ask-sikhi/core/history";
 import { useTheme } from "@/theme/theme";
@@ -84,7 +85,7 @@ function Rows({ children }: { children: ReactNode[] }) {
 }
 
 function Ext({ label, url }: { label: string; url: string }) {
-  return <TextAction label={label} onPress={() => Linking.openURL(url)} />;
+  return <Text variant="meta" color="accentInk" {...external(url)}>{label}</Text>;
 }
 
 // ——— The top of the page ———
@@ -118,7 +119,7 @@ export function Toolbar({ date, view, today, onDate, onView }: { date: string; v
     <View style={{ flexDirection: narrow ? "column" : "row", alignItems: narrow ? "stretch" : "center", gap: narrow ? SPACE.md : SPACE.xl, paddingTop: narrow ? 0 : 6, zIndex: 5 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14, flex: narrow ? undefined : 1 }}>
         <Arrow dir="back" label={`Previous ${unit}`} onPress={() => step(-1)} />
-        <Text style={{ fontFamily: FONT.display, fontSize: width < 1000 ? 26 : 38, lineHeight: width < 1000 ? 32 : 46, letterSpacing: -0.4, color: colors.ink }} accessibilityRole="header" accessibilityLiveRegion="polite">
+        <Text style={{ fontFamily: FONT.display, fontSize: width < 1000 ? 26 : 38, lineHeight: width < 1000 ? 32 : 46, letterSpacing: -0.4, color: colors.ink }} level={1} accessibilityLiveRegion="polite">
           {view === "year" ? y : `${MONTH_NAMES[m - 1]} ${y}`}
         </Text>
         <Arrow dir="forward" label={`Next ${unit}`} onPress={() => step(1)} />

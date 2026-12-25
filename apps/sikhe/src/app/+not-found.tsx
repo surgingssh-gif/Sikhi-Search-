@@ -20,7 +20,7 @@ export default function NotFoundScreen() {
     <Screen masthead>
       <View style={{ maxWidth: 620, width: "100%", alignSelf: "center", gap: SPACE.xl, paddingVertical: SPACE.xl }}>
         <View style={{ gap: SPACE.sm }}>
-          <Text accessibilityRole="header" style={{ fontFamily: FONT.display, fontSize: 30, lineHeight: 38, letterSpacing: -0.3 }}>
+          <Text level={1} style={{ fontFamily: FONT.display, fontSize: 30, lineHeight: 38, letterSpacing: -0.3 }}>
             We can't find that page
           </Text>
           <Text color="inkSoft">The link may be old or mistyped. Here is where to go from here.</Text>

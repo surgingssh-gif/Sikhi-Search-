@@ -27,6 +27,7 @@ export function Screen({
   masthead,
   paper,
   width,
+  section = false,
 }: {
   title?: string;
   /** A small line above the title, such as today's date. */
@@ -43,6 +44,8 @@ export function Screen({
   paper?: boolean;
   /** How wide the content gets. Section pages default to the full page width. */
   width?: number;
+  /** The title only names the section; the page has its own heading below. */
+  section?: boolean;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -76,7 +79,7 @@ export function Screen({
         {masthead && title ? (
           <View style={[styles.sectionHead, { borderTopColor: colors.rule }]}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="label" accessibilityRole="header">
+              <Text variant="label" level={section ? undefined : 1}>
                 {title}
               </Text>
               {kicker && <Text variant="meta">{kicker}</Text>}
@@ -88,7 +91,7 @@ export function Screen({
             <View style={{ flex: 1 }}>
               {kicker && <Text variant="label">{kicker}</Text>}
               {title && (
-                <Text variant="display" accessibilityRole="header">
+                <Text variant="display" level={1}>
                   {title}
                 </Text>
               )}

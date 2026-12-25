@@ -9,7 +9,7 @@ import { useAskAvailable, useChats } from "@/lib/ask";
 import { honourNames, useArticle } from "@/lib/history";
 import { articleKey, type PageRef } from "@/lib/pages";
 import { PageBar, PageDiscussion } from "@/components/Discussions";
-import { openStory } from "@/lib/stories";
+import { external } from "@/lib/external";
 import { useTheme } from "@/theme/theme";
 import { RADIUS, SPACE } from "@/theme/tokens";
 import { usePageTitle } from "@/lib/page-title";
@@ -50,7 +50,7 @@ export default function ArticleScreen() {
           {article.sections.map((s, n) => (
             <View key={`${s.heading}-${n}`} style={{ gap: SPACE.md }}>
               {s.heading && (
-                <Text variant={s.level <= 2 ? "headline" : "title"} accessibilityRole="header" style={s.level <= 2 ? { fontSize: 22, lineHeight: 28 } : undefined}>
+                <Text variant={s.level <= 2 ? "headline" : "title"} level={s.level <= 2 ? 2 : 3} style={s.level <= 2 ? { fontSize: 22, lineHeight: 28 } : undefined}>
                   {s.heading}
                 </Text>
               )}
@@ -64,8 +64,8 @@ export default function ArticleScreen() {
           {page && <PageDiscussion page={page} />}
           <View style={{ gap: SPACE.md, paddingTop: SPACE.md, borderTopWidth: 0.5, borderColor: colors.line }}>
             {canAsk && <Button label="Ask Sikhe about this" icon="chatbubble-ellipses-outline" onPress={() => askAbout(honourNames(article.title))} />}
-            <Button label="Read on Wikipedia" icon="open-outline" kind="quiet" onPress={() => openStory({ url: article.url })} />
-            <Pressable onPress={() => openStory({ url: "https://creativecommons.org/licenses/by-sa/4.0/" })} accessibilityRole="link">
+            <Text variant="button" color="accentInk" {...external(article.url)}>Read on Wikipedia ›</Text>
+            <Pressable {...external("https://creativecommons.org/licenses/by-sa/4.0/")}>
               <Text variant="meta" color="inkFaint">
                 {data.attribution} Wikipedia is written by volunteers; check important facts against other sources.
               </Text>

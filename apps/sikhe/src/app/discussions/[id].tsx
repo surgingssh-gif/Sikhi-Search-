@@ -141,7 +141,7 @@ function DiscussionPage() {
                 {disc.locked && <Label color={colors.inkFaint}>Locked</Label>}
                 {disc.slow_mode_seconds > 0 && <Label color={colors.inkFaint}>Slow mode</Label>}
               </View>
-              <Text style={{ fontFamily: FONT.display, fontSize: narrow ? 22 : 25, lineHeight: narrow ? 28 : 32, letterSpacing: -0.2 }} accessibilityRole="header">{disc.title}</Text>
+              <Text style={{ fontFamily: FONT.display, fontSize: narrow ? 22 : 25, lineHeight: narrow ? 28 : 32, letterSpacing: -0.2 }} level={1}>{disc.title}</Text>
               {mine && <StatusNote status={disc.status} reason={disc.status_reason} />}
             </View>
             {editing ? (

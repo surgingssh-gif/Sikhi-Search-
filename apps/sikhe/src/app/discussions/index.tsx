@@ -72,6 +72,8 @@ function Discussions() {
         <Results key={search} search={search} uid={uid} />
       ) : (
         <View style={{ gap: 20 }}>
+          {/* The home opens straight on its sections; its name is there for screen readers. */}
+          {view === "home" ? <Text level={1} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0 }}>{VIEWS.home.title}</Text> : null}
           {side ? null : (
             <View style={{ gap: 18 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 20 }}>

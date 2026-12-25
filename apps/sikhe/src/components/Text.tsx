@@ -48,12 +48,14 @@ export function Text({
   variant = "body",
   color,
   style,
+  level,
   ...props
-}: TextProps & { variant?: TextVariant; color?: keyof Colors }) {
+}: TextProps & { variant?: TextVariant; color?: keyof Colors; /** For a heading: 1 for the page's own, 2 for its sections, 3 for what's in them. */ level?: 1 | 2 | 3 }) {
   const { colors } = useTheme();
   const scale = useTypeScale();
   const base = StyleSheet.flatten([VARIANTS[variant], { color: colors[color ?? DEFAULT_COLOR[variant]] }, style]) ?? {};
-  return <RNText {...props} style={readable(scale === 1 ? base : scaled(base, scale), colors.inkFaint)} />;
+  const heading = level || props.accessibilityRole === "header" ? { accessibilityRole: "header" as const, "aria-level": level ?? 2 } : null;
+  return <RNText {...props} {...heading} {...(isPunjabi(props.children) && LANG)} style={readable(scale === 1 ? base : scaled(base, scale), colors.inkFaint)} />;
 }
 
 /**
@@ -64,6 +66,14 @@ export function Text({
 export function useTypeScale() {
   const { width } = useWindowDimensions();
   return Platform.OS === "web" && width >= 900 ? 0.85 : 1;
+}
+
+/** Tells screen readers and translators that Gurmukhi is Punjabi. Text that is mostly English around a word or two isn't marked. */
+const LANG = { lang: "pa" } as object;
+function isPunjabi(children: unknown): boolean {
+  const words = (Array.isArray(children) ? children : [children]).filter((c) => typeof c === "string").join("");
+  const gurmukhi = words.match(/[\u0A00-\u0A7F]/g)?.length ?? 0;
+  return gurmukhi > 0 && gurmukhi >= (words.match(/[A-Za-z]/g)?.length ?? 0);
 }
 
 /** Nothing on the site is set smaller than this. */

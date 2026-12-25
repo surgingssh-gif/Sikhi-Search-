@@ -37,7 +37,7 @@ export const LIGHT: Colors = {
   sunken: "#F3F1EC",
   ink: "#20201E",
   inkSoft: "#4A4843",
-  inkFaint: "#716F69",
+  inkFaint: "#6A6862",
   line: "#E2E0DA",
   rule: "#20201E",
   accent: "#25466B",

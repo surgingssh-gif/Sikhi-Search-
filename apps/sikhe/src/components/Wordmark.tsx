@@ -15,7 +15,7 @@ export function Wordmark({ size = 28, tagline = true }: { size?: number; tagline
         Sikhe<Text style={{ fontFamily: FONT.display, fontSize: size, color: colors.accent }}>.</Text>
       </Text>
       {tagline && (
-        <Text style={{ fontFamily: FONT.sansBold, fontSize: Math.max(9, size * 0.22), letterSpacing: size * 0.075, color: colors.inkSoft, marginTop: 2 }}>
+        <Text style={{ fontFamily: FONT.sansBold, fontSize: Math.max(9, size * 0.22), letterSpacing: size * 0.04, color: colors.inkSoft, marginTop: 2 }}>
           NEWS OF THE SIKH KAUM
         </Text>
       )}

@@ -52,8 +52,8 @@ export function Text({
 }: TextProps & { variant?: TextVariant; color?: keyof Colors }) {
   const { colors } = useTheme();
   const scale = useTypeScale();
-  const base = [VARIANTS[variant], { color: colors[color ?? DEFAULT_COLOR[variant]] }, style];
-  return <RNText {...props} style={scale === 1 ? base : scaled(StyleSheet.flatten(base) ?? {}, scale)} />;
+  const base = StyleSheet.flatten([VARIANTS[variant], { color: colors[color ?? DEFAULT_COLOR[variant]] }, style]) ?? {};
+  return <RNText {...props} style={readable(scale === 1 ? base : scaled(base, scale), colors.inkFaint)} />;
 }
 
 /**
@@ -64,6 +64,23 @@ export function Text({
 export function useTypeScale() {
   const { width } = useWindowDimensions();
   return Platform.OS === "web" && width >= 900 ? 0.85 : 1;
+}
+
+/** Nothing on the site is set smaller than this. */
+export const SMALLEST = 12;
+
+/** Raises type below the smallest size to it, opening the lines to match. Capitals are already wide, so their spacing closes a little, and quiet grey ones lose their bold so they stay quiet. */
+function readable(style: TextStyle, quiet: string): TextStyle {
+  const size = style.fontSize;
+  if (typeof size !== "number" || size >= SMALLEST) return style;
+  const up = SMALLEST / size;
+  return {
+    ...style,
+    fontSize: SMALLEST,
+    ...(typeof style.lineHeight === "number" && { lineHeight: Math.max(style.lineHeight * Math.min(up, 1.2), 15) }),
+    ...(style.textTransform === "uppercase" && typeof style.letterSpacing === "number" && { letterSpacing: Math.min(style.letterSpacing, 0.5) }),
+    ...(style.textTransform === "uppercase" && style.color === quiet && style.fontFamily === FONT.sansBold && { fontFamily: FONT.sansMedium }),
+  };
 }
 
 function scaled(style: TextStyle, scale: number): TextStyle {

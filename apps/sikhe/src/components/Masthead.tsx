@@ -55,7 +55,7 @@ function HukamnamaEar() {
     <Link href="/hukamnama" asChild>
       <Pressable accessibilityRole="link" accessibilityLabel="Read today's Hukamnama" style={{ gap: 3 }}>
         <Text variant="label" color="accentInk" style={{ fontSize: 10 }}>
-          Today&apos;s Hukamnama
+          {`Today’s Hukamnama${shabad ? `  ·  Ang ${shabad.ang}` : ""}`}
         </Text>
         {first ? (
           <>
@@ -63,7 +63,7 @@ function HukamnamaEar() {
               {first.gurmukhi}
             </Text>
             <Text style={{ fontFamily: FONT.displayItalic, fontSize: 12.5, lineHeight: 17, color: colors.inkSoft }} numberOfLines={2}>
-              {`${englishOf(first)}  ·  Ang ${shabad!.ang}`}
+              {englishOf(first)}
             </Text>
           </>
         ) : (

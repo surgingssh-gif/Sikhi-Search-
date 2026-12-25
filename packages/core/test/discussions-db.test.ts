@@ -9,7 +9,7 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql", "20261224000003_topics.sql", "20261224000004_community.sql", "20261224000005_worker_secret.sql", "20261224000006_worker_access.sql", "20261225000007_profiles_and_pages.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
+const MIGRATIONS = ["20261221000001_discussions.sql", "20261221000002_moderation.sql", "20261224000003_topics.sql", "20261224000004_community.sql", "20261224000005_worker_secret.sql", "20261224000006_worker_access.sql", "20261225000007_profiles_and_pages.sql", "20261225000008_newsroom.sql"].map((f) => path.join(__dirname, "../../../supabase/migrations", f));
 
 const AUTH_STUB = `
 create role anon nologin;
@@ -427,5 +427,77 @@ describe("Profiles, saved pages and page discussions", () => {
   it("forgets saved pages when an account is deleted", async () => {
     await as(ESHA, "select public.delete_my_profile()");
     expect(await service("select * from public.saved_pages where user_id = $1", [ESHA])).toHaveLength(0);
+  });
+});
+
+describe("The newsroom", () => {
+  let key = "";
+  const story = (slug: string) => ({ kind: "article", slug, position: 0, payload: { slug, headline: `About ${slug}` }, flags: ["Check this"] });
+  const save = (k: string, date: string, drafts: object[], run: object | null = null) =>
+    as<{ n: number }>(null, "select public.newsroom_save($1, $2, $3::jsonb, $4::jsonb) as n", [k, date, JSON.stringify(drafts), run && JSON.stringify(run)]).then((r) => r[0]!.n);
+  const read = async (k = key) => (await as<{ s: { days: string[]; drafts: { id: number; slug: string; status: string; kind: string; payload: { v?: number } }[] } }>(null, "select public.newsroom_read($1) as s", [k]))[0]!.s;
+  const day = new Date().toISOString().slice(0, 10);
+
+  it("gives a key only to an administrator, and keeps only its fingerprint", async () => {
+    await fails(as(ALICE, "select public.make_newsroom_key()"), /Administrators only/);
+    await fails(as(MOD, "select public.make_newsroom_key()"), /Administrators only/);
+    await fails(as(null, "select public.make_newsroom_key()"), /permission denied/);
+    key = (await as<{ k: string }>(ADMIN, "select public.make_newsroom_key() as k"))[0]!.k;
+    expect(key.length).toBeGreaterThan(70);
+    expect(JSON.stringify(await service("select * from public.newsroom_key"))).not.toContain(key);
+    await fails(as(ADMIN, "select * from public.newsroom_key"), /permission denied/);
+  });
+
+  it("lets in nobody without the key", async () => {
+    for (const bad of ["", "wrong", key + "x"]) {
+      await fails(read(bad), /newsroom key/);
+      await fails(save(bad, day, [story("x")]), /newsroom key/);
+    }
+    await fails(as(null, "select * from public.drafts"), /permission denied/);
+    await fails(as(null, "select public.decide_draft(1, true)"), /permission denied/);
+  });
+
+  it("saves a day once, always as pending, seen only by administrators", async () => {
+    const sneaky = { ...story("first"), status: "approved" };
+    expect(await save(key, day, [sneaky, story("second")], { cost: 1.2, log: "notes" })).toBe(2);
+    expect(await save(key, day, [story("third")], { cost: 1 })).toBe(0);
+    const state = await read();
+    expect(state.days).toEqual([day]);
+    expect(state.drafts.map((d) => [d.slug, d.status])).toEqual([["first", "pending"], ["second", "pending"]]);
+    expect(await as(ALICE, "select * from public.drafts")).toHaveLength(0);
+    expect(await as(MOD, "select * from public.drafts")).toHaveLength(0);
+    expect(await as(ADMIN, "select slug from public.drafts")).toHaveLength(2);
+    await fails(as(ADMIN, "update public.drafts set status = 'approved'"), /permission denied/);
+  });
+
+  it("lets only an administrator edit and decide, and never overwrites a decision", async () => {
+    const [first, second] = (await read()).drafts;
+    await fails(as(MOD, "select public.decide_draft($1, true)", [first!.id]), /Administrators only/);
+    await fails(as(MOD, "select public.edit_draft($1, '{}')", [first!.id]), /Administrators only/);
+    await as(ADMIN, "select public.edit_draft($1, $2::jsonb)", [first!.id, JSON.stringify({ slug: "first", headline: "Better" })]);
+    await as(ADMIN, "select public.decide_draft($1, true)", [first!.id]);
+    await fails(as(ADMIN, "select public.edit_draft($1, '{}')", [first!.id]), /still waiting/);
+    // Written again on request: the undecided one goes, the approved one stays as it was edited.
+    await save(key, day, [story("first"), story("fourth")], { cost: 1, again: true });
+    const after = (await read()).drafts;
+    expect(after.map((d) => [d.slug, d.status])).toEqual([["first", "approved"], ["fourth", "pending"]]);
+    expect(after[0]!.payload).toMatchObject({ headline: "Better" });
+    await fails(as(ADMIN, "select public.decide_draft($1, true)", [second!.id]), /is gone/);
+    expect(await service("select 1 from public.audit_log where action in ('draft.approve', 'draft.edit')")).toHaveLength(2);
+  });
+
+  it("keeps one waiting week, and one waiting update for each ongoing story", async () => {
+    const update = (kind: string, slug: string, v: number) => ({ kind, slug, payload: { v } });
+    await save(key, day, [update("topic", "nijjar", 1), update("topic", "bill-21", 1), update("week", "week", 1)]);
+    await save(key, day, [update("topic", "nijjar", 2), update("week", "week", 2)]);
+    const waiting = (await read()).drafts.filter((d) => d.kind === "topic" || d.kind === "week");
+    expect(waiting.map((d) => [d.slug, d.payload.v])).toEqual([["bill-21", 1], ["nijjar", 2], ["week", 2]]);
+  });
+
+  it("stops an old key working when a new one is made", async () => {
+    const old = key;
+    key = (await as<{ k: string }>(ADMIN, "select public.make_newsroom_key() as k"))[0]!.k;
+    await fails(read(old), /newsroom key/);
+    expect((await read()).days).toEqual([day]);
   });
 });

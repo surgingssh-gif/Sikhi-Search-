@@ -819,22 +819,60 @@ export function describedArticle(html: string): string[] {
     .filter((t) => t.length >= 40 && !BOILERPLATE.test(t));
 }
 
+/** An official document a news story links to: a ruling, bill, report or survey. */
+export interface OfficialLink {
+  title: string;
+  url: string;
+}
+/** A publisher's article: its words, and the official documents it links to. */
+export interface ArticleText {
+  paragraphs: string[];
+  links: OfficialLink[];
+}
+export const textOf = (read: string[] | ArticleText): ArticleText => (Array.isArray(read) ? { paragraphs: read, links: [] } : read);
+
+/** Where rulings, laws and reports are published: governments, courts, parliaments, the UN, and rights and Sikh civil rights groups. */
+const OFFICIAL =
+  /(^|\.)(gov|gc\.ca|gov\.(uk|in|au)|govt\.nz|parl\.ca|parliament\.(uk|nz)|aph\.gov\.au|judiciary\.uk|supremecourt\.uk|scc-csc\.ca|canlii\.org|bailii\.org|courtlistener\.com|nic\.in|sci\.gov\.in|europa\.eu|coe\.int|un\.org|ohchr\.org|ontario\.ca|alberta\.ca|gov\.bc\.ca|quebec\.ca|assnat\.qc\.ca|hrw\.org|amnesty\.org|sikhcoalition\.org|saldef\.org|worldsikh\.org|ensaaf\.org|sgpc\.net)$/i;
+
+/** The official documents an article's page links to: whole pages or PDFs, never a site's front page. */
+export function officialLinks(html: string, base: string): OfficialLink[] {
+  const found = new Map<string, OfficialLink>();
+  for (const m of html.matchAll(/<a\b[^>]*?\bhref\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    let url: URL;
+    try {
+      url = new URL(m[1]!.replace(/&amp;/g, "&"), base);
+    } catch {
+      continue;
+    }
+    if (!/^https?:$/.test(url.protocol) || !OFFICIAL.test(url.hostname) || url.hostname === new URL(base).hostname || url.pathname.length < 5) continue;
+    if (/\/(privacy|terms|contact|about|donate|subscribe|login)\b/i.test(url.pathname)) continue;
+    url.hash = "";
+    const title = m[2]!.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#?\w+;/g, " ").replace(/\s+/g, " ").trim();
+    if (title.length >= 3 && !found.has(url.href)) found.set(url.href, { title: title.slice(0, 160), url: url.href });
+  }
+  return [...found.values()].slice(0, 10);
+}
+
 /** The whole text of the article at `url`, for the magazine's writer to read. Empty if the page can't be read. */
-export async function fetchFullArticle(url: string, fetchImpl: typeof globalThis.fetch = globalThis.fetch): Promise<string[]> {
+export const fetchFullArticle = async (url: string, fetchImpl: typeof globalThis.fetch = globalThis.fetch): Promise<string[]> => (await fetchArticle(url, fetchImpl)).paragraphs;
+
+/** The same, with the official documents it links to. */
+export async function fetchArticle(url: string, fetchImpl: typeof globalThis.fetch = globalThis.fetch): Promise<ArticleText> {
   try {
     const res = await fetchImpl(url, {
       headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; AskSikhi/0.1; +https://github.com/surgingssh-gif/Sikhi-Search-)" },
       signal: AbortSignal.timeout(12_000),
       redirect: "follow",
     });
-    if (!res.ok || !res.body || !/html/i.test(res.headers.get("content-type") ?? "html")) return [];
+    if (!res.ok || !res.body || !/html/i.test(res.headers.get("content-type") ?? "html")) return { paragraphs: [], links: [] };
     const html = await readUntil(res, () => false, 2_500_000);
     const marked = articleParagraphs(html, 80, 3000);
     const described = describedArticle(html);
     const size = (t: string[]) => t.reduce((n, x) => n + x.length, 0);
-    return size(described) > size(marked) * 1.2 ? described : marked;
+    return { paragraphs: size(described) > size(marked) * 1.2 ? described : marked, links: officialLinks(html, url) };
   } catch {
-    return [];
+    return { paragraphs: [], links: [] };
   }
 }
 

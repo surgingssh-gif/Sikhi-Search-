@@ -76,6 +76,12 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
  * an institution in them ("Akal Takht" is not a reason to map Amritsar).
  */
 export function mapPlaceOf(article: EditionArticle): { name: string; lat: number; lng: number } | null {
+  // Where the writer says it happened is where the map goes, or nowhere: never another town the story happens to name.
+  if (article.place !== undefined) {
+    const at = article.sources.find((s) => s.place === article.place && s.at)?.at;
+    const town = PLACES.find((p) => p.level === 3 && (p.name === article.place || p.match.includes(article.place ?? "")));
+    return article.place === null ? null : town ? { name: article.place, lat: town.lat, lng: town.lng } : at && !BROAD.test(article.place) ? { name: article.place, ...at } : null;
+  }
   const text = article.paragraphs.map((p) => p.text).join(" ");
   const towns = new Map<string, { name: string; lat: number; lng: number }>();
   for (const s of article.sources) {

@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { DiscussionsClosed, Head, PostBody, PrimaryAction, TextAction } from "@/components/Discussions";
+import { Drafts, useWaiting } from "@/components/Newsroom";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { ErrorState, Loading } from "@/components/ui";
@@ -38,9 +39,21 @@ export default function AdminScreen() {
 function Admin() {
   const { uid, ready } = useSession();
   const me = useMyProfile(uid);
-  const [tab, setTab] = useState<"queue" | "accounts" | "appeals" | "history" | "audit" | "settings">("queue");
+  const waiting = useWaiting(me.data?.role === "admin");
+  const [picked, setTab] = useState<"stories" | "queue" | "accounts" | "appeals" | "history" | "audit" | "settings" | null>(null);
+  // Signed out there is no profile to wait for.
+  if (ready && !uid)
+    return (
+      <Screen masthead title="Admin">
+        <View style={{ gap: SPACE.lg, alignItems: "flex-start" }}>
+          <Text variant="body">Sign in with an administrator or moderator account to open this page.</Text>
+          <PrimaryAction label="Sign in" onPress={() => router.push("/account")} />
+        </View>
+      </Screen>
+    );
   if (!ready || me.isPending) return <Screen masthead title="Moderation"><Loading /></Screen>;
   const role = me.data?.role;
+  const tab = picked ?? (role === "admin" ? "stories" : "queue");
   if (role !== "moderator" && role !== "admin")
     return (
       <Screen masthead title="Moderation">
@@ -48,9 +61,10 @@ function Admin() {
       </Screen>
     );
   return (
-    <Screen masthead title="Moderation" kicker="Decisions here are recorded with their reasons">
+    <Screen masthead title={role === "admin" ? "Admin" : "Moderation"} kicker="Decisions here are recorded">
       <View style={{ gap: SPACE.xl }}>
         <View style={{ flexDirection: "row", gap: SPACE.lg, flexWrap: "wrap" }}>
+          {role === "admin" && <TextAction label={waiting.data ? `Stories (${waiting.data})` : "Stories"} active={tab === "stories"} onPress={() => setTab("stories")} />}
           <TextAction label="Queue" active={tab === "queue"} onPress={() => setTab("queue")} />
           <TextAction label="Flagged accounts" active={tab === "accounts"} onPress={() => setTab("accounts")} />
           <TextAction label="Appeals" active={tab === "appeals"} onPress={() => setTab("appeals")} />
@@ -58,6 +72,7 @@ function Admin() {
           {role === "admin" && <TextAction label="Audit log" active={tab === "audit"} onPress={() => setTab("audit")} />}
           {role === "admin" && <TextAction label="Settings" active={tab === "settings"} onPress={() => setTab("settings")} />}
         </View>
+        {tab === "stories" && role === "admin" && <Drafts />}
         {tab === "queue" && <Queue />}
         {tab === "accounts" && <Accounts admin={role === "admin"} />}
         {tab === "appeals" && <Appeals />}

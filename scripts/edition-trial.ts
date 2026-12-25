@@ -13,7 +13,7 @@ import {
   credibilityOf,
   editionCandidates,
   editorialScore,
-  fetchFullArticle,
+  fetchArticle,
   searchNews,
   isGoogleNewsLink,
   NewsService,
@@ -72,7 +72,7 @@ for (const date of dates) {
       search: searchNews,
       fetchText: async (item) => {
         const url = isGoogleNewsLink(item.url) ? await resolveGoogleNewsUrl(item.url) : item.url;
-        return url ? fetchFullArticle(url) : [];
+        return url ? fetchArticle(url) : [];
       },
       log: (m) => say(`  · ${m}`),
     });

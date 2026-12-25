@@ -92,7 +92,7 @@ describe("writeEdition, one story per event", () => {
       "edition-article": (req) => {
         const text = String(req.context);
         const para = (t: string) => ({ text: t, sources: ["S1"], subhead: null });
-        const base = { kicker: "Justice", banner: "A Hearing", keyPoints: [], dek: "The case continues.", pullQuote: null };
+        const base = { event: "", place: null, documents: [], kicker: "Justice", banner: "A Hearing", keyPoints: [], dek: "The case continues.", pullQuote: null };
         if (text.includes("activist")) {
           calls++;
           // First short, then the expanded version.
@@ -139,6 +139,7 @@ describe("writeEdition", () => {
         const text = String(req.context);
         if (text.includes("1,200")) {
           return {
+            event: "", place: null, documents: [], 
             kicker: "Seva",
             headline: "A winter of langar",
             banner: "Langar Feeds 1,200; Volunteers Plan More",
@@ -158,6 +159,7 @@ describe("writeEdition", () => {
           };
         }
         return {
+          event: "", place: null, documents: [], 
           kicker: "Justice",
           headline: "A hearing at last",
           banner: "Activist's Case Heard; Hearing Continues",
@@ -189,6 +191,19 @@ describe("writeEdition", () => {
     expect(edition.briefs).toHaveLength(1);
     // The cover story was rewritten once after failing the check.
     expect(calls.filter((c) => c.step === "edition-article" && c.messages.length === 3)).toHaveLength(1);
+  });
+});
+
+describe("briefs", () => {
+  it("leaves out one that only says the report has no details", async () => {
+    const items = [item("a", "Gurdwara opens"), item("f", "Sikh councillor sworn in", { snippet: "A Sikh councillor was sworn in on Monday." }), item("g", "Teen jailed", { snippet: "A teenager was jailed in the UK." }), item("y", "Kirtan class starts", { interest: 1 }), item("z", "Library opens", { interest: 1 })];
+    const { llm } = fakeLlm({
+      "edition-plan": [{ cover: { storyIds: ["a"] }, features: [], briefs: [{ storyId: "f" }, { storyId: "g" }] }],
+      "edition-article": () => ({ event: "", place: null, documents: [], kicker: "Seva", headline: "A gurdwara opens", banner: "Opens", keyPoints: [], dek: "It opened.", pullQuote: null, paragraphs: [{ text: "It opened.", sources: ["S1"], subhead: null }, { text: "Prayers were held.", sources: ["S1"], subhead: null }] }),
+      "edition-briefs": () => ({ briefs: [{ id: "f", kicker: "Achievement", headline: "A councillor sworn in", text: "The councillor took office on Monday." }, { id: "g", kicker: "Justice", headline: "Teenager jailed in UK", text: "A teenager has been jailed. The report gives no further details of the case." }] }),
+    });
+    const edition = await writeEdition({ llm, items, fetchText: async (i) => (i.id === "a" ? ["It opened. Prayers were held. ".repeat(12)] : []), date: "2026-11-11", issue: 1, shortest: 0, now: () => now });
+    expect(edition.briefs.map((b) => b.headline)).toEqual(["A councillor sworn in"]);
   });
 });
 
@@ -239,7 +254,7 @@ describe("writeEdition, nothing repeated from recent issues", () => {
         const text = String(req.context);
         const headline = text.includes("Gupta") ? "Gupta" : text.includes("scholarship") ? "A scholarship" : text.includes("Langar") ? "A langar hall" : text.includes("Bhangra") ? "Bhangra" : "Vaisakhi";
         const para = (t: string) => ({ text: t, sources: ["S1"], subhead: null });
-        return { kicker: "Seva", banner: "B", keyPoints: [], dek: "D.", pullQuote: null, headline, paragraphs: [para("Sikhs marked the day."), para("Prayers were held.")] };
+        return { event: "", place: null, documents: [], kicker: "Seva", banner: "B", keyPoints: [], dek: "D.", pullQuote: null, headline, paragraphs: [para("Sikhs marked the day."), para("Prayers were held.")] };
       },
       "edition-briefs": [{ briefs: [] }],
     });

@@ -11,6 +11,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AnthropicJsonLlm, fetchFullArticle, isGoogleNewsLink, resolveGoogleNewsUrl, searchNews, TOPIC_BASES, updateTopics, type Edition, type EditionSummary, type JsonLlm, type NewsItem, type TopicBase, type TopicFile } from "@ask-sikhi/core";
+import { holdTopics, topicsInHand, type Draft, type NewDraft } from "./newsroom";
 import { readEditions } from "./week";
 
 const links = new Map<string, string>();
@@ -33,6 +34,19 @@ export async function updateTopicFile(dir: string, llm: JsonLlm, log: (m: string
   await writeFile(path.join(dir, name), JSON.stringify(file));
   if (costUsd) log(`The ongoing stories were checked, for $${costUsd.toFixed(4)}.`);
   return file;
+}
+
+/** The same check for the live site, where nothing new is printed: changes come back as drafts for the editor. */
+export async function draftTopics(dir: string, llm: JsonLlm, waiting: Draft[], log: (m: string) => void): Promise<NewDraft[]> {
+  const editions = (await readEditions(dir)).sort((a, b) => b.date.localeCompare(a.date));
+  const today = editions[0]?.date;
+  if (!today) return [];
+  const file = path.join(dir, "topics.json");
+  const { published, working } = topicsInHand(await readFile(file, "utf8").then((t) => JSON.parse(t) as TopicFile, () => null), waiting);
+  const { file: checked } = await updateTopics(working, TOPIC_BASES, { ...reader, llm, editions, today, log });
+  const held = holdTopics(published, working, checked);
+  await writeFile(file, JSON.stringify(held.file));
+  return held.drafts;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       new_issue:
-        description: "Write today's magazine issue again now"
+        description: "Write today's stories again now (as drafts to approve)"
         type: boolean
         default: false
       redraw_maps:
@@ -109,6 +109,9 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.API_KEY }}
           # Optional: with it, each issue gets woodcut illustrations as well as maps.
           OPENAI_API_KEY: ${{ secrets.OPEN_AI_KEY || secrets.OPENAI_API_KEY }}
+          # Lets the build save drafts and collect approved stories, and nothing else. Made on the site under
+          # Admin > Stories. Without it no new stories are written or published.
+          NEWSROOM_KEY: ${{ secrets.NEWSROOM_KEY }}
           FORCE_EDITION: ${{ inputs.new_issue && '1' || '' }}
           REPAINT: ${{ inputs.repaint }}
           REPHOTO: ${{ inputs.rephoto }}

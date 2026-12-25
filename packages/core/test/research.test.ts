@@ -48,7 +48,7 @@ describe("research", () => {
 describe("rewriteArticle", () => {
   const para = (text: string) => ({ text, sources: ["S1"], subhead: null });
   const sound = (n: number) => para(`Lawyers for the families told the judge about matter ${"abcdefghijkl"[n]} at length, and the judge listened before setting the next date. `.repeat(3));
-  const draft = (paragraphs: object[]) => ({ kicker: "Justice", headline: "Court Puts Off Trial Until January", banner: "Trial Put Off", dek: "A witness wants to testify by video.", keyPoints: [], pullQuote: null, paragraphs });
+  const draft = (paragraphs: object[]) => ({ event: "", place: null, documents: [], kicker: "Justice", headline: "Court Puts Off Trial Until January", banner: "Trial Put Off", dek: "A witness wants to testify by video.", keyPoints: [], pullQuote: null, paragraphs });
   const base = { stories: [story], kind: "feature" as const, search: async () => [], fetchText: async () => [report("Hearing", 60)] };
   const none = { "edition-research": () => ({ event: [], background: [] }) };
 

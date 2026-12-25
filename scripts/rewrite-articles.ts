@@ -8,7 +8,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { AnthropicJsonLlm, fetchFullArticle, isGoogleNewsLink, resolveGoogleNewsUrl, rewriteArticle, searchNews, type Edition, type EditionArticle, type NewsItem } from "@ask-sikhi/core";
+import { AnthropicJsonLlm, fetchArticle, isGoogleNewsLink, resolveGoogleNewsUrl, rewriteArticle, searchNews, type Edition, type EditionArticle, type NewsItem } from "@ask-sikhi/core";
 
 const SITE = "https://sikhe.org/data/editions";
 const [out = "rewrites", ...wanted] = process.argv.slice(2);
@@ -53,7 +53,7 @@ await Promise.all(
           search: searchNews,
           fetchText: async (item) => {
             const url = isGoogleNewsLink(item.url) ? await resolveGoogleNewsUrl(item.url) : item.url;
-            return url ? fetchFullArticle(url) : [];
+            return url ? fetchArticle(url) : [];
           },
           log: (m) => say(`  · ${m}`),
         });

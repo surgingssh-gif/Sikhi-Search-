@@ -5,18 +5,21 @@
  * GitHub's computers (see .github/workflows/site.yml), so the news stays
  * fresh with no server of our own.
  *
- * Once a day, from 5 a.m. in New York, it also writes the day's issue of the
- * magazine (see packages/core/src/magazine/edition.ts) into the editions
- * folder, which keeps every back issue, and copies the folder into the site.
+ * Once a day, from 5 a.m. in New York, it also writes the day's stories (see
+ * packages/core/src/magazine/edition.ts) as drafts for an administrator to
+ * approve (see scripts/newsroom.ts). What has been approved goes into the
+ * editions folder, which keeps every back issue, and that into the site.
  *
  * Usage: tsx scripts/build-news.ts <output folder> [memory file] [editions folder]
- * Needs ANTHROPIC_API_KEY; without it the stories keep their keyword guesses and no issue is written.
- * FORCE_EDITION=1 writes today's issue now, replacing one already written.
+ * Needs ANTHROPIC_API_KEY; without it the stories keep their keyword guesses and nothing is written.
+ * Needs NEWSROOM_KEY (Admin > Stories > Make a key) and the public Supabase settings to write or print anything new.
+ * FORCE_EDITION=1 writes today's drafts now, replacing those not yet decided.
  */
 import { adoptArt } from "./adopt-art";
 import { adoptArticles } from "./adopt-articles";
-import { updateTopicFile } from "./topics";
-import { updateSearch, updateWeek } from "./week";
+import { draftedIssues, draftsOf, Newsroom, publishApproved, weekDue, type NewsroomState } from "./newsroom";
+import { draftTopics } from "./topics";
+import { readEditions, updateSearch } from "./week";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { jantriIcs } from "@ask-sikhi/core/calendar";
 import path from "node:path";
@@ -24,12 +27,13 @@ import {
   AnthropicJsonLlm,
   editionDate,
   editionHour,
-  fetchFullArticle,
+  fetchArticle,
   searchNews,
   isGoogleNewsLink,
   isNews,
   NewsService,
   resolveGoogleNewsUrl,
+  pickWeek,
   writeEdition,
   type Edition,
   type EditionSummary,
@@ -71,15 +75,6 @@ const write = (name: string, value: unknown) => writeFile(path.join(outDir, name
 
 await write("news.json", { items, failed, fetchedAt });
 
-if (llm) {
-  try {
-    const briefing = await news.briefingToday();
-    await write("briefing.json", { generatedAt: briefing.generatedAt, lede: briefing.lede, bullets: briefing.bullets });
-  } catch (err) {
-    console.error("The edition note couldn't be written:", err);
-  }
-}
-
 // Opening paragraphs for the most important stories, a few pages at a time. Remembered stories aren't fetched again.
 const good = items
   .filter(isNews)
@@ -118,35 +113,65 @@ await mkdir(editionsDir, { recursive: true });
 const today = editionDate();
 const index = (await readJson<EditionSummary[]>(path.join(editionsDir, "index.json"))) ?? [];
 const force = process.env.FORCE_EDITION === "1";
-const due = force || (!index.some((e) => e.date === today) && editionHour() >= 5);
-if (llm && due) {
-  console.log(`Writing the issue for ${today}.`);
+
+/*
+ * Nothing the model writes is printed until an administrator approves it on
+ * the site's Admin page (see scripts/newsroom.ts). Without the key, or if the
+ * newsroom can't be reached, nothing new is written or printed, and the site
+ * stays as it was.
+ */
+const newsroom = Newsroom.fromEnv();
+let state: NewsroomState | null = null;
+if (!newsroom) console.log("No NEWSROOM_KEY, so no new stories are written: they would have nowhere to wait for approval.");
+else
+  try {
+    state = await newsroom.read();
+  } catch (err) {
+    console.error("The newsroom couldn't be reached, so nothing new is written or printed this time:", String(err));
+  }
+/** Saving what was just paid for is worth a few tries. */
+const saveDrafts = async (...args: Parameters<Newsroom["save"]>) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await newsroom!.save(...args);
+    } catch (err) {
+      if (attempt === 4) throw err;
+      await new Promise((r) => setTimeout(r, attempt * 5000));
+    }
+  }
+};
+
+// First what was approved since the last run.
+const changed = state ? await publishApproved(editionsDir, state.drafts, (m) => console.log(m)) : [];
+
+if (llm && state && (force || (!state.days.includes(today) && !index.some((e) => e.date === today) && editionHour() >= 5))) {
+  console.log(`Writing the drafts for ${today}.`);
+  // This log is public, so what the desk says about unapproved stories is kept with the drafts instead.
+  const lines: string[] = [];
   try {
     const earlier = index.filter((e) => e.date !== today);
-    // The last five issues, so today's doesn't repeat their stories.
-    const recent = (await Promise.all(earlier.slice(0, 5).map((e) => readJson<Edition>(path.join(editionsDir, `${e.date}.json`))))).filter((e): e is Edition => !!e);
+    // The last five days, so today's doesn't repeat their stories: what was printed, and what was drafted and may not have been.
+    const printed = (await Promise.all(earlier.slice(0, 5).map((e) => readJson<Edition>(path.join(editionsDir, `${e.date}.json`))))).filter((e): e is Edition => !!e);
+    const drafted = draftedIssues(state.drafts).filter((e) => e.date !== today).slice(0, 5);
     const edition: Edition = await writeEdition({
       llm,
       items,
       date: today,
-      issue: (earlier[0]?.issue ?? 0) + 1,
-      recent,
+      issue: 0,
+      recent: [...drafted, ...printed.filter((e) => !drafted.some((d) => d.date === e.date))].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5),
       // The full article, for the writer to read: the publisher's page, not Google's link.
       search: searchNews,
       fetchText: async (item) => {
         const url = isGoogleNewsLink(item.url) ? await resolveGoogleNewsUrl(item.url) : item.url;
-        return url ? fetchFullArticle(url) : [];
+        return url ? fetchArticle(url) : [];
       },
-      log: (m) => console.log(m),
+      log: (m) => lines.push(m),
     });
-    await writeFile(path.join(editionsDir, `${today}.json`), JSON.stringify(edition));
-    await writeFile(path.join(editionsDir, "latest.json"), JSON.stringify(edition));
-    const entry: EditionSummary = { date: today, issue: edition.issue, headline: edition.articles[0]!.headline };
-    await writeFile(path.join(editionsDir, "index.json"), JSON.stringify([entry, ...earlier]));
-    console.log(`Issue ${edition.issue}: ${edition.articles.length} articles and ${edition.briefs.length} briefs, for $${edition.costUsd}. Cover: ${entry.headline}`);
+    const saved = await saveDrafts(today, draftsOf(edition), { cost: edition.costUsd, log: lines.join("\n"), again: force });
+    console.log(`${saved} drafts are waiting for approval: ${edition.articles.length} stories and ${edition.briefs.length} briefs, for $${edition.costUsd}.`);
   } catch (err) {
-    // Yesterday's issue stays up; the next run tries again.
-    console.error("The issue couldn't be written:", err);
+    // The next run tries again. Only the kind of error: its text could quote a draft.
+    console.error(`The day's drafts couldn't be written or saved (${err instanceof Error ? err.name : "error"}${/newsroom answered/.test(String(err)) ? `: ${String(err)}` : ""}).`);
   }
 }
 
@@ -211,6 +236,20 @@ if (llm) {
     }
   }
 }
+// A story approved after a newer issue is out still gets its map and artwork.
+for (const date of changed.filter((d) => d !== latest?.date)) {
+  const file = path.join(editionsDir, `${date}.json`);
+  const issue = await readJson<Edition>(file);
+  if (!llm || !issue) continue;
+  const { illustrateEdition, OpenAiImages } = await import("@ask-sikhi/core/art");
+  try {
+    const style = { data: await readFile(path.join(import.meta.dirname, "house-style.webp")), mediaType: "image/webp" as const };
+    await illustrateEdition(issue, { llm, images: process.env.OPENAI_API_KEY ? new OpenAiImages(process.env.OPENAI_API_KEY) : undefined, style, dir: editionsDir, log: (m) => console.log(`${date}: ${m}`) });
+    await writeFile(file, JSON.stringify(issue));
+  } catch (err) {
+    console.error(`${date}: the art couldn't be made:`, err);
+  }
+}
 // REDRAW_MAPS=1 draws the issue's maps again, after a change to how they're made.
 if (process.env.REDRAW_MAPS === "1") for (const a of latest?.articles ?? []) delete a.map;
 if (llm && latest?.articles.some((a) => a.map === undefined || (!a.artTried && !a.art?.medium && process.env.OPENAI_API_KEY))) {
@@ -231,17 +270,25 @@ if (llm && latest?.articles.some((a) => a.map === undefined || (!a.artTried && !
   }
 }
 
-// The This Week page: the week's most important stories, chosen once per issue, and the search of every article.
-try {
-  if (llm) await updateWeek(editionsDir, llm, (m) => console.log(m));
-} catch (err) {
-  console.error("The week's stories couldn't be chosen:", err);
-}
-// The ongoing stories readers follow: checked for news once per issue.
-try {
-  if (llm) await updateTopicFile(editionsDir, llm, (m) => console.log(m));
-} catch (err) {
-  console.error("The ongoing stories couldn't be checked:", err);
+// The This Week page's stories and briefing, and the ongoing stories: chosen and checked once per issue, and saved as drafts too.
+if (llm && state && newsroom) {
+  const editions = await readEditions(editionsDir);
+  const newest = editions.map((e) => e.date).sort().at(-1);
+  if (newest && weekDue(state, newest, today))
+    try {
+      const notes: string[] = [];
+      const picked = await pickWeek(editions, llm, (m) => notes.push(m));
+      if (picked) await saveDrafts(newest, [{ kind: "week", slug: "week", payload: picked.week, flags: notes.filter((n) => /turned down|couldn't/.test(n)).map((n) => n.slice(0, 400)) }]);
+      if (picked) console.log(`The week to ${picked.week.to} is waiting for approval, for $${picked.costUsd.toFixed(4)}.`);
+    } catch (err) {
+      console.error(`The week's stories couldn't be chosen or saved (${err instanceof Error ? err.name : "error"}).`);
+    }
+  try {
+    const drafts = await draftTopics(editionsDir, llm, state.drafts, () => {});
+    if (drafts.length) console.log(`${await saveDrafts(today, drafts)} updates to the ongoing stories are waiting for approval.`);
+  } catch (err) {
+    console.error(`The ongoing stories couldn't be checked or saved (${err instanceof Error ? err.name : "error"}).`);
+  }
 }
 try {
   console.log(`${await updateSearch(editionsDir)} articles can be searched.`);

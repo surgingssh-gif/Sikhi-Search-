@@ -41,7 +41,7 @@ export function searchEntries(editions: Edition[]): SearchEntry[] {
       e.articles.map((a) => {
         const shown = new Set(wordsOf(`${a.headline} ${a.dek} ${a.kicker}`));
         const body = new Set(wordsOf(a.paragraphs.map((p) => p.text).join(" ")).filter((w) => w.length > 1 && !SMALL.has(w) && !shown.has(w)));
-        return { date: e.date, slug: a.slug, headline: a.headline, dek: a.dek, kicker: a.kicker, place: a.sources[0]?.place ?? null, words: [...body].join(" ") };
+        return { date: e.date, slug: a.slug, headline: a.headline, dek: a.dek, kicker: a.kicker, place: a.place !== undefined ? a.place : (a.sources[0]?.place ?? null), words: [...body].join(" ") };
       }),
     )
     .sort((a, b) => b.date.localeCompare(a.date));

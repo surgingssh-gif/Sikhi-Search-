@@ -7,6 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { Loading } from "@/components/ui";
+import { useWaiting } from "@/components/Newsroom";
 import { ago, messageOf, useDiscussionActions, useMyProfile, useSession, type DiscussionSummary, type Profile } from "@/lib/discussions";
 import { AVATARS } from "@/lib/avatars";
 import { KIND_WORDS, pageHref, pageKind, useSavedPages, type PageKind } from "@/lib/pages";
@@ -151,6 +152,7 @@ function SignIn({ join, next, notice }: { join: boolean; next: string | null; no
 // ——— the signed-in account ———
 
 function Signed({ uid, email, verified, profile }: { uid: string; email: string; verified: boolean; profile: Profile }) {
+  const waiting = useWaiting(profile.role === "admin");
   const { colors } = useTheme();
   const qc = useQueryClient();
   const sb = supabase()!;
@@ -189,7 +191,8 @@ function Signed({ uid, email, verified, profile }: { uid: string; email: string;
         <TextAction label="Notifications" active={tab === "notifications"} onPress={() => setTab("notifications")} />
         <TextAction label="Edit profile" active={tab === "profile"} onPress={() => setTab("profile")} />
         <TextAction label="Privacy and safety" active={tab === "privacy"} onPress={() => setTab("privacy")} />
-        {(profile.role === "moderator" || profile.role === "admin") && <TextAction label="Moderation ›" onPress={() => router.push("/admin")} />}
+        {profile.role === "moderator" && <TextAction label="Moderation ›" onPress={() => router.push("/admin")} />}
+        {profile.role === "admin" && <TextAction label={waiting.data ? `Admin: ${waiting.data} to approve ›` : "Admin ›"} onPress={() => router.push("/admin")} />}
         <TextAction label="Sign out" onPress={async () => { await sb.auth.signOut(); qc.clear(); }} />
       </View>
       {tab === "saved" && <Saved uid={uid} />}

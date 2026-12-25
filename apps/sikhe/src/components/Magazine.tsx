@@ -114,7 +114,7 @@ function Picture({ picture, bare = false, aspect }: { picture: PictureOf | null;
 
 /** The section and, where there is one, the place: "JUSTICE · MOHALI". */
 function Kicker({ article, art, center }: { article: EditionArticle; art: Art; center?: boolean }) {
-  const place = article.map?.caption?.toUpperCase() ?? datelineOf(article, art);
+  const place = article.place !== undefined ? article.place?.toUpperCase() : (article.map?.caption?.toUpperCase() ?? datelineOf(article, art));
   return (
     <Text variant="label" color={article.tone === "good" ? "accentInk" : "danger"} style={[{ fontSize: 10, letterSpacing: 0.9 }, center && { textAlign: "center" }]}>
       {article.kicker}
@@ -201,7 +201,7 @@ const filingOf = (a: EditionArticle): Filing => ({
   kicker: a.kicker,
   headline: a.headline,
   text: `${a.dek} ${a.paragraphs[0]?.text ?? ""}`,
-  places: a.sources.filter((s) => !s.background).map((s) => s.place ?? ""),
+  places: a.place ? [a.place] : a.sources.filter((s) => !s.background).map((s) => s.place ?? ""),
 });
 
 function regionOf(story: Filing): Region {
@@ -924,7 +924,7 @@ export function frontPlan(edition: Edition, earlier: Edition[]) {
   const mainSlugs = new Set(main.map((f) => `${f.edition.date}/${f.article.slug}`));
   const articles: Piece[] = issues
     .flatMap((e) =>
-      e.articles.map((a): Piece => ({ kind: "article", story: { edition: e, article: a }, image: imageOf(a), date: e.date, place: a.sources[0]?.place ?? null, kicker: a.kicker, headline: a.headline })),
+      e.articles.map((a): Piece => ({ kind: "article", story: { edition: e, article: a }, image: imageOf(a), date: e.date, place: a.place !== undefined ? a.place : (a.sources[0]?.place ?? null), kicker: a.kicker, headline: a.headline })),
     )
     .filter((p) => !mainSlugs.has(pieceKey(p)))
     // News stays a week; a feature (good news in Community or Culture) may stay two.
@@ -1234,6 +1234,16 @@ export function ArticlePage({ edition, article }: { edition: Edition; article: E
               </Pressable>
             ))}
           </View>
+          {!!article.documents?.length && (
+            <View>
+              <Text style={[label, { color: colors.ink }]}>The original document</Text>
+              {article.documents.map((d) => (
+                <Pressable key={d.url} accessibilityRole="link" onPress={() => openStory(d)} style={{ paddingVertical: SPACE.sm }}>
+                  <Text style={{ fontFamily: FONT.sans, fontSize: 13.5, lineHeight: 19, color: colors.accentInk }}>{`${d.title} (${new URL(d.url).hostname.replace(/^www\./, "")})`}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
           <Text style={{ fontFamily: FONT.sans, fontSize: 12, lineHeight: 17, color: colors.inkFaint }}>
             Sikhe wrote this story with AI from the reporting above. A checker removes any sentence whose numbers or quotations aren&apos;t in its sources.
           </Text>
@@ -1341,7 +1351,7 @@ function distinctPieces(issues: Edition[], accept: (piece: Piece) => boolean, ta
   };
   // Newest issue first, so the newest telling of a story wins.
   for (const e of [...issues].sort((a, b) => b.date.localeCompare(a.date))) {
-    for (const a of e.articles) add({ kind: "article", story: { edition: e, article: a }, image: imageOf(a), date: e.date, place: a.sources[0]?.place ?? null, kicker: a.kicker, headline: a.headline }, a.sources.map((s) => s.id));
+    for (const a of e.articles) add({ kind: "article", story: { edition: e, article: a }, image: imageOf(a), date: e.date, place: a.place !== undefined ? a.place : (a.sources[0]?.place ?? null), kicker: a.kicker, headline: a.headline }, a.sources.map((s) => s.id));
   }
   return out;
 }

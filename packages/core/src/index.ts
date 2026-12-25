@@ -40,5 +40,7 @@ export * from "./magazine/topics";
 export * from "./magazine/topic-desk";
 export * from "./magazine/research";
 export * from "./history/events";
+export * from "./news/readers";
+export * from "./style";
 export * from "./calendar/jantri";
 export * from "./history/wikipedia";

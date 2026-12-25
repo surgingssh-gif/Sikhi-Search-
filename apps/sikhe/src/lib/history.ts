@@ -1,9 +1,10 @@
 import type { HistoryEvent, WikiArticle, WikiSummary } from "@ask-sikhi/core";
+import { honourNames as titled, sikhWording } from "@ask-sikhi/core/wikipedia";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getJson } from "./api";
 
 /** The Gurus and other Sikh figures with their titles, for titles that come from Wikipedia ("Guru Angad" becomes "Guru Angad Dev Ji"). */
-export { honourNames } from "@ask-sikhi/core/wikipedia";
+export const honourNames = (text: string) => titled(sikhWording(text));
 
 export type { WikiArticle, WikiSection, WikiSummary } from "@ask-sikhi/core";
 

@@ -2,6 +2,7 @@ import { FRAMING, READER_TEST, READERS } from "../news/readers";
 import { GOVERNMENT_LINE, INDIAN_TV } from "./rules";
 import { z } from "zod";
 import type { JsonLlm, LlmUsage } from "../ai/llm";
+import { styleProblems } from "../style";
 import { isNews, textOf, type ArticleText, type NewsItem, type OfficialLink } from "../news/news";
 import { danglingOpenings, FINISH_SYSTEM, FinishSchema, missingIntroductions, repeatedFigures, withoutCut, type PrintedParagraph } from "./finish";
 import { MATERIAL_MAX, research, sortByEvent, type NewsSearch, type SourceText } from "./research";
@@ -916,6 +917,7 @@ async function writeArticle({ llm, fetchText, search, shortest, usages, log }: D
       ...missingIntroductions(paragraphs, texts).map((m) => `P${m.paragraph + 1} calls ${m.fullName} only "${m.name}", and nothing before it says who that is.`),
       ...danglingOpenings(paragraphs, afterCut).map((n) => `P${n + 1} opens on a word that may point at something cut before it.`),
       ...[...afterCut].map((n) => `Something was cut just before P${n + 1}.`),
+      ...paragraphs.flatMap((p, n) => styleProblems(p.text).map((s) => `P${n + 1} breaks the style guide: ${s}.`)),
     ];
     const last = await llm.completeJson({
       step: "edition-finish",
@@ -948,6 +950,7 @@ async function writeArticle({ llm, fetchText, search, shortest, usages, log }: D
     flags.push("The last read, which looks for gaps left by cuts, couldn't be done. Read this one closely.");
     log(`The last read of "${data.headline}" couldn't be done: ${String(err)}`);
   }
+  for (const s of new Set([data.headline, data.banner ?? "", data.dek, ...data.keyPoints.map((k) => k.text), ...paragraphs.flatMap((p) => [p.subhead ?? "", p.text])].flatMap(styleProblems))) flags.push(`Wording: ${s}.`);
   if (dropped) flags.push(`${dropped} paragraph${dropped > 1 ? "s were" : " was"} cut because the sources didn't support ${dropped > 1 ? "them" : "it"}.`);
   for (const m of missingIntroductions(paragraphs, texts)) flags.push(`"${m.name}" is named in paragraph ${m.paragraph + 1} without being introduced (${m.fullName}).`);
   for (const n of danglingOpenings(paragraphs, afterCut)) flags.push(`Paragraph ${n + 1} may refer to something that was cut.`);
@@ -1032,6 +1035,8 @@ async function writeBriefs(llm: JsonLlm, items: NewsItem[], usages: LlmUsage[], 
     if (!item) return ["unknown story"];
     const headline = headlineProblems(b.headline, 10).map((p) => `headline: ${p}`);
     if (headline.length) return headline;
+    const style = styleProblems(`${b.headline}. ${b.text}`);
+    if (style.length) return style;
     // "The report gives no further details" says there is no story here.
     if (NO_STORY.test(b.text) || ABOUT_ITSELF.test(b.text)) return ["it talks about the report instead of the news; say only what happened"];
     return paragraphProblems(b.text, [[item.title, item.snippet, item.summary].filter(Boolean).join("\n")], [[item.title, item.snippet].filter(Boolean).join("\n")]);

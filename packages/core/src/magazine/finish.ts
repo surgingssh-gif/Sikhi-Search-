@@ -120,7 +120,8 @@ export const FINISH_SYSTEM = `You are the last person at Sikhe, a serious Sikh n
 - a person called by surname alone, or by a bare name, before the article has given their full name and who they are;
 - "he", "she", "they", "it", "this", "the group" or "the same" pointing at someone or something the article no longer mentions;
 - a paragraph that answers or continues something that was cut;
-- an organisation, law or place a reader abroad wouldn't know, used before it is explained.
+- an organisation, law or place a reader abroad wouldn't know, used before it is explained;
+- wording the style guide below rules out, outside quotations.
 Give the whole corrected paragraph. Change as few words as you can, and take every added word from the sources: if they don't say who someone is, leave the paragraph as it is. Never add quotations, opinions or new claims, and never change a quotation or an official name.
 Then answer two questions about the article as it stands: whether it gives the words or stated view of a Sikh person or Sikh organisation, and whether it reports any separate event besides its main one.
 ${FRAMING}

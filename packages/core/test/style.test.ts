@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { FRAMING, sikhWording, STYLE_GUIDE, styleProblems, WORDING } from "../src";
+
+describe("the style guide", () => {
+  it("is part of what every writing step reads", () => expect(FRAMING).toContain(STYLE_GUIDE));
+
+  it("finds the words it rules out, but never in a quotation or an official name", () => {
+    expect(styleProblems("He asked how many members are baptised.")).toHaveLength(1);
+    expect(styleProblems("Families of the 1984 anti-Sikh riots marched.")[0]).toContain(WORDING.nov1984);
+    expect(styleProblems("He is charged with rioting and murder.")).toEqual([]);
+    expect(styleProblems("A page of the scripture was torn.")).toHaveLength(1);
+    expect(styleProblems(`She called "the 1984 anti-Sikh riots" shameful, and spoke of "baptised Sikhs".`)).toEqual([]);
+    expect(styleProblems("Gobind Singh spoke.")).toHaveLength(1);
+    expect(styleProblems("Guru Gobind Singh Ji spoke. Guru Nanak Dev University opened. Gobind Singh Sidhu won.")).toEqual([]);
+  });
+
+  it("puts Wikipedia's labels in Sikhe's words", () => {
+    expect(sikhWording("Primary scripture of Sikhism")).toBe("The living Guru of the Sikhs");
+    // The Dasam Granth's label is about another granth, so it stays.
+    expect(sikhWording("Secondary scripture of Sikhism")).toBe("Secondary scripture of Sikhism");
+    expect(sikhWording("1984 anti-Sikh riots")).toBe(WORDING.nov1984.replace(/^t/, "T"));
+    expect(sikhWording("Victims of the 1984 anti-Sikh riots")).toBe(`Victims of ${WORDING.nov1984}`);
+    expect(sikhWording("He was baptised in 1699, among baptized Sikhs.")).toBe("He took Amrit in 1699, among Amritdhari Sikhs.");
+    expect(sikhWording(`He said "I was baptised".`)).toBe(`He said "I was baptised".`);
+  });
+});

@@ -1,3 +1,5 @@
+import { WORDING } from "../style";
+
 /**
  * Dated events in Sikh history, for "this week in Sikh history".
  *
@@ -60,14 +62,14 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     date: "1704-12-26",
     title: "Shaheedi of the Chhote Sahibzade",
     summary:
-      "Baba Zorawar Singh and Baba Fateh Singh, the Guru's younger sons, aged nine and six, were bricked alive at Sirhind for refusing to give up Sikhi. Mata Gujri Ji passed away in captivity.",
+      "Sahibzada Baba Zorawar Singh Ji and Sahibzada Baba Fateh Singh Ji, Guru Gobind Singh Ji's younger sons, aged nine and six, were bricked alive at Sirhind for refusing to give up Sikhi. Mata Gujri Ji passed away in captivity.",
     wiki: "Zorawar Singh (Sikhism)",
     tags: ["gurus", "shaheedi"],
   },
   {
     id: "guru-gobind-singh-jyoti-jot",
     date: "1708-10-07",
-    title: "Guru Gobind Singh Ji leaves the world; Guruship passes to Guru Granth Sahib",
+    title: "Guru Gobind Singh Ji leaves the world; Guruship passes to Sri Guru Granth Sahib Ji",
     summary:
       "At Nanded, the tenth Guru passed away after an assassination attempt, having declared Sri Guru Granth Sahib Ji the eternal Guru of the Sikhs.",
     wiki: "Guru Gobind Singh",
@@ -78,16 +80,16 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     date: "1710-05-12",
     title: "Battle of Chappar Chiri",
     summary:
-      "Banda Singh Bahadur's Khalsa army defeated and killed Wazir Khan, the governor of Sirhind responsible for the Sahibzade's execution, and took Sirhind.",
+      "Baba Banda Singh Bahadur's Khalsa army defeated and killed Wazir Khan, the governor of Sirhind responsible for the Sahibzade's execution, and took Sirhind.",
     wiki: "Battle of Chappar Chiri",
     tags: ["battle"],
   },
   {
     id: "banda-singh-shaheedi",
     date: "1716-06-09",
-    title: "Shaheedi of Banda Singh Bahadur",
+    title: "Shaheedi of Baba Banda Singh Bahadur",
     summary:
-      "After months of imprisonment in Delhi, Banda Singh Bahadur was tortured and executed with his companions. His young son was killed before him.",
+      "After months of imprisonment in Delhi, Baba Banda Singh Bahadur was tortured and executed with his companions. His young son was killed before him.",
     wiki: "Banda Singh Bahadur",
     tags: ["shaheedi"],
   },
@@ -260,7 +262,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
   {
     id: "kartar-singh-sarabha",
     date: "1915-11-16",
-    title: "Kartar Singh Sarabha is hanged",
+    title: "Shaheed Kartar Singh Sarabha is hanged",
     summary: "The 19-year-old Ghadar revolutionary was executed in Lahore Central Jail with six companions.",
     wiki: "Kartar Singh Sarabha",
     tags: ["shaheedi", "raj"],
@@ -302,7 +304,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
   {
     id: "bhagat-singh",
     date: "1931-03-23",
-    title: "Bhagat Singh, Sukhdev and Rajguru are hanged",
+    title: "Shaheed Bhagat Singh, Sukhdev and Rajguru are hanged",
     summary: "The revolutionaries were executed in Lahore. Bhagat Singh was 23.",
     wiki: "Bhagat Singh",
     tags: ["shaheedi", "raj"],
@@ -370,7 +372,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
   {
     id: "november-1984",
     date: "1984-11-01",
-    title: "The anti-Sikh massacres of November 1984",
+    title: WORDING.nov1984.replace(/^./, (c) => c.toUpperCase()),
     summary:
       "Organised mobs, many led by Congress party figures, killed thousands of Sikhs in Delhi and other cities over several days while police stood by. Sikhs remember it as a genocide.",
     wiki: "1984 anti-Sikh riots",
@@ -379,7 +381,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
   {
     id: "jaswant-singh-khalra",
     date: "1995-09-06",
-    title: "Jaswant Singh Khalra is abducted",
+    title: "Bhai Jaswant Singh Khalra is abducted",
     summary:
       "The human rights activist, who had exposed thousands of secret cremations by Punjab Police, was taken from his home in Amritsar and later killed in custody.",
     wiki: "Jaswant Singh Khalra",
@@ -435,14 +437,14 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
   { id: "guru-amar-das-born", date: "1479-05-05", title: "Birth of Guru Amar Das Ji", summary: "The third Guru was born at Basarke near Amritsar. He organised the manji system and made langar, shared by all regardless of caste, a condition of meeting him.", wiki: "Guru Amar Das", tags: ["gurus"], people: ["Guru Amar Das Ji"], places: ["Basarke"] },
   { id: "guru-ram-das-born", date: "1534-09-24", title: "Birth of Guru Ram Das Ji", summary: "The fourth Guru, who founded the town that became Amritsar, was born in Lahore.", wiki: "Guru Ram Das", tags: ["gurus"], people: ["Guru Ram Das Ji"], places: ["Lahore", "Amritsar"] },
   { id: "guru-arjan-born", date: "1563-04-15", title: "Birth of Guru Arjan Dev Ji", summary: "The fifth Guru, who compiled the Adi Granth and completed Sri Harmandir Sahib, was born at Goindwal.", wiki: "Guru Arjan", tags: ["gurus"], people: ["Guru Arjan Dev Ji"], places: ["Goindwal"], related: ["guru-arjan-shaheedi", "adi-granth-installed"] },
-  { id: "adi-granth-installed", date: "1604-09-01", title: "The Adi Granth is installed at Harmandir Sahib", summary: "Guru Arjan Dev Ji installed the newly compiled Adi Granth at Sri Harmandir Sahib in Amritsar, with Baba Buddha Ji as its first granthi.", wiki: "Guru Granth Sahib", tags: ["gurus", "panth", "literature"], people: ["Guru Arjan Dev Ji", "Baba Buddha Ji"], places: ["Amritsar"] },
+  { id: "adi-granth-installed", date: "1604-09-01", title: "The Adi Granth is installed at Sri Harmandir Sahib", summary: "Guru Arjan Dev Ji installed the newly compiled Adi Granth at Sri Harmandir Sahib in Amritsar, with Baba Buddha Ji as its first granthi.", wiki: "Guru Granth Sahib", tags: ["gurus", "panth", "literature"], people: ["Guru Arjan Dev Ji", "Baba Buddha Ji"], places: ["Amritsar"] },
   { id: "guru-hargobind-born", date: "1595-06-19", title: "Birth of Guru Hargobind Sahib Ji", summary: "The sixth Guru, who wore the two swords of miri and piri and built the Akal Takht, was born at Guru ki Wadali near Amritsar.", wiki: "Guru Hargobind", tags: ["gurus"], people: ["Guru Hargobind Sahib Ji"], places: ["Amritsar"] },
   { id: "guru-tegh-bahadur-born", date: "1621-04-01", title: "Birth of Guru Tegh Bahadur Ji", summary: "The ninth Guru was born in Amritsar, the youngest son of Guru Hargobind Sahib Ji.", wiki: "Guru Tegh Bahadur", tags: ["gurus"], people: ["Guru Tegh Bahadur Ji"], places: ["Amritsar"], related: ["guru-tegh-bahadur-shaheedi"] },
   { id: "guru-har-rai-born", date: "1630-01-16", title: "Birth of Guru Har Rai Ji", summary: "The seventh Guru was born at Kiratpur Sahib. He kept a large herbal dispensary and a cavalry, and is remembered for his gentleness.", wiki: "Guru Har Rai", tags: ["gurus"], people: ["Guru Har Rai Ji"], places: ["Kiratpur Sahib"] },
   { id: "guru-har-krishan-born", date: "1656-07-07", title: "Birth of Guru Har Krishan Ji", summary: "The eighth Guru, who became Guru at five, was born at Kiratpur Sahib.", wiki: "Guru Har Krishan", tags: ["gurus"], people: ["Guru Har Krishan Ji"], places: ["Kiratpur Sahib", "Delhi"], related: ["guru-har-krishan-jyoti-jot"] },
-  { id: "guru-har-krishan-jyoti-jot", date: "1664-03-30", title: "Guru Har Krishan Ji leaves the world", summary: "The eighth Guru died of smallpox in Delhi, aged seven, after tending the sick during an epidemic. Gurdwara Bangla Sahib stands where he stayed.", wiki: "Guru Har Krishan", tags: ["gurus"], people: ["Guru Har Krishan Ji"], places: ["Delhi"] },
+  { id: "guru-har-krishan-jyoti-jot", date: "1664-03-30", title: "Guru Har Krishan Ji leaves the world", summary: "The eighth Guru passed away from smallpox in Delhi, aged seven, after tending the sick during an epidemic. Gurdwara Bangla Sahib stands where he stayed.", wiki: "Guru Har Krishan", tags: ["gurus"], people: ["Guru Har Krishan Ji"], places: ["Delhi"] },
   { id: "guru-gobind-singh-born", date: "1666-12-22", title: "Birth of Guru Gobind Singh Ji", summary: "The tenth Guru was born in Patna, where Takht Sri Patna Sahib now stands. Sikhs mark his Gurpurab on the lunar date, Poh Sudi 7, so it moves each year.", wiki: "Guru Gobind Singh", tags: ["gurus"], people: ["Guru Gobind Singh Ji"], places: ["Patna"], related: ["khalsa-1699", "guru-gobind-singh-jyoti-jot"] },
-  { id: "battle-of-chamkaur", date: "1704-12-22", title: "Battle of Chamkaur", summary: "After leaving Anandpur, Guru Gobind Singh Ji and a small band of Sikhs held out in a mud fort at Chamkaur against a far larger Mughal force. The elder Sahibzade, Baba Ajit Singh and Baba Jujhar Singh, were killed in the battle.", wiki: "Battle of Chamkaur", tags: ["battle", "shaheedi", "gurus"], people: ["Guru Gobind Singh Ji", "Baba Ajit Singh", "Baba Jujhar Singh"], places: ["Chamkaur Sahib"], related: ["chhote-sahibzade"] },
+  { id: "battle-of-chamkaur", date: "1704-12-22", title: "Battle of Chamkaur", summary: "After leaving Anandpur, Guru Gobind Singh Ji and a small band of Sikhs held out in a mud fort at Chamkaur against a far larger Mughal force. The elder Sahibzade, Sahibzada Baba Ajit Singh Ji and Sahibzada Baba Jujhar Singh Ji, attained shaheedi in the battle.", wiki: "Battle of Chamkaur", tags: ["battle", "shaheedi", "gurus"], people: ["Guru Gobind Singh Ji", "Sahibzada Baba Ajit Singh Ji", "Sahibzada Baba Jujhar Singh Ji"], places: ["Chamkaur Sahib"], related: ["chhote-sahibzade"] },
   { id: "duleep-singh-born", date: "1838-09-06", title: "Birth of Maharaja Duleep Singh", summary: "The last Maharaja of the Sikh Empire was born in Lahore. He came to the throne at five and was exiled to Britain after the annexation of Punjab.", wiki: "Duleep Singh", tags: ["empire"], people: ["Maharaja Duleep Singh"], places: ["Lahore"] },
   { id: "khalsa-college", date: "1892-03-05", title: "Foundation stone of Khalsa College, Amritsar", summary: "The foundation stone was laid for Khalsa College, one of the Singh Sabha movement's main institutions.", wiki: "Khalsa College, Amritsar", tags: ["institutions"], places: ["Amritsar"] },
   { id: "chief-khalsa-diwan", date: "1902-10-30", title: "The Chief Khalsa Diwan is founded", summary: "The Chief Khalsa Diwan was founded in Amritsar to bring the Singh Sabhas together and represent Sikhs.", wiki: "Chief Khalsa Diwan", tags: ["institutions"], places: ["Amritsar"] },

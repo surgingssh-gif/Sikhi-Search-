@@ -1,3 +1,6 @@
+import { sikhWording } from "../style";
+export { sikhWording } from "../style";
+
 /**
  * Sikh history from Wikipedia: search, article text and short summaries for
  * curated collections. Wikipedia text is CC BY-SA 4.0, so everything shown
@@ -328,8 +331,8 @@ interface RawQuery {
 function toSummary(p: RawPage): WikiSummary {
   return {
     title: p.title,
-    description: honourNames(p.description ?? ""),
-    extract: honourNames(sentences(p.extract ?? "", 2)),
+    description: honourNames(sikhWording(p.description ?? "")),
+    extract: honourNames(sikhWording(sentences(p.extract ?? "", 2))),
     thumbnail: p.thumbnail?.source ?? null,
     url: articleUrl(p.title),
   };
@@ -424,9 +427,9 @@ export class WikipediaClient {
     if (!page || page.missing) return null;
     return {
       title: page.title,
-      description: honourNames(page.description ?? ""),
+      description: honourNames(sikhWording(page.description ?? "")),
       image: page.thumbnail?.source ?? page.original?.source ?? null,
-      sections: parseSections(honourNames(page.extract ?? "")),
+      sections: parseSections(honourNames(sikhWording(page.extract ?? ""))),
       url: articleUrl(page.title),
       lastEdited: page.touched ?? null,
     };

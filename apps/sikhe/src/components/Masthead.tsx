@@ -24,12 +24,10 @@ export const SECTIONS: { href: Href; label: string; match: (path: string) => boo
   { href: "/calendar", label: "Calendar", match: (p) => p.startsWith("/calendar") },
 ];
 
-/** Pages reached from the foot of every page rather than the main row: the Hukamnama, the live news feed, Ask and the story map. */
+/** Pages reached from the foot of every page rather than the main row. */
 export const MORE: { href: Href; label: string }[] = [
   { href: "/hukamnama", label: "Today\u2019s Hukamnama" },
-  { href: "/news", label: "All news" },
-  { href: "/ask", label: "Ask" },
-  { href: "/map", label: "Story map" },
+  { href: "/settings", label: "Settings" },
 ];
 
 /** Today's sunrise in Amritsar (31.63°N, 74.87°E, UTC+5:30), from the standard solar equations; good to a minute or two. */
@@ -300,10 +298,10 @@ export function Footer() {
     <View style={[styles.footer, { borderTopColor: colors.rule }]}>
       <View style={{ borderTopWidth: 2, borderColor: colors.rule, marginBottom: 14 }} />
       <Text variant="small" color="ink" style={{ fontFamily: FONT.displayItalic, textAlign: "center" }}>
-        Sikhe is a learning guide, not a Granthi or a religious authority.
+        News, history and conversation for Sikhs everywhere.
       </Text>
       <Text variant="meta" color="inkFaint" style={{ textAlign: "center", marginTop: 6 }}>
-        News of the Sikh kaum · Gurbani from BaniDB by Khalis Foundation · History from Wikipedia (CC BY-SA) · News from its publishers
+        News written by AI from publishers’ reporting · Gurbani from BaniDB by Khalis Foundation · History from Wikipedia (CC BY-SA)
       </Text>
       <View style={{ flexDirection: "row", justifyContent: "center", gap: SPACE.lg, marginTop: SPACE.md, flexWrap: "wrap" }}>
         {MORE.map((m) => (

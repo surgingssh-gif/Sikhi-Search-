@@ -5,7 +5,7 @@ import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { Button, ErrorState, Loading } from "@/components/ui";
 import { friendlyError } from "@/lib/api";
-import { useChats } from "@/lib/ask";
+import { useAskAvailable, useChats } from "@/lib/ask";
 import { honourNames, useArticle } from "@/lib/history";
 import { articleKey, type PageRef } from "@/lib/pages";
 import { PageBar, PageDiscussion } from "@/components/Discussions";
@@ -20,6 +20,7 @@ export default function ArticleScreen() {
   const { data, error, isPending, refetch } = useArticle(title);
   const article = data?.article;
   const { start } = useChats();
+  const canAsk = useAskAvailable().data?.ai;
   const page: PageRef | null = article ? { key: articleKey(article.title), title: honourNames(article.title), kicker: "History" } : null;
   const askAbout = (name: string) => {
     const id = start();
@@ -60,7 +61,7 @@ export default function ArticleScreen() {
           ))}
           {page && <PageDiscussion page={page} />}
           <View style={{ gap: SPACE.md, paddingTop: SPACE.md, borderTopWidth: 0.5, borderColor: colors.line }}>
-            <Button label="Ask Sikhe about this" icon="chatbubble-ellipses-outline" onPress={() => askAbout(honourNames(article.title))} />
+            {canAsk && <Button label="Ask Sikhe about this" icon="chatbubble-ellipses-outline" onPress={() => askAbout(honourNames(article.title))} />}
             <Button label="Read on Wikipedia" icon="open-outline" kind="quiet" onPress={() => openStory({ url: article.url })} />
             <Pressable onPress={() => openStory({ url: "https://creativecommons.org/licenses/by-sa/4.0/" })} accessibilityRole="link">
               <Text variant="meta" color="inkFaint">

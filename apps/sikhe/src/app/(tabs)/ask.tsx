@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Link, router } from "expo-router";
+import { Link, Redirect, router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Composer } from "@/components/Chat";
 import { Screen } from "@/components/Screen";
@@ -42,6 +42,9 @@ export default function AskScreen() {
     const id = start(undefined, question);
     router.push({ pathname: "/chat/[id]", params: { id } });
   };
+
+  // Old links go to Today while Ask is switched off.
+  if (off) return <Redirect href="/" />;
 
   return (
     <Screen masthead width={860} title="Ask" kicker="Questions on Gurbani, history and Sikh life">

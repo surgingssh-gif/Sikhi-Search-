@@ -8,7 +8,7 @@ import { shabadPage } from "@/lib/shabad";
 import { discussionsEnabled } from "@/lib/supabase";
 import { Text } from "@/components/Text";
 import { Button, ErrorState, Loading } from "@/components/ui";
-import { useChats } from "@/lib/ask";
+import { useAskAvailable, useChats } from "@/lib/ask";
 import { englishOf, openingLines } from "@/lib/shabad";
 import { friendlyError, useHukamnama } from "@/lib/api";
 import { useShabad } from "@/lib/gurbani";
@@ -24,6 +24,7 @@ export default function ShabadScreen() {
   const { data: today } = useHukamnama();
   const isToday = !!today?.shabads.some((s) => s.shabadId === id);
   const { start } = useChats();
+  const canAsk = useAskAvailable().data?.ai;
   const askAbout = () => {
     if (!shabad) return;
     const id = start({ shabadId: shabad.shabadId, subject: englishOf(openingLines(shabad.verses, 1)[0] ?? shabad.verses[0]!) });
@@ -62,9 +63,11 @@ export default function ShabadScreen() {
               </View>
             ))}
           </View>
-          <View style={{ alignItems: "flex-start" }}>
-            <Button label="Ask about this shabad" icon="chatbubble-ellipses-outline" onPress={askAbout} />
-          </View>
+          {canAsk && (
+            <View style={{ alignItems: "flex-start" }}>
+              <Button label="Ask about this shabad" icon="chatbubble-ellipses-outline" onPress={askAbout} />
+            </View>
+          )}
           <PageDiscussion page={shabadPage(shabad)} />
           <Link href={`/ang/${shabad.ang}`}>
             <Text variant="button" color="accentInk">

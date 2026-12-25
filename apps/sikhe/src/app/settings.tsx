@@ -1,4 +1,3 @@
-import { AREAS, useArea } from "@/lib/area";
 import { useEffect, useState } from "react";
 import { Switch, View } from "react-native";
 import { Screen } from "@/components/Screen";
@@ -37,7 +36,6 @@ function Row({ title, body, value, onChange }: { title: string; body: string; va
 }
 
 export default function SettingsScreen() {
-  const { area, setArea } = useArea();
   const { appearance, setAppearance } = useTheme();
   const [prefs, setPrefs] = useState<ReminderPrefs>(DEFAULT_PREFS);
   const [denied, setDenied] = useState(false);
@@ -65,22 +63,11 @@ export default function SettingsScreen() {
             <Chip key={a.id} label={a.label} active={appearance === a.id} onPress={() => setAppearance(a.id)} />
           ))}
         </View>
-        <Text variant="meta">Automatic follows your phone. Dark is easier on the eyes at Amritvela.</Text>
+        <Text variant="meta">Automatic follows your phone or computer. Dark is easier on the eyes at Amritvela.</Text>
       </Section>
 
-      <Section title="Near you">
-        <Text variant="small">Choose your area for a section of news from your own Sangat. It is kept on this device only.</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm }}>
-          <Chip label="None" active={!area} onPress={() => setArea(null)} />
-          {AREAS.map((a) => (
-            <Chip key={a.id} label={a.label} active={area?.id === a.id} onPress={() => setArea(a.id)} />
-          ))}
-        </View>
-        {area && <Text variant="meta">{area.towns}</Text>}
-      </Section>
-
-      <Section title="Reminders">
-        {remindersSupported ? (
+      {remindersSupported && (
+        <Section title="Reminders">
           <Card>
             <Row
               title="Today's Hukamnama"
@@ -119,15 +106,13 @@ export default function SettingsScreen() {
               </Text>
             )}
           </Card>
-        ) : (
-          <Text variant="small">Reminders are in the Sikhe app for iPhone and Android.</Text>
-        )}
-      </Section>
+        </Section>
+      )}
 
       <Section title="About">
         <Text variant="small">
-          Sikhe keeps your settings on this device; there is no account. Gurbani comes from BaniDB by Khalis Foundation, and Sikh calendar dates from
-          the SGPC&apos;s Nanakshahi Jantri.
+          Anyone can read Sikhe. A free account is only for saving pages and joining discussions. These settings stay on this device. Gurbani comes
+          from BaniDB by Khalis Foundation, and Sikh calendar dates from the SGPC&apos;s Nanakshahi Jantri.
         </Text>
       </Section>
     </Screen>

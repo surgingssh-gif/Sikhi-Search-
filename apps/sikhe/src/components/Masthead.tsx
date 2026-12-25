@@ -67,7 +67,7 @@ function HukamnamaEar() {
             </Text>
           </>
         ) : (
-          <Text style={{ fontFamily: FONT.displayItalic, fontSize: 12.5, color: colors.inkSoft }}>From Sri Darbar Sahib, Amritsar</Text>
+          <Text style={{ fontFamily: FONT.displayItalic, fontSize: 12.5, color: colors.inkSoft }}>From Darbar Sahib, Amritsar</Text>
         )}
       </Pressable>
     </Link>

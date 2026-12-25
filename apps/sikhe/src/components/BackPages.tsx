@@ -131,7 +131,7 @@ function HukamnamaCard({ fill, topHeight }: { fill: boolean; topHeight: number }
         </Text>
         {showEnglish ? (
           <Text style={{ fontFamily: FONT.displayItalic, fontSize: 15, lineHeight: 22, color: colors.ink }} numberOfLines={3}>
-            {first ? englishOf(first) : "From Sri Darbar Sahib, Amritsar."}
+            {first ? englishOf(first) : "From Darbar Sahib, Amritsar."}
           </Text>
         ) : (
           <Text variant="gurmukhi" style={{ fontSize: 15, lineHeight: 24, color: colors.ink }} numberOfLines={3}>
@@ -140,7 +140,7 @@ function HukamnamaCard({ fill, topHeight }: { fill: boolean; topHeight: number }
         )}
         <View style={{ flex: 1 }} />
         <Text variant="meta" color="inkFaint" numberOfLines={1}>
-          Sri Darbar Sahib{shabad ? ` · Ang ${shabad.ang}` : ""}
+          Darbar Sahib{shabad ? ` · Ang ${shabad.ang}` : ""}
           {shabad?.writer ? ` · ${shabad.writer.english}` : ""}
         </Text>
       </View>

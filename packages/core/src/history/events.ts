@@ -36,7 +36,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     date: "1606-05-30",
     title: "Shaheedi of Guru Arjan Dev Ji",
     summary:
-      "The fifth Guru, who compiled the Adi Granth and built Sri Harmandir Sahib, was tortured and martyred in Lahore on the orders of the Mughal emperor Jahangir.",
+      "The fifth Guru, who compiled the Adi Granth and built Harmandir Sahib, was tortured and martyred in Lahore on the orders of the Mughal emperor Jahangir.",
     wiki: "Guru Arjan",
     tags: ["gurus", "shaheedi"],
   },
@@ -99,7 +99,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     date: "1757-11-13",
     title: "Shaheedi of Baba Deep Singh Ji",
     summary:
-      "Baba Deep Singh Ji led Sikhs to free Sri Harmandir Sahib from Afghan desecration and fell near the Darbar Sahib, having vowed to reach it.",
+      "Baba Deep Singh Ji led Sikhs to free Harmandir Sahib from Afghan desecration and fell near Darbar Sahib, having vowed to reach it.",
     wiki: "Baba Deep Singh",
     tags: ["shaheedi", "battle"],
   },
@@ -273,7 +273,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     date: "1919-04-13",
     title: "Jallianwala Bagh massacre",
     summary:
-      "On Vaisakhi, troops under General Dyer fired without warning on a crowd in Amritsar, beside Sri Harmandir Sahib, killing hundreds and wounding over a thousand.",
+      "On Vaisakhi, troops under General Dyer fired without warning on a crowd in Amritsar, beside Harmandir Sahib, killing hundreds and wounding over a thousand.",
     wiki: "Jallianwala Bagh massacre",
     tags: ["raj", "shaheedi", "punjab"],
   },
@@ -349,7 +349,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     date: "1984-06-01",
     title: "Indian Army begins its attack on Darbar Sahib",
     summary:
-      "Operation Blue Star began as pilgrims gathered for the Shaheedi Purab of Guru Arjan Dev Ji. Sri Harmandir Sahib and dozens of other gurdwaras across Punjab were attacked.",
+      "Operation Blue Star began as pilgrims gathered for the Shaheedi Purab of Guru Arjan Dev Ji. Harmandir Sahib and dozens of other gurdwaras across Punjab were attacked.",
     wiki: "Operation Blue Star",
     tags: ["1984", "shaheedi"],
   },
@@ -437,8 +437,8 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
   { id: "guru-angad-born", date: "1504-03-31", title: "Birth of Guru Angad Dev Ji", summary: "Bhai Lehna, who became the second Guru, was born in the village of Matte di Sarai near Muktsar. He is remembered for developing the Gurmukhi script.", wiki: "Guru Angad", tags: ["gurus"], people: ["Guru Angad Dev Ji"], places: ["Muktsar"] },
   { id: "guru-amar-das-born", date: "1479-05-05", title: "Birth of Guru Amar Das Ji", summary: "The third Guru was born at Basarke near Amritsar. He organised the manji system and made langar, shared by all regardless of caste, a condition of meeting him.", wiki: "Guru Amar Das", tags: ["gurus"], people: ["Guru Amar Das Ji"], places: ["Basarke"] },
   { id: "guru-ram-das-born", date: "1534-09-24", title: "Birth of Guru Ram Das Ji", summary: "The fourth Guru, who founded the town that became Amritsar, was born in Lahore.", wiki: "Guru Ram Das", tags: ["gurus"], people: ["Guru Ram Das Ji"], places: ["Lahore", "Amritsar"] },
-  { id: "guru-arjan-born", date: "1563-04-15", title: "Birth of Guru Arjan Dev Ji", summary: "The fifth Guru, who compiled the Adi Granth and completed Sri Harmandir Sahib, was born at Goindwal.", wiki: "Guru Arjan", tags: ["gurus"], people: ["Guru Arjan Dev Ji"], places: ["Goindwal"], related: ["guru-arjan-shaheedi", "adi-granth-installed"] },
-  { id: "adi-granth-installed", date: "1604-09-01", title: "The Adi Granth is installed at Sri Harmandir Sahib", summary: "Guru Arjan Dev Ji installed the newly compiled Adi Granth at Sri Harmandir Sahib in Amritsar, with Baba Buddha Ji as its first granthi.", wiki: "Guru Granth Sahib", tags: ["gurus", "panth", "literature"], people: ["Guru Arjan Dev Ji", "Baba Buddha Ji"], places: ["Amritsar"] },
+  { id: "guru-arjan-born", date: "1563-04-15", title: "Birth of Guru Arjan Dev Ji", summary: "The fifth Guru, who compiled the Adi Granth and completed Harmandir Sahib, was born at Goindwal.", wiki: "Guru Arjan", tags: ["gurus"], people: ["Guru Arjan Dev Ji"], places: ["Goindwal"], related: ["guru-arjan-shaheedi", "adi-granth-installed"] },
+  { id: "adi-granth-installed", date: "1604-09-01", title: "The Adi Granth is installed at Harmandir Sahib", summary: "Guru Arjan Dev Ji installed the newly compiled Adi Granth at Harmandir Sahib in Amritsar, with Baba Buddha Ji as its first granthi.", wiki: "Guru Granth Sahib", tags: ["gurus", "panth", "literature"], people: ["Guru Arjan Dev Ji", "Baba Buddha Ji"], places: ["Amritsar"] },
   { id: "guru-hargobind-born", date: "1595-06-19", title: "Birth of Guru Hargobind Sahib Ji", summary: "The sixth Guru, who wore the two swords of miri and piri and built the Akal Takht, was born at Guru ki Wadali near Amritsar.", wiki: "Guru Hargobind", tags: ["gurus"], people: ["Guru Hargobind Sahib Ji"], places: ["Amritsar"] },
   { id: "guru-tegh-bahadur-born", date: "1621-04-01", title: "Birth of Guru Tegh Bahadur Ji", summary: "The ninth Guru was born in Amritsar, the youngest son of Guru Hargobind Sahib Ji.", wiki: "Guru Tegh Bahadur", tags: ["gurus"], people: ["Guru Tegh Bahadur Ji"], places: ["Amritsar"], related: ["guru-tegh-bahadur-shaheedi"] },
   { id: "guru-har-rai-born", date: "1630-01-16", title: "Birth of Guru Har Rai Ji", summary: "The seventh Guru was born at Kiratpur Sahib. He kept a large herbal dispensary and a cavalry, and is remembered for his gentleness.", wiki: "Guru Har Rai", tags: ["gurus"], people: ["Guru Har Rai Ji"], places: ["Kiratpur Sahib"] },

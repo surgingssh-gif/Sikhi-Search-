@@ -34,8 +34,8 @@ const TODAY: Omit<PageMeta, "path"> = {
   description: "Daily news for Sikhs everywhere: the stories that matter to the Sikh kaum from Canada, the United States, Britain, Punjab and beyond, with the day's Hukamnama.",
 };
 const HUKAMNAMA: Omit<PageMeta, "path"> = {
-  title: "Today's Hukamnama from Sri Darbar Sahib",
-  description: "The Hukamnama of the day from Sri Darbar Sahib, Amritsar, in Gurmukhi with its meaning in English and Punjabi.",
+  title: "Today's Hukamnama from Darbar Sahib",
+  description: "The Hukamnama of the day from Darbar Sahib, Amritsar, in Gurmukhi with its meaning in English and Punjabi.",
 };
 
 /** The pages with a fixed address. */

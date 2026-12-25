@@ -29,12 +29,12 @@ export function HukamnamaCard() {
               {englishOf(first)}
             </Text>
             <Text variant="meta">
-              Sri Darbar Sahib · Ang {shabad!.ang}
+              Darbar Sahib · Ang {shabad!.ang}
               {shabad!.writer ? ` · ${shabad!.writer.english}` : ""}
             </Text>
           </>
         ) : (
-          <Text variant="small">From Sri Darbar Sahib, Amritsar.</Text>
+          <Text variant="small">From Darbar Sahib, Amritsar.</Text>
         )}
         <Text variant="button" color="accentInk">
           Read today&apos;s Hukamnama ›

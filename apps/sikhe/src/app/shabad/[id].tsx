@@ -25,7 +25,7 @@ export default function ShabadScreen() {
   const shabad = data?.shabad;
   const { data: today } = useHukamnama();
   const isToday = !!today?.shabads.some((s) => s.shabadId === id);
-  usePageTitle(isToday ? "Today's Hukamnama from Sri Darbar Sahib" : shabad && `Shabad, Ang ${shabad.ang}: ${shorten(englishOf(openingLines(shabad.verses, 1)[0] ?? shabad.verses[0]!), 90)}`);
+  usePageTitle(isToday ? "Today's Hukamnama from Darbar Sahib" : shabad && `Shabad, Ang ${shabad.ang}: ${shorten(englishOf(openingLines(shabad.verses, 1)[0] ?? shabad.verses[0]!), 90)}`);
   const { start } = useChats();
   const canAsk = useAskAvailable().data?.ai;
   const askAbout = () => {
@@ -39,7 +39,7 @@ export default function ShabadScreen() {
   const scrolledTo = useRef<number | null>(null);
 
   return (
-    <Screen back title={isToday ? "Today’s Hukamnama" : "Shabad"} kicker={isToday ? "Sri Darbar Sahib, Amritsar" : undefined} right={shabad && !discussionsEnabled && <SaveButton shabad={shabad} />} scrollRef={scroll}>
+    <Screen back title={isToday ? "Today’s Hukamnama" : "Shabad"} kicker={isToday ? "Darbar Sahib, Amritsar" : undefined} right={shabad && !discussionsEnabled && <SaveButton shabad={shabad} />} scrollRef={scroll}>
       {isPending ? (
         <Loading />
       ) : error || !shabad ? (

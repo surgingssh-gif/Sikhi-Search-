@@ -41,7 +41,7 @@ const NOTES: [RegExp, string][] = [
   ],
   [
     /bandi chhor/i,
-    "Remembers Guru Hargobind Ji's release from Gwalior Fort, with the 52 imprisoned rajas he asked to be freed alongside him. Sri Darbar Sahib is lit up for the night.",
+    "Remembers Guru Hargobind Ji's release from Gwalior Fort, with the 52 imprisoned rajas he asked to be freed alongside him. Darbar Sahib is lit up for the night.",
   ],
   [
     /hola mahalla/i,

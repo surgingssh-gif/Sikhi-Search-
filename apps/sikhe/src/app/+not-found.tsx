@@ -9,7 +9,7 @@ import { FONT, SPACE } from "@/theme/tokens";
 const WAYS: { href: Href; label: string; note: string }[] = [
   { href: "/", label: "Today", note: "The day's news of the Sikh kaum" },
   { href: "/week" as Href, label: "Search", note: "Look for a story, a person or a place in past news" },
-  { href: "/hukamnama", label: "Today's Hukamnama", note: "From Sri Darbar Sahib, Amritsar" },
+  { href: "/hukamnama", label: "Today's Hukamnama", note: "From Darbar Sahib, Amritsar" },
 ];
 
 /** Any address that isn't a page. */

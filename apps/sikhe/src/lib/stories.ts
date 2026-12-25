@@ -224,7 +224,7 @@ export const NEWS_SECTIONS: NewsSection[] = [
     stories: (items) => capPerPlace(grouped(items.filter(isGoodNews)), 2),
   },
   { id: "justice", label: "Justice", blurb: "1984, Bandi Singhs and political prisoners, transnational repression, and the cases of Sikh activists.", stories: onBeat("justice") },
-  { id: "rights", label: "Rights", blurb: "Hate crimes, discrimination, attacks on Sikhs and gurdwaras, and the turban and kirpan.", stories: onBeat("rights") },
+  { id: "rights", label: "Rights", blurb: "Hate crimes, discrimination, attacks on Sikhs and gurdwaras, and the dastaar and kirpan.", stories: onBeat("rights") },
   { id: "punjab", label: "Punjab", blurb: "Farmers, water, drugs, migration, and the SGPC and Akal Takht.", stories: onBeat("punjab") },
   { id: "achievement", label: "Achievements", blurb: "Firsts, honours, elections and Sikhs excelling at what they do.", stories: ofKind("achievement") },
   { id: "seva", label: "Seva", blurb: "Langar, relief, charity and Sikhs serving their neighbours.", stories: ofKind("seva") },

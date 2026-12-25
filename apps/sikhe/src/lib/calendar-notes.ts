@@ -17,7 +17,7 @@ const NOTES: [RegExp, string][] = [
   ],
   [
     /shaheedi divas sri guru arjan/i,
-    "Guru Arjan Dev Ji, the fifth Guru, who compiled the Adi Granth, was tortured and martyred in Lahore in 1606 under Emperor Jahangir: the first Guru to be martyred. Sikhs serve chilled sweet water (chhabeel) in his memory.",
+    "Guru Arjan Dev Ji, the fifth Guru, who compiled the Adi Granth, was tortured and attained shaheedi in Lahore in 1606 under Emperor Jahangir: the first Guru to give his life. Sikhs serve chilled sweet water (chhabeel) in his memory.",
   ],
   [
     /vadde sahibzade|chamkaur/i,

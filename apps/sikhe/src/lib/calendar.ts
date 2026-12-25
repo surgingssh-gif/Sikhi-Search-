@@ -8,7 +8,7 @@ export function kindOf(e: CalendarEvent): string | null {
   if (e.id.startsWith("parkash-") || e.id.startsWith("pehla-parkash-")) return e.id.includes("guru-granth") ? "First installation of Sri Guru Granth Sahib Ji" : "Gurpurab: the Guru's birth";
   if (e.id.startsWith("gurgaddi-")) return "Gurgaddi: the day the Guruship passed";
   if (e.id.startsWith("joti-jot-")) return "Joti-Jot: the Guru's passing";
-  if (e.id.startsWith("shaheedi-")) return "Shaheedi: a day of martyrdom";
+  if (e.id.startsWith("shaheedi-")) return "Shaheedi: a day remembering a shaheed";
   if (e.id.startsWith("janam-")) return "Birth anniversary";
   return null;
 }

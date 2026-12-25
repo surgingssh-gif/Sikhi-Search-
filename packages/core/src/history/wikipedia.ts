@@ -95,7 +95,7 @@ export const HISTORY_COLLECTIONS: WikiCollection[] = [
   },
   {
     id: "people",
-    title: "Warriors, martyrs and leaders",
+    title: "Warriors, shaheeds and leaders",
     blurb: "The Sikhs who gave everything for the Panth, and those who led it.",
     titles: [
       "Mata Gujri",

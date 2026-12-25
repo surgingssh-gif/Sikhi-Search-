@@ -23,6 +23,8 @@ export const STYLE_GUIDE = `Sikhe's wording:
 - Sri Guru Granth Sahib Ji is the living Guru of the Sikhs. Use the full name the first time and "Guru Sahib" or "Sri Guru Granth Sahib Ji" after it; a physical copy is a "saroop". Never "holy book", "scripture", "sacred text" or "copy of the Guru Granth Sahib".
 - November 1984: write "${WORDING.nov1984}". Never "riots", "anti-Sikh violence", "clashes" or "unrest" in your own words. This is Sikhe's name for it, not everyone's: when you report what a person, court or publisher said, don't suggest they used the word "genocide" if they didn't. Quote their words, or write "the killings" or "what happened in 1984".
 - The gurdwara at the heart of Amritsar is "Harmandir Sahib" or "Darbar Sahib", without "Sri"; either is right. Never "the Golden Temple" in your own words.
+- Write "Sikhi", not "Sikhism"; "shaheed" and "shaheedi", not "martyr" and "martyrdom"; "dastaar" for a Sikh's turban ("turban" for anyone else's, and once in brackets if a reader could be lost). For 1762 write "Vadda Ghallughara, the great massacre of 1762", never "the Great Holocaust".
+- Sikhs who took up arms in the 1980s and 1990s are "armed Sikhs", or are named by their group. Never "militants" or "terrorists" in your own words; quote and name whoever uses those words.
 - The Gurus are always named in full with "Guru" and "Ji": Guru Nanak Dev Ji, Guru Gobind Singh Ji. Never a bare name, and never "died" or "was killed": a Guru "attained shaheedi" (Guru Arjan Dev Ji, Guru Tegh Bahadur Sahib Ji) or passed away ("Joti Jot").
 - Shaheeds and honoured Sikhs keep their titles at first mention: Sahibzada Baba Ajit Singh Ji, Mata Gujri Ji, Baba Deep Singh Ji, Baba Banda Singh Bahadur, Bhai Jaswant Singh Khalra, Sant Jarnail Singh Bhindranwale.
 - Quotations and official names stay exactly as they are, even when they use other words. Don't correct a speaker, a law, a court case or an organisation's name.`;
@@ -46,6 +48,9 @@ export function styleProblems(text: string): string[] {
   say(/\b(sikh |sacred |holy |primary )?(scriptures?|holy book)\b/i, 'write "Sri Guru Granth Sahib Ji", or "saroop" for a physical copy');
   say(/\b(1984|anti-sikh)[^.]{0,30}\briot(s|ing)?\b|\briot(s|ing)?\b[^.]{0,30}\b1984\b|\b1984 anti-sikh violence\b/i, `write "${WORDING.nov1984}"`);
   say(/\bgolden temple\b(?! (?:Mail|Express))/i, 'write "Harmandir Sahib" or "Darbar Sahib"');
+  say(/\bsikhism\b/i, 'write "Sikhi"');
+  say(/\bmartyr\w*/i, 'write "shaheed" or "shaheedi"');
+  say(/(?<!\()\bturban(s|ed)?\b(?! (?:Day|Training|Centre|Center))/i, 'write "dastaar" if it is a Sikh\'s');
   say(/(?<!Guru )\b(Nanak Dev|Angad Dev|Amar Das|Arjan Dev|Tegh Bahadur|Gobind Singh)\b(?! (?:[A-Z]|Institut|Colleg|School|Univers|Hospital|Road|Marg|Nagar|Chair))/, "name the Guru in full, with \"Guru\" and \"Ji\"");
   return found;
 }
@@ -58,6 +63,12 @@ const REPLACEMENTS: [RegExp, string][] = [
   [/\b(?:be|been|get|getting) bapti[sz]ed\b/gi, "take Amrit"],
   [/\bbaptism\b/gi, "Amrit Sanchar"],
   [/\bbapti[sz]ed\b/gi, "Amritdhari"],
+  [/\bsecondary scripture of Sikhism\b/gi, "Granth of writings attributed to Guru Gobind Singh Ji"],
+  [/\bSikhism\b/gi, "Sikhi"],
+  [/\bSikh martyr(?=s?\b)/gi, "Sikh shaheed"],
+  [/\b(?:was|were) martyred\b/gi, "attained shaheedi"],
+  [/\bmartyrdom (?=of (?:the )?(?:Sri |Guru |Sahibzad|Bhai |Baba |Mata |Sikh))/gi, "shaheedi "],
+  [/\bSikh turban(?=s?\b)/gi, "dastaar"],
   [/\b(?:the )?Golden Temple\b(?! (?:Mail|Express))/gi, "Harmandir Sahib"],
   // Whatever comes before it ("the", "a … case") stays.
   [/\b1984 anti-Sikh (?:riots|pogroms?)\b/gi, WORDING.nov1984.replace(/^the /, "")],

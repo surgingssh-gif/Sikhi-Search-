@@ -12,14 +12,18 @@ describe("the style guide", () => {
     expect(styleProblems(`She called "the 1984 anti-Sikh riots" shameful, and spoke of "baptised Sikhs".`)).toEqual([]);
     expect(styleProblems("They prayed at the Golden Temple.")).toHaveLength(1);
     expect(styleProblems(`"I went to the Golden Temple," she said. Darbar Sahib was full.`)).toEqual([]);
+    expect(styleProblems("His dastaar (turban) was knocked off.")).toEqual([]);
+    expect(styleProblems("His turban was knocked off.")).toHaveLength(1);
     expect(styleProblems("Gobind Singh spoke.")).toHaveLength(1);
     expect(styleProblems("Guru Gobind Singh Ji spoke. Guru Nanak Dev University opened. Gobind Singh Sidhu won.")).toEqual([]);
   });
 
   it("puts Wikipedia's labels in Sikhe's words", () => {
     expect(sikhWording("Primary scripture of Sikhism")).toBe("The living Guru of the Sikhs");
-    // The Dasam Granth's label is about another granth, so it stays.
-    expect(sikhWording("Secondary scripture of Sikhism")).toBe("Secondary scripture of Sikhism");
+    expect(sikhWording("Secondary scripture of Sikhism")).toBe("Granth of writings attributed to Guru Gobind Singh Ji");
+    expect(sikhWording("Founder and first guru of Sikhism (1469–1539)")).toBe("Founder and first guru of Sikhi (1469–1539)");
+    expect(sikhWording("Indian Sikh martyr (died 1675)")).toBe("Indian Sikh shaheed (died 1675)");
+    expect(sikhWording("Mughal officials wore turbans.")).toBe("Mughal officials wore turbans.");
     expect(sikhWording("1984 anti-Sikh riots")).toBe("1984 Sikh Genocide");
     expect(sikhWording("The 1984 anti-Sikh riots began. A 1984 anti-Sikh riots case followed.")).toBe("The 1984 Sikh Genocide began. A 1984 Sikh Genocide case followed.");
     expect(sikhWording(`The report is titled "1984 anti-Sikh riots".`)).toBe(`The report is titled "1984 anti-Sikh riots".`);

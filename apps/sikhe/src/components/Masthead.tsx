@@ -136,13 +136,13 @@ function WorldClocks({ wrap = false }: { wrap?: boolean }) {
   );
 }
 
-function Pill({ label, icon, onPress, href, filled, says }: { filled?: boolean; label?: string; says?: string; icon?: keyof typeof Ionicons.glyphMap; onPress?: () => void; href?: Href }) {
+function Pill({ label, icon, onPress, href, filled, says, big = false }: { /** The larger size phones use. */ big?: boolean; filled?: boolean; label?: string; says?: string; icon?: keyof typeof Ionicons.glyphMap; onPress?: () => void; href?: Href }) {
   const { colors } = useTheme();
   const body = (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={says ?? label ?? "Settings"} hitSlop={6} style={StyleSheet.flatten([styles.pill, { borderColor: filled ? colors.accent : colors.line, backgroundColor: filled ? colors.accent : "transparent" }])}>
-      {icon && <Ionicons name={icon} size={13} color={colors.inkSoft} />}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={says ?? label ?? "Settings"} hitSlop={6} style={StyleSheet.flatten([styles.pill, big && styles.pillBig, { borderColor: filled ? colors.accent : colors.line, backgroundColor: filled ? colors.accent : "transparent" }])}>
+      {icon && <Ionicons name={icon} size={big ? 16 : 13} color={colors.inkSoft} />}
       {label && (
-        <Text variant="meta" color="inkSoft" style={[styles.pillText, filled && { color: colors.onAccent }]}>
+        <Text variant="meta" color="inkSoft" style={[styles.pillText, big && { fontSize: 12 }, filled && { color: colors.onAccent }]}>
           {label}
         </Text>
       )}
@@ -165,18 +165,18 @@ function AccountButtons({ narrow }: { narrow: boolean }) {
   if (!ready || (uid && me.isPending)) return null;
   if (!uid)
     return narrow ? (
-      <Pill label="Sign in" filled onPress={() => router.push(joinHref(undefined, "in"))} />
+      <Pill big label="Sign in" filled onPress={() => router.push(joinHref(undefined, "in"))} />
     ) : (
       <>
         <Pill label="Sign in" onPress={() => router.push(joinHref(undefined, "in"))} />
         <Pill label="Sign up" filled onPress={() => router.push(joinHref())} />
       </>
     );
-  if (!me.data) return <Pill label="Finish sign-up" filled href="/account" />;
+  if (!me.data) return <Pill big={narrow} label="Finish sign-up" filled href="/account" />;
   return (
     <Link href="/account" asChild>
-      <Pressable accessibilityRole="link" accessibilityLabel="Your profile" hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 7, height: 27 }}>
-        <Avatar name={me.data.display_name || me.data.username} picture={me.data.avatar_url} size={26} />
+      <Pressable accessibilityRole="link" accessibilityLabel="Your profile" hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 7, height: narrow ? 33 : 27 }}>
+        <Avatar name={me.data.display_name || me.data.username} picture={me.data.avatar_url} size={narrow ? 33 : 26} />
         {narrow ? null : (
           <Text variant="meta" numberOfLines={1} style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: colors.ink, maxWidth: 130 }}>
             {me.data.display_name || me.data.username}
@@ -211,18 +211,18 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm }}>
           <Link href="/" asChild>
             <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
-              <Wordmark size={31} tagline={false} heading={path === "/" || paper} />
+              <Wordmark size={38} tagline={false} heading={path === "/" || paper} />
             </Pressable>
           </Link>
           <View style={styles.topbarRight}>
-            <Pill icon={dark ? "sunny-outline" : "moon-outline"} says={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
-            <Pill icon="settings-outline" href="/settings" />
+            <Pill big icon={dark ? "sunny-outline" : "moon-outline"} says={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
+            <Pill big icon="settings-outline" href="/settings" />
             {discussionsEnabled && <AccountButtons narrow />}
           </View>
         </View>
-        <Text variant="meta" color="inkSoft" numberOfLines={1} style={{ marginBottom: SPACE.sm }}>
+        <Text variant="meta" color="inkSoft" numberOfLines={1} style={{ fontSize: 13.5, lineHeight: 19, marginTop: 2, marginBottom: SPACE.md + 1 }}>
           {date}
-          {ns ? <Text variant="meta" color="inkFaint">{`  ·  ${ns.label}`}</Text> : null}
+          {ns ? <Text variant="meta" color="inkFaint" style={{ fontSize: 13.5 }}>{`  ·  ${ns.label}`}</Text> : null}
         </Text>
         <View style={{ borderTopWidth: 2, borderColor: colors.rule }} />
         <Sections path={path} narrow />
@@ -317,19 +317,19 @@ function Sections({ path, narrow }: { path: string; narrow: boolean }) {
         onContentSizeChange={(w) => setBox((b) => ({ ...b, content: w }))}
         showsHorizontalScrollIndicator={false}
         style={[styles.sectionsBar, { borderBottomColor: colors.line }]}
-        contentContainerStyle={[styles.sections, narrow && { gap: 22 }, !narrow && { flexGrow: 1, justifyContent: "center" }]}
+        contentContainerStyle={[styles.sections, narrow && { gap: 23 }, !narrow && { flexGrow: 1, justifyContent: "center" }]}
       >
         {SECTIONS.map((s) => {
           const active = s.match(path);
           return (
             <Link key={s.label} href={s.href} asChild>
-              <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} onLayout={(e) => { const x = e.nativeEvent.layout.x; setPlaces((p) => (p[s.label] === x ? p : { ...p, [s.label]: x })); }} style={styles.section}>
+              <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} onLayout={(e) => { const x = e.nativeEvent.layout.x; setPlaces((p) => (p[s.label] === x ? p : { ...p, [s.label]: x })); }} style={narrow ? styles.sectionBig : styles.section}>
                 {(state) => {
                   // Active: ink and a 2-point rule under it. Hover: ink, and a hairline that hints at the rule.
                   const hovered = !active && !!(state as { hovered?: boolean }).hovered;
                   return (
-                    <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: active ? 6 : 7 }]}>
-                      <Text variant="meta" color={active || hovered ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: narrow ? 14 : 13.5, letterSpacing: 0.2 }}>
+                    <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: (narrow ? 3 : 0) + (active ? 6 : 7) }]}>
+                      <Text variant="meta" color={active || hovered ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: narrow ? 15.5 : 13.5, letterSpacing: 0.2 }}>
                         {s.label}
                       </Text>
                     </View>
@@ -393,10 +393,12 @@ const styles = StyleSheet.create({
   clock: { flexDirection: "row", alignItems: "baseline", gap: 5, paddingHorizontal: 10 },
   clockCity: { fontFamily: FONT.sansBold, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase" },
   pill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, paddingHorizontal: 10, height: 27 },
+  pillBig: { height: 33, paddingHorizontal: 11 },
   pillText: { fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.7, textTransform: "uppercase" },
   sectionsBar: { borderBottomWidth: StyleSheet.hairlineWidth, flexGrow: 0 },
   sections: { flexDirection: "row", gap: 30, paddingHorizontal: 2 },
   section: { paddingTop: 8 },
+  sectionBig: { paddingTop: 11 },
   sectionInner: { minHeight: 0 },
   more: { position: "absolute", right: 0, top: 0, bottom: 1, width: 52, alignItems: "flex-end", justifyContent: "center" },
   footer: { marginTop: SPACE.xxl },

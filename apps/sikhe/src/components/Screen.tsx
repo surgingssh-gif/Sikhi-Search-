@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/theme/theme";
 import { FONT, PAGE_WIDTH, READING_WIDTH, SPACE } from "@/theme/tokens";
 import { Footer, Masthead } from "./Masthead";
-import { PhoneIntro, PhoneTopBar, usePhone } from "./Phone";
+import { PhoneTopBar, usePhone } from "./Phone";
 import { Text } from "./Text";
 
 /**
@@ -56,10 +56,10 @@ export function Screen({
     <ScrollView
       ref={scrollRef}
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={[styles.content, { paddingTop: phone ? (front ? SPACE.md : SPACE.lg) : insets.top + (masthead ? SPACE.md : SPACE.lg) }]}
+      contentContainerStyle={[styles.content, { paddingTop: phone ? SPACE.lg : insets.top + (masthead ? SPACE.md : SPACE.lg) }]}
       refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}
     >
-      {phone ? (front ? <View style={{ marginBottom: SPACE.lg }}><PhoneIntro /></View> : null) : masthead && (
+      {masthead && !phone && (
         <View style={[styles.column, { maxWidth: PAGE_WIDTH, marginBottom: SPACE.lg }]}>
           <Masthead paper={paper} />
         </View>
@@ -122,7 +122,7 @@ export function Screen({
   if (!phone) return page;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <PhoneTopBar heading={front || !!paper} />
+      <PhoneTopBar heading={front || !!paper} front={front} />
       {page}
     </View>
   );

@@ -158,15 +158,13 @@ function Pill({ label, icon, onPress, href, filled, says }: { filled?: boolean; 
 }
 
 /** Signed out: Sign in and Sign up. Signed in: your picture and name, opening your profile. */
-export function AccountButtons({ narrow }: { narrow: boolean }) {
+function AccountButtons() {
   const { colors } = useTheme();
   const { uid, ready } = useSession();
   const me = useMyProfile(uid);
   if (!ready || (uid && me.isPending)) return null;
   if (!uid)
-    return narrow ? (
-      <Pill label="Sign in" filled onPress={() => router.push(joinHref(undefined, "in"))} />
-    ) : (
+    return (
       <>
         <Pill label="Sign in" onPress={() => router.push(joinHref(undefined, "in"))} />
         <Pill label="Sign up" filled onPress={() => router.push(joinHref())} />
@@ -177,11 +175,9 @@ export function AccountButtons({ narrow }: { narrow: boolean }) {
     <Link href="/account" asChild>
       <Pressable accessibilityRole="link" accessibilityLabel="Your profile" hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 7, height: 27 }}>
         <Avatar name={me.data.display_name || me.data.username} picture={me.data.avatar_url} size={26} />
-        {narrow ? null : (
-          <Text variant="meta" numberOfLines={1} style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: colors.ink, maxWidth: 130 }}>
-            {me.data.display_name || me.data.username}
-          </Text>
-        )}
+        <Text variant="meta" numberOfLines={1} style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: colors.ink, maxWidth: 130 }}>
+          {me.data.display_name || me.data.username}
+        </Text>
       </Pressable>
     </Link>
   );
@@ -223,7 +219,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
         <View style={styles.topbarRight}>
           <Pill label={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
           <Pill icon="settings-outline" href="/settings" />
-          {discussionsEnabled && <AccountButtons narrow={false} />}
+          {discussionsEnabled && <AccountButtons />}
         </View>
       </View>
 

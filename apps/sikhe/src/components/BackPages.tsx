@@ -13,6 +13,7 @@ import { OBSERVED_AS } from "@ask-sikhi/core/calendar";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE, WIDE } from "@/theme/tokens";
 import { SectionHead } from "./Magazine";
+import { HukamnamaStrip } from "./Phone";
 import { Text } from "./Text";
 
 /**
@@ -250,7 +251,13 @@ export function SikhWeek({ today }: { today: string }) {
   const unseen = history?.events.find((e) => !shown.has(OBSERVED_AS[e.id] ?? ""));
   const past = unseen ?? history?.events[0];
   const gap = compact ? SPACE.sm : SPACE.md;
-  if (compact) return <PhoneDays days={days} past={unseen} today={today} />;
+  if (compact)
+    return (
+      <View style={{ gap: SPACE.xl }}>
+        <HukamnamaStrip />
+        <PhoneDays days={days} past={unseen} today={today} />
+      </View>
+    );
 
   const hukam = <HukamnamaCard fill={wide} topHeight={topHeight} />;
   const dayCards = days.map((e) => (
@@ -293,7 +300,7 @@ export function SikhWeek({ today }: { today: string }) {
   );
 }
 
-/** The same on a phone, where the Hukamnama is already at the top of the page: the coming days and this week's history as rows. */
+/** The same on a phone, under the Hukamnama: the coming days and this week's history as rows. */
 function PhoneDays({ days, past, today }: { days: CalendarEvent[]; past?: DatedHistoryEvent; today: string }) {
   const { colors } = useTheme();
   const { data } = useArticle(past?.wiki ?? "");

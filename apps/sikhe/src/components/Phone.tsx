@@ -1,14 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Link, usePathname, type Href } from "expo-router";
+import { Link, router, usePathname, type Href } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { localDate, useCalendar, useHukamnama } from "@/lib/api";
+import { useMyProfile, useSession } from "@/lib/discussions";
+import { joinHref } from "@/lib/signin";
 import { discussionsEnabled } from "@/lib/supabase";
 import { openingLines } from "@/lib/shabad";
 import { useTheme } from "@/theme/theme";
 import { FONT, NARROW, SPACE } from "@/theme/tokens";
-import { AccountButtons } from "./Masthead";
+import { Avatar } from "./Avatar";
 import { Text } from "./Text";
 import { Wordmark } from "./Wordmark";
 
@@ -25,61 +27,95 @@ export const EDGE = SPACE.xl - 4;
 
 export const usePhone = () => useWindowDimensions().width < NARROW;
 
-/** The bar at the top: the name, the search, and signing in or your profile. */
-export function PhoneTopBar({ heading }: { heading: boolean }) {
+/** An icon over a word, the same in the top bar and the bottom menu. */
+function IconWord({ icon, picture, label, active = false }: { icon?: IconName; picture?: ReactNode; label: string; active?: boolean }) {
+  const { colors } = useTheme();
+  const color = active ? colors.accentInk : colors.inkSoft;
+  return (
+    <View style={{ alignItems: "center", gap: 3 }}>
+      {picture ?? <Ionicons name={icon} size={22} color={color} />}
+      <Text numberOfLines={1} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 12, lineHeight: 15, color }}>{label}</Text>
+    </View>
+  );
+}
+
+/** Signed out: Sign in. Signed in: your picture, opening your profile. */
+function PhoneAccount() {
+  const { uid, ready } = useSession();
+  const me = useMyProfile(uid);
+  if (!ready || (uid && me.isPending)) return null;
+  const mine = uid ? me.data : null;
+  const [label, says] = !uid ? ["Sign in", "Sign in"] : mine ? ["Profile", "Your profile"] : ["Finish", "Finish sign-up"];
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={says} hitSlop={8} onPress={() => router.push(uid ? "/account" : joinHref(undefined, "in"))}>
+      <IconWord icon="person-circle-outline" picture={mine ? <Avatar name={mine.display_name || mine.username} picture={mine.avatar_url} size={22} /> : undefined} label={label} />
+    </Pressable>
+  );
+}
+
+/** The bar at the top: the search, the name in the middle (with the date under it on Today), and signing in or your profile. */
+export function PhoneTopBar({ heading, front }: { heading: boolean; front: boolean }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ paddingTop: insets.top, backgroundColor: colors.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }}>
-      <View style={{ height: 52, paddingHorizontal: EDGE, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Link href="/" asChild>
-          <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today" hitSlop={6}>
-            <Wordmark size={28} tagline={false} heading={heading} />
-          </Pressable>
-        </Link>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.lg }}>
+      <View style={{ height: 66, paddingHorizontal: EDGE, flexDirection: "row", alignItems: "center" }}>
+        {/* Both sides are the same width, so the name is always in the middle. */}
+        <View style={[styles.side, { alignItems: "flex-start" }]}>
           <Link href={"/week?find=1" as Href} asChild>
-            <Pressable accessibilityRole="link" accessibilityLabel="Search past news" hitSlop={10} style={{ padding: 2 }}>
-              <Ionicons name="search-outline" size={22} color={colors.ink} />
+            <Pressable accessibilityRole="link" accessibilityLabel="Search past news" hitSlop={8}>
+              <IconWord icon="search-outline" label="Search" />
             </Pressable>
           </Link>
-          {discussionsEnabled ? <AccountButtons narrow /> : null}
         </View>
+        <View style={{ flex: 1, minWidth: 0, alignItems: "center" }}>
+          <Link href="/" asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today" hitSlop={6}>
+              <Wordmark size={31} tagline={false} heading={heading} />
+            </Pressable>
+          </Link>
+          {front ? <DateLine /> : null}
+        </View>
+        <View style={[styles.side, { alignItems: "flex-end" }]}>{discussionsEnabled ? <PhoneAccount /> : null}</View>
       </View>
     </View>
   );
 }
 
-/** Today's page opens with the date, then the Hukamnama's first line on a full-width strip. */
-export function PhoneIntro() {
+function DateLine() {
+  const { data } = useCalendar(localDate(), 45);
+  // The smallest phones get the short form, so the Sikh date still fits.
+  const size = useWindowDimensions().width < 375 ? "short" : "long";
+  const date = new Date().toLocaleDateString("en-US", { weekday: size, month: size, day: "numeric" });
+  return (
+    <Text variant="meta" color="inkFaint" numberOfLines={1} style={{ fontSize: 12, lineHeight: 15 }}>
+      {date}
+      {data?.today ? `  ·  ${data.today.label}` : ""}
+    </Text>
+  );
+}
+
+/** The Hukamnama's first line on a full-width strip, further down Today beside the Sikh calendar. */
+export function HukamnamaStrip() {
   const { colors } = useTheme();
-  const today = localDate();
-  const { data: calendar } = useCalendar(today, 45);
   const { data } = useHukamnama();
   const shabad = data?.shabads[0];
   const first = shabad ? openingLines(shabad.verses, 1)[0] : undefined;
-  const date = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   return (
-    <View style={{ gap: SPACE.md }}>
-      <Text variant="meta" color="inkSoft" numberOfLines={1}>
-        {date}
-        {calendar?.today ? <Text variant="meta" color="inkFaint">{`  ·  ${calendar.today.label}`}</Text> : null}
-      </Text>
-      <Link href="/hukamnama" asChild>
-        <Pressable accessibilityRole="link" accessibilityLabel="Read today's Hukamnama" style={{ marginHorizontal: -EDGE, paddingHorizontal: EDGE, paddingVertical: SPACE.md, backgroundColor: colors.sunken, flexDirection: "row", alignItems: "center", gap: SPACE.md }}>
-          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-            <Text style={{ fontFamily: FONT.sansBold, fontSize: 12.5, lineHeight: 17, color: colors.accentInk }}>
-              Today&apos;s Hukamnama
-              {shabad ? <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12.5, color: colors.inkFaint }}>{`  ·  Ang ${shabad.ang}`}</Text> : null}
-            </Text>
-            <Text variant="gurmukhi" numberOfLines={1} style={{ fontSize: 17, lineHeight: 28 }}>
-              {first?.gurmukhi ?? "ਹੁਕਮਨਾਮਾ"}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={17} color={colors.inkFaint} />
-        </Pressable>
-      </Link>
-    </View>
+    <Link href="/hukamnama" asChild>
+      <Pressable accessibilityRole="link" accessibilityLabel="Read today's Hukamnama" style={{ marginHorizontal: -EDGE, paddingHorizontal: EDGE, paddingVertical: SPACE.md, backgroundColor: colors.sunken, flexDirection: "row", alignItems: "center", gap: SPACE.md }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+          <Text style={{ fontFamily: FONT.sansBold, fontSize: 12.5, lineHeight: 17, color: colors.accentInk }}>
+            Today&apos;s Hukamnama
+            {shabad ? <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12.5, color: colors.inkFaint }}>{`  ·  Ang ${shabad.ang}`}</Text> : null}
+          </Text>
+          <Text variant="gurmukhi" numberOfLines={1} style={{ fontSize: 17, lineHeight: 28 }}>
+            {first?.gurmukhi ?? "ਹੁਕਮਨਾਮਾ"}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={17} color={colors.inkFaint} />
+      </Pressable>
+    </Link>
   );
 }
 
@@ -119,12 +155,6 @@ export function PhoneMenu() {
   }, [open]);
   if (!phone) return null;
   const elsewhere = REST.some((r) => r.match(path));
-  const item = (label: string, icon: IconName, active: boolean) => (
-    <View style={{ alignItems: "center", gap: 3 }}>
-      <Ionicons name={icon} size={22} color={active ? colors.accentInk : colors.inkSoft} />
-      <Text numberOfLines={1} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 12, lineHeight: 15, color: active ? colors.accentInk : colors.inkSoft }}>{label}</Text>
-    </View>
-  );
   const row = (label: string, icon: IconName, active = false) => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.lg, paddingHorizontal: EDGE + 4, height: 50 }}>
       <Ionicons name={icon} size={20} color={active ? colors.accentInk : colors.inkSoft} />
@@ -152,12 +182,12 @@ export function PhoneMenu() {
           const active = !open && t.match(path);
           return (
             <Link key={t.label} href={t.href} asChild>
-              <Pressable accessibilityRole="link" aria-current={active ? "page" : undefined} accessibilityLabel={t.label === "Discuss" ? "Discussions" : t.label} onPress={() => setOpen(false)} style={styles.tab}>{item(t.label, active ? t.on : t.icon, active)}</Pressable>
+              <Pressable accessibilityRole="link" aria-current={active ? "page" : undefined} accessibilityLabel={t.label === "Discuss" ? "Discussions" : t.label} onPress={() => setOpen(false)} style={styles.tab}><IconWord icon={active ? t.on : t.icon} label={t.label} active={active} /></Pressable>
             </Link>
           );
         })}
         <Pressable accessibilityRole="button" aria-expanded={open} accessibilityLabel="More pages" onPress={() => setOpen(!open)} style={styles.tab}>
-          {item("More", open ? "close" : "menu", open || elsewhere)}
+          <IconWord icon={open ? "close" : "menu"} label="More" active={open || elsewhere} />
         </Pressable>
       </View>
     </>
@@ -213,5 +243,6 @@ export function PhoneTabs({ items, chosen, onChoose }: { items: { key: string; l
 }
 
 const styles = StyleSheet.create({
+  side: { width: 58 },
   tab: { flex: 1, height: 62, alignItems: "center", justifyContent: "center" },
 });

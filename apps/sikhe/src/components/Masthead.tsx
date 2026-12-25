@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Link, router, usePathname, type Href } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { localDate, useCalendar, useHukamnama } from "@/lib/api";
 import { englishOf, openingLines } from "@/lib/shabad";
 import { useMyProfile, useSession } from "@/lib/discussions";
@@ -136,13 +137,13 @@ function WorldClocks({ wrap = false }: { wrap?: boolean }) {
   );
 }
 
-function Pill({ label, icon, onPress, href, filled, says, big = false }: { /** The larger size phones use. */ big?: boolean; filled?: boolean; label?: string; says?: string; icon?: keyof typeof Ionicons.glyphMap; onPress?: () => void; href?: Href }) {
+function Pill({ label, icon, onPress, href, filled, says }: { filled?: boolean; label?: string; says?: string; icon?: keyof typeof Ionicons.glyphMap; onPress?: () => void; href?: Href }) {
   const { colors } = useTheme();
   const body = (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={says ?? label ?? "Settings"} hitSlop={6} style={StyleSheet.flatten([styles.pill, big && styles.pillBig, { borderColor: filled ? colors.accent : colors.line, backgroundColor: filled ? colors.accent : "transparent" }])}>
-      {icon && <Ionicons name={icon} size={big ? 16 : 13} color={colors.inkSoft} />}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={says ?? label ?? "Settings"} hitSlop={6} style={StyleSheet.flatten([styles.pill, { borderColor: filled ? colors.accent : colors.line, backgroundColor: filled ? colors.accent : "transparent" }])}>
+      {icon && <Ionicons name={icon} size={13} color={colors.inkSoft} />}
       {label && (
-        <Text variant="meta" color="inkSoft" style={[styles.pillText, big && { fontSize: 12 }, filled && { color: colors.onAccent }]}>
+        <Text variant="meta" color="inkSoft" style={[styles.pillText, filled && { color: colors.onAccent }]}>
           {label}
         </Text>
       )}
@@ -158,30 +159,26 @@ function Pill({ label, icon, onPress, href, filled, says, big = false }: { /** T
 }
 
 /** Signed out: Sign in and Sign up. Signed in: your picture and name, opening your profile. */
-function AccountButtons({ narrow }: { narrow: boolean }) {
+function AccountButtons() {
   const { colors } = useTheme();
   const { uid, ready } = useSession();
   const me = useMyProfile(uid);
   if (!ready || (uid && me.isPending)) return null;
   if (!uid)
-    return narrow ? (
-      <Pill big label="Sign in" filled onPress={() => router.push(joinHref(undefined, "in"))} />
-    ) : (
+    return (
       <>
         <Pill label="Sign in" onPress={() => router.push(joinHref(undefined, "in"))} />
         <Pill label="Sign up" filled onPress={() => router.push(joinHref())} />
       </>
     );
-  if (!me.data) return <Pill big={narrow} label="Finish sign-up" filled href="/account" />;
+  if (!me.data) return <Pill label="Finish sign-up" filled href="/account" />;
   return (
     <Link href="/account" asChild>
-      <Pressable accessibilityRole="link" accessibilityLabel="Your profile" hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 7, height: narrow ? 33 : 27 }}>
-        <Avatar name={me.data.display_name || me.data.username} picture={me.data.avatar_url} size={narrow ? 33 : 26} />
-        {narrow ? null : (
-          <Text variant="meta" numberOfLines={1} style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: colors.ink, maxWidth: 130 }}>
-            {me.data.display_name || me.data.username}
-          </Text>
-        )}
+      <Pressable accessibilityRole="link" accessibilityLabel="Your profile" hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 7, height: 27 }}>
+        <Avatar name={me.data.display_name || me.data.username} picture={me.data.avatar_url} size={26} />
+        <Text variant="meta" numberOfLines={1} style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: colors.ink, maxWidth: 130 }}>
+          {me.data.display_name || me.data.username}
+        </Text>
       </Pressable>
     </Link>
   );
@@ -204,30 +201,12 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
   const date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   const ears = width >= 900;
 
-  // Phones: the name and buttons share one line, so the news starts sooner.
   if (narrow)
     return (
       <View>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm }}>
-          <Link href="/" asChild>
-            <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
-              <Wordmark size={38} tagline={false} heading={path === "/" || paper} />
-            </Pressable>
-          </Link>
-          <View style={styles.topbarRight}>
-            <Pill big icon={dark ? "sunny-outline" : "moon-outline"} says={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
-            <Pill big icon="settings-outline" href="/settings" />
-            {discussionsEnabled && <AccountButtons narrow />}
-          </View>
-        </View>
-        <Text variant="meta" color="inkSoft" numberOfLines={1} style={{ fontSize: 13.5, lineHeight: 19, marginTop: 2, marginBottom: SPACE.md + 1 }}>
-          {date}
-          {ns ? <Text variant="meta" color="inkFaint" style={{ fontSize: 13.5 }}>{`  ·  ${ns.label}`}</Text> : null}
-        </Text>
-        <View style={{ borderTopWidth: 2, borderColor: colors.rule }} />
-        <Sections path={path} narrow />
+        <PhoneTop path={path} paper={paper} sikhDate={ns?.label} />
         {path === "/" ? (
-          <View style={[styles.earBox, { borderColor: colors.line, backgroundColor: colors.surface, marginTop: SPACE.md }]}>
+          <View style={[styles.earBox, { borderColor: colors.line, backgroundColor: colors.surface, marginTop: SPACE.lg }]}>
             <HukamnamaEar />
           </View>
         ) : null}
@@ -252,7 +231,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
         <View style={styles.topbarRight}>
           <Pill label={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
           <Pill icon="settings-outline" href="/settings" />
-          {discussionsEnabled && <AccountButtons narrow={false} />}
+          {discussionsEnabled && <AccountButtons />}
         </View>
       </View>
 
@@ -283,73 +262,123 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
 
       {/* One double rule, then the sections. */}
       <View style={{ borderTopWidth: 2, borderColor: colors.rule }} />
-      <Sections path={path} narrow={false} />
+      <Sections path={path} />
     </View>
   );
 }
 
-/**
- * The row of sections. On a phone it scrolls: the open section is brought
- * into view, and while there is more to the right the row fades out under an
- * arrow that moves it along.
- */
-function Sections({ path, narrow }: { path: string; narrow: boolean }) {
-  const { colors, dark } = useTheme();
-  const row = useRef<ScrollViewInstance>(null);
-  const [box, setBox] = useState({ x: 0, width: 0, content: 0 });
-  const [places, setPlaces] = useState<Record<string, number>>({});
-  const open = SECTIONS.find((s) => s.match(path))?.label;
-  const at = open ? places[open] : undefined;
-  useEffect(() => {
-    if (narrow && at !== undefined && box.width) row.current?.scrollTo({ x: Math.max(0, at - box.width / 3), animated: false });
-  }, [narrow, at, box.width]);
-  const more = narrow && box.content > 0 && box.x + box.width < box.content - 8;
-  const clear = dark ? "rgba(18,18,18,0)" : "rgba(253,252,249,0)";
+/** The row of sections, on screens wide enough for all of them. */
+function Sections({ path }: { path: string }) {
+  const { colors } = useTheme();
   return (
-    <View>
-      <ScrollView
-        ref={row}
-        horizontal
-        scrollEnabled={narrow}
-        scrollEventThrottle={32}
-        onScroll={(e) => { const x = e.nativeEvent.contentOffset.x; setBox((b) => ({ ...b, x })); }}
-        onLayout={(e) => { const w = e.nativeEvent.layout.width; setBox((b) => ({ ...b, width: w })); }}
-        onContentSizeChange={(w) => setBox((b) => ({ ...b, content: w }))}
-        showsHorizontalScrollIndicator={false}
-        style={[styles.sectionsBar, { borderBottomColor: colors.line }]}
-        contentContainerStyle={[styles.sections, narrow && { gap: 23 }, !narrow && { flexGrow: 1, justifyContent: "center" }]}
-      >
-        {SECTIONS.map((s) => {
-          const active = s.match(path);
-          return (
-            <Link key={s.label} href={s.href} asChild>
-              <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} onLayout={(e) => { const x = e.nativeEvent.layout.x; setPlaces((p) => (p[s.label] === x ? p : { ...p, [s.label]: x })); }} style={narrow ? styles.sectionBig : styles.section}>
-                {(state) => {
-                  // Active: ink and a 2-point rule under it. Hover: ink, and a hairline that hints at the rule.
-                  const hovered = !active && !!(state as { hovered?: boolean }).hovered;
-                  return (
-                    <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: (narrow ? 3 : 0) + (active ? 6 : 7) }]}>
-                      <Text variant="meta" color={active || hovered ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: narrow ? 15.5 : 13.5, letterSpacing: 0.2 }}>
-                        {s.label}
-                      </Text>
-                    </View>
-                  );
-                }}
-              </Pressable>
-            </Link>
-          );
-        })}
-      </ScrollView>
-      {more ? (
-        <Pressable
-          onPress={() => row.current?.scrollTo({ x: box.x + box.width * 0.6, animated: true })}
-          accessibilityRole="button"
-          accessibilityLabel="More sections"
-          style={[styles.more, Platform.OS === "web" ? ({ backgroundImage: `linear-gradient(90deg, ${clear}, ${colors.bg} 55%)` } as object) : { backgroundColor: colors.bg }]}
-        >
-          <Ionicons name="chevron-forward" size={17} color={colors.ink} />
-        </Pressable>
-      ) : null}
+    <View style={[styles.sectionsBar, styles.sections, { borderBottomColor: colors.line }]}>
+      {SECTIONS.map((s) => {
+        const active = s.match(path);
+        return (
+          <Link key={s.label} href={s.href} asChild>
+            <Pressable accessibilityRole="link" aria-current={active ? "page" : undefined} style={styles.section}>
+              {(state) => {
+                // Active: ink and a 2-point rule under it. Hover: ink, and a hairline that hints at the rule.
+                const hovered = !active && !!(state as { hovered?: boolean }).hovered;
+                return (
+                  <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: active ? 6 : 7 }]}>
+                    <Text variant="meta" color={active || hovered ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 13.5, letterSpacing: 0.2 }}>
+                      {s.label}
+                    </Text>
+                  </View>
+                );
+              }}
+            </Pressable>
+          </Link>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Signed out: Sign in. Signed in: your picture, opening your profile. */
+function PhoneAccount() {
+  const { colors } = useTheme();
+  const { uid, ready } = useSession();
+  const me = useMyProfile(uid);
+  if (!ready || (uid && me.isPending)) return null;
+  const mine = uid ? me.data : null;
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={!uid ? "Sign in" : mine ? "Your profile" : "Finish sign-up"} hitSlop={12} onPress={() => router.push(uid ? "/account" : joinHref(undefined, "in"))}>
+      {mine ? <Avatar name={mine.display_name || mine.username} picture={mine.avatar_url} size={32} /> : <Text style={{ fontFamily: FONT.sansBold, fontSize: 14, lineHeight: 20, color: colors.accentInk }}>{uid ? "Finish" : "Sign in"}</Text>}
+    </Pressable>
+  );
+}
+
+/** How many sections a phone lists before More. */
+const UP_FRONT = 4;
+
+/**
+ * The top of every page on a phone: one grey block, edge to edge, with the
+ * name in the middle, the date, and five tabs that always fit. More opens the
+ * other pages under the tabs.
+ */
+function PhoneTop({ path, paper, sikhDate }: { path: string; paper: boolean; sikhDate?: string }) {
+  const { colors, dark, setAppearance } = useTheme();
+  const insets = useSafeAreaInsets();
+  const small = useWindowDimensions().width < 350;
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  const rest = [...SECTIONS.slice(UP_FRONT), ...MORE.map((m) => ({ ...m, match: (p: string) => p.startsWith(String(m.href)) }))];
+  const date = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const tab = (label: string, active: boolean) => (
+    <View style={{ height: 43, justifyContent: "center", borderBottomWidth: 2, borderBottomColor: active ? colors.ink : "transparent" }}>
+      <Text style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: small ? 13.5 : 14.5, lineHeight: 20, color: active ? colors.ink : colors.inkSoft }}>{label}</Text>
+    </View>
+  );
+  const row = (label: string, active = false) => (
+    <View style={{ height: 46, justifyContent: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }}>
+      <Text style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 15, lineHeight: 21, color: active ? colors.accentInk : colors.ink }}>{label}</Text>
+    </View>
+  );
+  return (
+    // Out through the page's own margins, to the edges and the top of the screen.
+    <View style={{ backgroundColor: colors.sunken, marginHorizontal: -(SPACE.xl - 4), marginTop: -(insets.top + SPACE.md), paddingTop: insets.top + SPACE.lg + 3, paddingHorizontal: SPACE.xl - 4 }}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <View style={styles.phoneSide} />
+        <View style={{ flex: 1, alignItems: "center" }}>
+          <Link href="/" asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
+              <Wordmark size={42} tagline={false} heading={path === "/" || paper} />
+            </Pressable>
+          </Link>
+        </View>
+        <View style={[styles.phoneSide, { alignItems: "flex-end" }]}>{discussionsEnabled ? <PhoneAccount /> : null}</View>
+      </View>
+      <Text numberOfLines={1} style={{ textAlign: "center", fontFamily: FONT.sansMedium, fontSize: 12.5, lineHeight: 17, color: colors.inkFaint, marginTop: 4, marginBottom: 7 }}>
+        {date}
+        {sikhDate ? `  ·  ${sikhDate}` : ""}
+      </Text>
+      <View role="navigation" accessibilityLabel="Main menu">
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          {SECTIONS.slice(0, UP_FRONT).map((s) => {
+            const active = !open && s.match(path);
+            return (
+              <Link key={s.label} href={s.href} asChild>
+                <Pressable accessibilityRole="link" aria-current={active ? "page" : undefined} hitSlop={6}>{tab(s.label, active)}</Pressable>
+              </Link>
+            );
+          })}
+          <Pressable accessibilityRole="button" accessibilityLabel="More pages" aria-expanded={open} hitSlop={6} onPress={() => setOpen(!open)}>
+            {tab(open ? "Close" : "More", open || rest.some((s) => s.match(path)))}
+          </Pressable>
+        </View>
+        {open ? (
+          <View style={{ paddingBottom: SPACE.xs }}>
+            {rest.map((s) => (
+              <Link key={s.label} href={s.href} asChild>
+                <Pressable accessibilityRole="link" onPress={() => setOpen(false)}>{row(s.label, s.match(path))}</Pressable>
+              </Link>
+            ))}
+            <Pressable accessibilityRole="button" onPress={() => setAppearance(dark ? "light" : "dark")}>{row(dark ? "Light mode" : "Dark mode")}</Pressable>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -393,13 +422,11 @@ const styles = StyleSheet.create({
   clock: { flexDirection: "row", alignItems: "baseline", gap: 5, paddingHorizontal: 10 },
   clockCity: { fontFamily: FONT.sansBold, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase" },
   pill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, paddingHorizontal: 10, height: 27 },
-  pillBig: { height: 33, paddingHorizontal: 11 },
   pillText: { fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.7, textTransform: "uppercase" },
-  sectionsBar: { borderBottomWidth: StyleSheet.hairlineWidth, flexGrow: 0 },
-  sections: { flexDirection: "row", gap: 30, paddingHorizontal: 2 },
+  sectionsBar: { borderBottomWidth: StyleSheet.hairlineWidth },
+  sections: { flexDirection: "row", justifyContent: "center", gap: 30, paddingHorizontal: 2 },
   section: { paddingTop: 8 },
-  sectionBig: { paddingTop: 11 },
   sectionInner: { minHeight: 0 },
-  more: { position: "absolute", right: 0, top: 0, bottom: 1, width: 52, alignItems: "flex-end", justifyContent: "center" },
+  phoneSide: { width: 62 },
   footer: { marginTop: SPACE.xxl },
 });

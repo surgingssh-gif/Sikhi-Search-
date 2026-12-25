@@ -192,7 +192,7 @@ function Signed({ uid, email, verified, profile }: { uid: string; email: string;
         <TextAction label="Edit profile" active={tab === "profile"} onPress={() => setTab("profile")} />
         <TextAction label="Privacy and safety" active={tab === "privacy"} onPress={() => setTab("privacy")} />
         {profile.role === "moderator" && <TextAction label="Moderation ›" onPress={() => router.push("/admin")} />}
-        {profile.role === "admin" && <TextAction label={waiting.data ? `Admin: ${waiting.data} to approve ›` : "Admin ›"} onPress={() => router.push("/admin")} />}
+        {profile.role === "admin" && <TextAction label={waiting.data ? `Admin: ${waiting.data} held back ›` : "Admin ›"} onPress={() => router.push("/admin")} />}
         <TextAction label="Sign out" onPress={async () => { await sb.auth.signOut(); qc.clear(); }} />
       </View>
       {tab === "saved" && <Saved uid={uid} />}

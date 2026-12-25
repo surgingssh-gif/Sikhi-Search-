@@ -10,20 +10,20 @@ import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/theme/theme";
 import { FONT, SPACE } from "@/theme/tokens";
 
-/** How many drafts wait for a decision. Only an administrator's sign-in is told: for anyone else it is 0. */
+/** How many stories the editor held back. Only an administrator's sign-in is told: for anyone else it is 0. */
 export function useWaiting(admin: boolean) {
   return useQuery({
     queryKey: ["drafts-waiting"],
     enabled: admin,
     queryFn: async () => {
-      const { count, error } = await supabase()!.from("drafts").select("id", { count: "exact" }).eq("status", "pending").limit(1);
+      const { count, error } = await supabase()!.from("drafts").select("id", { count: "exact" }).eq("status", "pending").not("payload->>hold", "is", null).limit(1);
       if (error) throw error;
       return count ?? 0;
     },
   });
 }
 
-/** Everything written for the site that nobody has approved yet, and what was decided lately. */
+/** What the site published by itself, with a way to take it down, and what its editor held back. */
 export function Drafts() {
   const sb = supabase()!;
   const qc = useQueryClient();
@@ -50,9 +50,9 @@ export function Drafts() {
   };
   if (q.isPending) return <Loading />;
   if (q.error) return <ErrorState message={messageOf(q.error)} onRetry={() => q.refetch()} />;
-  const waiting = q.data.filter((d) => d.status === "pending");
-  const of = (kind: DraftRow["kind"]) => waiting.filter((d) => d.kind === kind);
-  const decided = q.data.filter((d) => d.status !== "pending").sort((a, b) => b.decided_at!.localeCompare(a.decided_at!)).slice(0, 30);
+  const held = q.data.filter((d) => d.status === "pending" && d.payload.hold);
+  const down = q.data.filter((d) => d.status === "rejected" && !d.payload.hold);
+  const published = q.data.filter((d) => (d.kind === "article" || d.kind === "brief") && d.status !== "rejected" && !held.includes(d)).slice(0, 40);
   const group = (title: string, note: string, rows: DraftRow[]) =>
     rows.length > 0 && (
       <View style={{ gap: SPACE.md }}>
@@ -62,32 +62,25 @@ export function Drafts() {
         ))}
       </View>
     );
-  const briefs = of("brief");
   return (
     <View style={{ gap: SPACE.xxl }}>
       <Text variant="small" color="inkSoft">
-        Nothing here is on the site. What you approve goes live the next time the site updates, usually within an hour or two.
+        Sikhe checks and publishes its stories by itself each morning. You don&apos;t have to do anything here. A change you make shows up the next time the site updates, usually within an hour or two.
       </Text>
       {error && <Text variant="meta" color="danger">{error}</Text>}
-      {!waiting.length && <Text variant="small" color="inkFaint">Nothing waiting. New stories are written each morning.</Text>}
-      {group("Stories", `${of("article").length} to read`, of("article"))}
-      {group("In Brief", `${briefs.length} to read`, briefs)}
-      {briefs.length > 1 && (
-        <View style={{ flexDirection: "row" }}>
-          <TextAction label={`I've read them: approve all ${briefs.length} briefs`} onPress={() => decide(briefs.map((b) => b.id), true)} />
-        </View>
-      )}
-      {group("This Week", "The Weekly Briefing and why each story matters", of("week"))}
-      {group("Ongoing stories", "New developments", of("topic"))}
-      {decided.length > 0 && (
+      {group("Held back", "The editor found a problem, so these are not on the site", held)}
+      <View style={{ gap: SPACE.sm }}>
+        <Head title="Published" note="Newest first" />
+        {!published.length && <Text variant="small" color="inkFaint">Nothing yet. New stories are written each morning.</Text>}
+        {published.map((d) => (
+          <Decided key={d.id} draft={d} label="Take down" sure="Yes, take it down" onPress={() => decide([d.id], false)} />
+        ))}
+      </View>
+      {down.length > 0 && (
         <View style={{ gap: SPACE.sm }}>
-          <Head title="Decided" note="Last 30" />
-          {decided.map((d) => (
-            <View key={d.id} style={{ flexDirection: "row", gap: SPACE.md, justifyContent: "space-between" }}>
-              <Text variant="small" color="inkSoft" style={{ flex: 1 }} numberOfLines={1}>{titleOf(d)}</Text>
-              <Text variant="meta" color="inkFaint">{d.status === "approved" ? "Approved" : "Not published"} · {ago(d.decided_at!)}</Text>
-              {d.status === "rejected" && <TextAction label="Approve after all" onPress={() => decide([d.id], true)} />}
-            </View>
+          <Head title="Taken down" note={`${down.length}`} />
+          {down.map((d) => (
+            <Decided key={d.id} draft={d} label="Put it back" onPress={() => decide([d.id], true)} />
           ))}
         </View>
       )}
@@ -98,6 +91,18 @@ export function Drafts() {
 
 const dayOf = (date: string) => new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" });
 const titleOf = (d: DraftRow): string => (d.kind === "week" ? `The week to ${dayOf(d.payload.to)}` : d.kind === "topic" ? d.payload.name : d.payload.headline);
+
+/** One line for a story already dealt with, and the one thing that can be done to it. With `sure`, it takes a second press. */
+function Decided({ draft, label, sure, onPress }: { draft: DraftRow; label: string; sure?: string; onPress: () => void }) {
+  const [asked, setAsked] = useState(false);
+  return (
+    <View style={{ flexDirection: "row", gap: SPACE.md, justifyContent: "space-between", alignItems: "center" }}>
+      <Text variant="small" color="ink" style={{ flex: 1 }} numberOfLines={2}>{titleOf(draft)}</Text>
+      <Text variant="meta" color="inkFaint">{draft.kind === "brief" ? "In Brief · " : ""}{dayOf(draft.issue_date)}</Text>
+      <TextAction label={asked ? sure! : label} danger={asked} onPress={() => (sure && !asked ? setAsked(true) : onPress())} />
+    </View>
+  );
+}
 
 function Draft({ draft, onDecide, onSaved }: { draft: DraftRow; onDecide: (approve: boolean) => void; onSaved: () => void }) {
   const { colors } = useTheme();
@@ -120,9 +125,15 @@ function Draft({ draft, onDecide, onSaved }: { draft: DraftRow; onDecide: (appro
       </Text>
       <Text style={{ fontFamily: FONT.display, fontSize: draft.kind === "article" ? 22 : 18, lineHeight: draft.kind === "article" ? 28 : 24, color: colors.ink }}>{titleOf(draft)}</Text>
       {draft.kind === "article" && <Text variant="small" color="inkSoft">{p.dek}</Text>}
-      {draft.flags.length > 0 && (
+      {p.hold && (
         <View style={{ borderLeftWidth: 2, borderLeftColor: colors.danger, paddingLeft: SPACE.sm, gap: 4 }}>
-          <Text variant="meta" color="ink" style={{ fontFamily: FONT.sansBold }}>Check before approving</Text>
+          <Text variant="meta" color="ink" style={{ fontFamily: FONT.sansBold }}>Why it was held back</Text>
+          <Text variant="small" color="ink">{p.hold}</Text>
+        </View>
+      )}
+      {open && draft.flags.length > 0 && (
+        <View style={{ borderLeftWidth: 2, borderLeftColor: colors.danger, paddingLeft: SPACE.sm, gap: 4 }}>
+          <Text variant="meta" color="ink" style={{ fontFamily: FONT.sansBold }}>Other notes</Text>
           {draft.flags.map((f) => <Text key={f} variant="small" color="ink">{f}</Text>)}
         </View>
       )}
@@ -176,7 +187,7 @@ function Draft({ draft, onDecide, onSaved }: { draft: DraftRow; onDecide: (appro
           <PrimaryAction label="Read it" onPress={() => setOpen(true)} />
         ) : (
           <>
-            <PrimaryAction label="Approve" onPress={() => onDecide(true)} />
+            <PrimaryAction label="Publish anyway" onPress={() => onDecide(true)} />
             <TextAction label="Edit" onPress={() => setFields(draftFields(draft))} />
             <TextAction label="Don't publish" danger onPress={() => onDecide(false)} />
             {draft.kind === "article" && <TextAction label="Close" onPress={() => setOpen(false)} />}
@@ -207,7 +218,7 @@ function NewsroomKey() {
     <View style={{ gap: SPACE.sm }}>
       <Head title="Newsroom key" note={made.data ? `Made ${ago(made.data)}` : "Not made yet"} />
       <Text variant="small" color="inkSoft">
-        The daily build needs this key to save drafts here. It can&apos;t approve anything. Make it once, then save it in GitHub as a repository secret named NEWSROOM_KEY.
+        The daily build needs this key to save its stories here and publish them. Make it once, then save it in GitHub as a repository secret named NEWSROOM_KEY.
       </Text>
       {key && (
         <View style={{ gap: 4 }}>

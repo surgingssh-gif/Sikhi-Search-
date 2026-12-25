@@ -6,19 +6,19 @@
  * fresh with no server of our own.
  *
  * Once a day, from 5 a.m. in New York, it also writes the day's stories (see
- * packages/core/src/magazine/edition.ts) as drafts for an administrator to
- * approve (see scripts/newsroom.ts). What has been approved goes into the
- * editions folder, which keeps every back issue, and that into the site.
+ * packages/core/src/magazine/edition.ts). They are saved in the newsroom, and
+ * what passed the checks and the AI editor (see scripts/newsroom.ts) goes into
+ * the editions folder, which keeps every back issue, and that into the site.
  *
  * Usage: tsx scripts/build-news.ts <output folder> [memory file] [editions folder]
  * Needs ANTHROPIC_API_KEY; without it the stories keep their keyword guesses and nothing is written.
  * Needs NEWSROOM_KEY (Admin > Stories > Make a key) and the public Supabase settings to write or print anything new.
- * FORCE_EDITION=1 writes today's drafts now, replacing those not yet decided.
+ * FORCE_EDITION=1 writes today's stories again now.
  */
 import { adoptArt } from "./adopt-art";
 import { adoptArticles } from "./adopt-articles";
 import { changeWording } from "./change-wording";
-import { draftedIssues, draftsOf, Newsroom, publishApproved, weekDue, type NewsroomState } from "./newsroom";
+import { decided, draftedIssues, draftsOf, Newsroom, publishApproved, weekDue, type NewsroomState } from "./newsroom";
 import { draftTopics } from "./topics";
 import { readEditions, updateSearch } from "./week";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -116,17 +116,21 @@ const index = (await readJson<EditionSummary[]>(path.join(editionsDir, "index.js
 const force = process.env.FORCE_EDITION === "1";
 
 /*
- * Nothing the model writes is printed until an administrator approves it on
- * the site's Admin page (see scripts/newsroom.ts). Without the key, or if the
- * newsroom can't be reached, nothing new is written or printed, and the site
- * stays as it was.
+ * What the model writes is saved in the newsroom first (see scripts/newsroom.ts)
+ * and then printed by itself, except a story the AI editor held back. Without
+ * the key, or if the newsroom can't be reached, nothing new is written or
+ * printed, and the site stays as it was.
  */
 const newsroom = Newsroom.fromEnv();
 let state: NewsroomState | null = null;
-if (!newsroom) console.log("No NEWSROOM_KEY, so no new stories are written: they would have nowhere to wait for approval.");
+const readNewsroom = async () => {
+  const s = await newsroom!.read();
+  return { ...s, drafts: decided(s.drafts) };
+};
+if (!newsroom) console.log("No NEWSROOM_KEY, so no new stories are written: there is nowhere to save them.");
 else
   try {
-    state = await newsroom.read();
+    state = await readNewsroom();
   } catch (err) {
     console.error("The newsroom couldn't be reached, so nothing new is written or printed this time:", String(err));
   }
@@ -142,12 +146,21 @@ const saveDrafts = async (...args: Parameters<Newsroom["save"]>) => {
   }
 };
 
-// First what was approved since the last run.
+// First anything the last run saved but didn't print, and what an administrator has decided since.
 const changed = state ? await publishApproved(editionsDir, state.drafts, (m) => console.log(m)) : [];
+/** Prints what was just saved. If the newsroom can't be reached now, the next run does it. */
+const publishSaved = async () => {
+  try {
+    state = await readNewsroom();
+    changed.push(...(await publishApproved(editionsDir, state.drafts, (m) => console.log(m))));
+  } catch (err) {
+    console.error("What was just written will be printed next time:", String(err));
+  }
+};
 
 if (llm && state && (force || (!state.days.includes(today) && !index.some((e) => e.date === today) && editionHour() >= 5))) {
-  console.log(`Writing the drafts for ${today}.`);
-  // This log is public, so what the desk says about unapproved stories is kept with the drafts instead.
+  console.log(`Writing the stories for ${today}.`);
+  // This log is public, so what the desk says about each story is kept in the newsroom instead.
   const lines: string[] = [];
   try {
     const earlier = index.filter((e) => e.date !== today);
@@ -169,7 +182,8 @@ if (llm && state && (force || (!state.days.includes(today) && !index.some((e) =>
       log: (m) => lines.push(m),
     });
     const saved = await saveDrafts(today, draftsOf(edition), { cost: edition.costUsd, log: lines.join("\n"), again: force });
-    console.log(`${saved} drafts are waiting for approval: ${edition.articles.length} stories and ${edition.briefs.length} briefs, for $${edition.costUsd}.`);
+    console.log(`${saved} pieces saved: ${edition.articles.length} stories, of which the editor held back ${Object.keys(edition.held ?? {}).length}, and ${edition.briefs.length} briefs, for $${edition.costUsd}.`);
+    await publishSaved();
   } catch (err) {
     // The next run tries again. Only the kind of error: its text could quote a draft.
     console.error(`The day's drafts couldn't be written or saved (${err instanceof Error ? err.name : "error"}${/newsroom answered/.test(String(err)) ? `: ${String(err)}` : ""}).`);
@@ -245,7 +259,7 @@ if (llm) {
     }
   }
 }
-// A story approved after a newer issue is out still gets its map and artwork.
+// A story printed after a newer issue is out still gets its map and artwork.
 for (const date of changed.filter((d) => d !== latest?.date)) {
   const file = path.join(editionsDir, `${date}.json`);
   const issue = await readJson<Edition>(file);
@@ -279,25 +293,26 @@ if (llm && latest?.articles.some((a) => a.map === undefined || (!a.artTried && !
   }
 }
 
-// The This Week page's stories and briefing, and the ongoing stories: chosen and checked once per issue, and saved as drafts too.
+// The This Week page's stories and briefing, and the ongoing stories: chosen and checked once per issue, saved, then printed.
 if (llm && state && newsroom) {
   const editions = await readEditions(editionsDir);
   const newest = editions.map((e) => e.date).sort().at(-1);
-  if (newest && weekDue(state, newest, today))
+  if (newest && weekDue(state, newest))
     try {
       const picked = await pickWeek(editions, llm);
       if (picked) await saveDrafts(newest, [{ kind: "week", slug: "week", payload: picked.week, flags: picked.flags }]);
-      if (picked) console.log(`The week to ${picked.week.to} is waiting for approval, for $${picked.costUsd.toFixed(4)}.`);
+      if (picked) console.log(`The week to ${picked.week.to} was chosen, for $${picked.costUsd.toFixed(4)}.`);
     } catch (err) {
       console.error(`The week's stories couldn't be chosen or saved (${err instanceof Error ? err.name : "error"}).`);
     }
   try {
     const drafts = await draftTopics(editionsDir, llm, state.drafts, () => {});
-    if (drafts.length) console.log(`${await saveDrafts(today, drafts)} updates to the ongoing stories are waiting for approval.`);
+    if (drafts.length) console.log(`${await saveDrafts(today, drafts)} updates to the ongoing stories saved.`);
   } catch (err) {
     console.error(`The ongoing stories couldn't be checked or saved (${err instanceof Error ? err.name : "error"}).`);
   }
 }
+if (llm && state) await publishSaved();
 try {
   console.log(`${await updateSearch(editionsDir)} articles can be searched.`);
 } catch (err) {

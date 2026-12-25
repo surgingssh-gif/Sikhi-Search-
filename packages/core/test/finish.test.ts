@@ -70,7 +70,7 @@ describe("the last read", () => {
   const item = (id: string, title: string): NewsItem =>
     ({ id, title, url: `https://example.org/${id}`, source: `Outlet ${id}`, feedId: "x", language: "en", publishedAt: "2026-12-24T08:00:00Z", snippet: "", categories: ["panth"], image: null, place: null, interest: 3, tone: "neutral", kind: null, appeal: 3, beat: "rights", summary: null, event: id, america: true, relevance: 3, rated: "model" }) as NewsItem;
   const items = [item("t", "Sikhs protest Modi rally in Toronto"), item("b", "Langar hall opens"), item("c", "Scholarship won"), item("d", "Bhangra title"), item("e", "Parade route set")];
-  const run = async (fix: string) => {
+  const run = async (fix: string, editor: () => unknown = () => ({ problems: [], publish: true })) => {
     const { llm } = fakeLlm({
       "edition-plan": [{ cover: { storyIds: ["t"] }, features: [], briefs: [] }],
       "edition-article": () => ({
@@ -84,10 +84,11 @@ describe("the last read", () => {
       }),
       "edition-check": () => ({ problems: [] }),
       "edition-finish": () => ({ fixes: [{ part: "P2", text: fix, sources: ["S1"] }], sikhVoice: "Gurpatwant Singh Pannun", otherEvents: [] }),
+      "edition-editor": editor,
       "edition-briefs": [{ briefs: [] }],
     });
     const edition = await writeEdition({ llm, items, fetchText: async (i) => (i.id === "t" ? [globe.repeat(8)] : []), date: "2026-12-24", issue: 1, shortest: 0, now: () => Date.parse("2026-12-24T12:00:00Z") });
-    return { article: edition.articles[0]!, flags: Object.values(edition.flags ?? {})[0] ?? [] };
+    return { held: edition.held, article: edition.articles[0]!, flags: Object.values(edition.flags ?? {})[0] ?? [] };
   };
   it("introduces him again after the cut", async () => {
     const { article, flags } = await run("Gurpatwant Singh Pannun, general counsel of Sikhs for Justice, told reporters that Ottawa must wake up.");
@@ -96,6 +97,12 @@ describe("the last read", () => {
     expect(article.documents).toBeUndefined();
     expect(flags.join(" ")).not.toMatch(/without being introduced|No Sikh person/);
     expect(flags.join(" ")).toMatch(/1 paragraph was cut/);
+  });
+  it("holds a story back when the editor says so, or can't read it", async () => {
+    const fix = "Gurpatwant Singh Pannun, general counsel of Sikhs for Justice, told reporters that Ottawa must wake up.";
+    expect((await run(fix)).held).toEqual({});
+    expect(Object.values((await run(fix, () => ({ problems: ["It states a claim as fact."], publish: false }))).held!)).toEqual(["It states a claim as fact."]);
+    expect(Object.values((await run(fix, () => { throw new Error("busy"); })).held!)[0]).toMatch(/couldn't be done/);
   });
   it("tells the editor when a correction doesn't stand up", async () => {
     const { article, flags } = await run("Gurpatwant Singh Pannun, 58, told reporters that Ottawa must wake up.");

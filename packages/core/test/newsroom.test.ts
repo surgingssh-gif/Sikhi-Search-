@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { draftFields, withFields } from "../../../apps/sikhe/src/lib/drafts";
-import { draftsOf, holdTopics, Newsroom, publishApproved, topicsInHand, weekDue, type Draft } from "../../../scripts/newsroom";
+import { decided, draftsOf, holdTopics, Newsroom, publishApproved, topicsInHand, weekDue, type Draft } from "../../../scripts/newsroom";
 import type { Edition, TopicBase, TopicFile } from "../src";
 
 const article = (slug: string) => ({ slug, headline: slug, dek: "", kicker: "Rights", paragraphs: [{ text: "One.", sources: [] }, { text: "Two.", sources: [], subhead: "Why" }], keyPoints: ["A"], pullQuote: null, place: "Ahmedabad", sources: [{ id: slug }], tone: "hard", readMinutes: 2 });
@@ -57,6 +57,45 @@ describe("publishing what was approved", () => {
   });
 });
 
+describe("publishing with nobody approving", () => {
+  let dir = "";
+  const json = async (f: string) => JSON.parse(await readFile(path.join(dir, f), "utf8"));
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "newsroom-"));
+    await writeFile(path.join(dir, "index.json"), JSON.stringify([{ date: "2026-12-24", issue: 40, headline: "Old" }]));
+    await writeFile(path.join(dir, "2026-12-24.json"), JSON.stringify({ date: "2026-12-24", issue: 40, articles: [article("old")], briefs: [] }));
+  });
+  const made = () => draftsOf({ date: "2026-12-25", articles: [article("good"), article("bad")], briefs: [brief("b")], held: { bad: "It names a child." } } as unknown as Edition).map((d) => draft(d.kind, "2026-12-25", d.slug, d.position ?? 0, d.payload, "pending"));
+
+  it("prints what passed, keeps back what the editor held, and prints that once an administrator says so", async () => {
+    const drafts = made();
+    await publishApproved(dir, decided(drafts));
+    const issue = await json("2026-12-25.json");
+    expect(issue.articles.map((a: { slug: string }) => a.slug)).toEqual(["good"]);
+    expect(issue.briefs).toHaveLength(1);
+    drafts[1]!.status = "approved";
+    await publishApproved(dir, decided(drafts));
+    const text = await readFile(path.join(dir, "2026-12-25.json"), "utf8");
+    expect(JSON.parse(text).articles).toHaveLength(2);
+    expect(text).not.toContain("names a child");
+  });
+  it("takes a printed story down, everywhere, and puts it back if asked", async () => {
+    const drafts = made();
+    await publishApproved(dir, decided(drafts));
+    await writeFile(path.join(dir, "week.json"), JSON.stringify({ stories: [{ date: "2026-12-25", slug: "good" }, { date: "2026-12-24", slug: "old" }], briefing: null }));
+    drafts[0]!.status = "rejected";
+    expect(await publishApproved(dir, decided(drafts))).toEqual(["2026-12-25"]);
+    // It was the only story, so the issue goes and the one before is the latest again.
+    expect((await json("index.json")).map((e: { date: string }) => e.date)).toEqual(["2026-12-24"]);
+    expect((await json("latest.json")).date).toBe("2026-12-24");
+    expect((await json("week.json")).stories).toEqual([{ date: "2026-12-24", slug: "old" }]);
+    expect(await publishApproved(dir, decided(drafts))).toEqual([]);
+    drafts[0]!.status = "approved";
+    await publishApproved(dir, decided(drafts));
+    expect((await json("latest.json")).date).toBe("2026-12-25");
+  });
+});
+
 describe("ongoing stories", () => {
   const topic = (now: string, changed: string, seen: string[] = []) => ({ id: "nijjar", name: "Nijjar", now, next: "", updates: [], changed, checked: "2026-12-24", seen });
   const bases = [{ ...topic("Old", "2026-01-01"), searches: [], match: /x/ }] as unknown as TopicBase[];
@@ -77,11 +116,10 @@ describe("ongoing stories", () => {
 });
 
 describe("the weekly briefing", () => {
-  it("waits for the day's stories to be decided, and is written once for each issue", () => {
-    const pending = draft("article", "2026-12-25", "s", 0, article("s"), "pending");
-    expect(weekDue({ days: [], drafts: [pending] }, "2026-12-25", "2026-12-25")).toBe(false);
-    expect(weekDue({ days: [], drafts: [pending] }, "2026-12-25", "2026-12-26")).toBe(true);
-    expect(weekDue({ days: [], drafts: [draft("week", "2026-12-25", "week", 0, {})] }, "2026-12-25", "2026-12-26")).toBe(false);
+  it("is written once for each issue", () => {
+    expect(weekDue({ days: [], drafts: [] }, undefined)).toBe(false);
+    expect(weekDue({ days: [], drafts: [draft("week", "2026-12-24", "week", 0, {})] }, "2026-12-25")).toBe(true);
+    expect(weekDue({ days: [], drafts: [draft("week", "2026-12-25", "week", 0, {})] }, "2026-12-25")).toBe(false);
   });
 });
 

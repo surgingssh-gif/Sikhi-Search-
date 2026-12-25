@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Link, router, usePathname, type Href } from "expo-router";
-import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { localDate, useCalendar, useHukamnama } from "@/lib/api";
 import { englishOf, openingLines } from "@/lib/shabad";
 import { useMyProfile, useSession } from "@/lib/discussions";
@@ -158,13 +158,15 @@ function Pill({ label, icon, onPress, href, filled, says }: { filled?: boolean; 
 }
 
 /** Signed out: Sign in and Sign up. Signed in: your picture and name, opening your profile. */
-function AccountButtons() {
+function AccountButtons({ narrow }: { narrow: boolean }) {
   const { colors } = useTheme();
   const { uid, ready } = useSession();
   const me = useMyProfile(uid);
   if (!ready || (uid && me.isPending)) return null;
   if (!uid)
-    return (
+    return narrow ? (
+      <Pill label="Sign in" filled onPress={() => router.push(joinHref(undefined, "in"))} />
+    ) : (
       <>
         <Pill label="Sign in" onPress={() => router.push(joinHref(undefined, "in"))} />
         <Pill label="Sign up" filled onPress={() => router.push(joinHref())} />
@@ -175,9 +177,11 @@ function AccountButtons() {
     <Link href="/account" asChild>
       <Pressable accessibilityRole="link" accessibilityLabel="Your profile" hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 7, height: 27 }}>
         <Avatar name={me.data.display_name || me.data.username} picture={me.data.avatar_url} size={26} />
-        <Text variant="meta" numberOfLines={1} style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: colors.ink, maxWidth: 130 }}>
-          {me.data.display_name || me.data.username}
-        </Text>
+        {narrow ? null : (
+          <Text variant="meta" numberOfLines={1} style={{ fontFamily: FONT.sansBold, fontSize: 12.5, color: colors.ink, maxWidth: 130 }}>
+            {me.data.display_name || me.data.username}
+          </Text>
+        )}
       </Pressable>
     </Link>
   );
@@ -187,18 +191,48 @@ function AccountButtons() {
  * The newspaper header on every section: a top bar with the time in four
  * cities and the theme switch; the nameplate between today's Hukamnama and
  * what's next in the Sikh calendar; the sections; and the latest headline.
- * Phones have their own top bar and menu instead, in Phone.tsx.
  */
 export function Masthead({ paper = false }: { paper?: boolean }) {
   const { colors, dark, setAppearance } = useTheme();
   const path = usePathname();
   const { width } = useWindowDimensions();
+  const narrow = width < NARROW;
   const today = localDate();
   const { data } = useCalendar(today, 45);
   const ns = data?.today;
   const now = new Date();
   const date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   const ears = width >= 900;
+
+  // Phones: the name and buttons share one line, so the news starts sooner.
+  if (narrow)
+    return (
+      <View>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm }}>
+          <Link href="/" asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
+              <Wordmark size={31} tagline={false} heading={path === "/" || paper} />
+            </Pressable>
+          </Link>
+          <View style={styles.topbarRight}>
+            <Pill icon={dark ? "sunny-outline" : "moon-outline"} says={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
+            <Pill icon="settings-outline" href="/settings" />
+            {discussionsEnabled && <AccountButtons narrow />}
+          </View>
+        </View>
+        <Text variant="meta" color="inkSoft" numberOfLines={1} style={{ marginBottom: SPACE.sm }}>
+          {date}
+          {ns ? <Text variant="meta" color="inkFaint">{`  ·  ${ns.label}`}</Text> : null}
+        </Text>
+        <View style={{ borderTopWidth: 2, borderColor: colors.rule }} />
+        <Sections path={path} narrow />
+        {path === "/" ? (
+          <View style={[styles.earBox, { borderColor: colors.line, backgroundColor: colors.surface, marginTop: SPACE.md }]}>
+            <HukamnamaEar />
+          </View>
+        ) : null}
+      </View>
+    );
 
   return (
     <View>
@@ -219,7 +253,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
         <View style={styles.topbarRight}>
           <Pill label={dark ? "Light mode" : "Dark mode"} onPress={() => setAppearance(dark ? "light" : "dark")} />
           <Pill icon="settings-outline" href="/settings" />
-          {discussionsEnabled && <AccountButtons />}
+          {discussionsEnabled && <AccountButtons narrow={false} />}
         </View>
       </View>
 
@@ -250,37 +284,74 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
 
       {/* One double rule, then the sections. */}
       <View style={{ borderTopWidth: 2, borderColor: colors.rule }} />
-      <Sections path={path} />
+      <Sections path={path} narrow={false} />
     </View>
   );
 }
 
-/** The row of sections. */
-function Sections({ path }: { path: string }) {
-  const { colors } = useTheme();
+/**
+ * The row of sections. On a phone it scrolls: the open section is brought
+ * into view, and while there is more to the right the row fades out under an
+ * arrow that moves it along.
+ */
+function Sections({ path, narrow }: { path: string; narrow: boolean }) {
+  const { colors, dark } = useTheme();
+  const row = useRef<ScrollViewInstance>(null);
+  const [box, setBox] = useState({ x: 0, width: 0, content: 0 });
+  const [places, setPlaces] = useState<Record<string, number>>({});
+  const open = SECTIONS.find((s) => s.match(path))?.label;
+  const at = open ? places[open] : undefined;
+  useEffect(() => {
+    if (narrow && at !== undefined && box.width) row.current?.scrollTo({ x: Math.max(0, at - box.width / 3), animated: false });
+  }, [narrow, at, box.width]);
+  const more = narrow && box.content > 0 && box.x + box.width < box.content - 8;
+  const clear = dark ? "rgba(18,18,18,0)" : "rgba(253,252,249,0)";
   return (
-    <ScrollView horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} style={[styles.sectionsBar, { borderBottomColor: colors.line }]} contentContainerStyle={styles.sections}>
-      {SECTIONS.map((s) => {
-        const active = s.match(path);
-        return (
-          <Link key={s.label} href={s.href} asChild>
-            <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} style={styles.section}>
-              {(state) => {
-                // Active: ink and a 2-point rule under it. Hover: ink, and a hairline that hints at the rule.
-                const hovered = !active && !!(state as { hovered?: boolean }).hovered;
-                return (
-                  <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: active ? 6 : 7 }]}>
-                    <Text variant="meta" color={active || hovered ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 13.5, letterSpacing: 0.2 }}>
-                      {s.label}
-                    </Text>
-                  </View>
-                );
-              }}
-            </Pressable>
-          </Link>
-        );
-      })}
-    </ScrollView>
+    <View>
+      <ScrollView
+        ref={row}
+        horizontal
+        scrollEnabled={narrow}
+        scrollEventThrottle={32}
+        onScroll={(e) => { const x = e.nativeEvent.contentOffset.x; setBox((b) => ({ ...b, x })); }}
+        onLayout={(e) => { const w = e.nativeEvent.layout.width; setBox((b) => ({ ...b, width: w })); }}
+        onContentSizeChange={(w) => setBox((b) => ({ ...b, content: w }))}
+        showsHorizontalScrollIndicator={false}
+        style={[styles.sectionsBar, { borderBottomColor: colors.line }]}
+        contentContainerStyle={[styles.sections, narrow && { gap: 22 }, !narrow && { flexGrow: 1, justifyContent: "center" }]}
+      >
+        {SECTIONS.map((s) => {
+          const active = s.match(path);
+          return (
+            <Link key={s.label} href={s.href} asChild>
+              <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} onLayout={(e) => { const x = e.nativeEvent.layout.x; setPlaces((p) => (p[s.label] === x ? p : { ...p, [s.label]: x })); }} style={styles.section}>
+                {(state) => {
+                  // Active: ink and a 2-point rule under it. Hover: ink, and a hairline that hints at the rule.
+                  const hovered = !active && !!(state as { hovered?: boolean }).hovered;
+                  return (
+                    <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: active ? 6 : 7 }]}>
+                      <Text variant="meta" color={active || hovered ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: narrow ? 14 : 13.5, letterSpacing: 0.2 }}>
+                        {s.label}
+                      </Text>
+                    </View>
+                  );
+                }}
+              </Pressable>
+            </Link>
+          );
+        })}
+      </ScrollView>
+      {more ? (
+        <Pressable
+          onPress={() => row.current?.scrollTo({ x: box.x + box.width * 0.6, animated: true })}
+          accessibilityRole="button"
+          accessibilityLabel="More sections"
+          style={[styles.more, Platform.OS === "web" ? ({ backgroundImage: `linear-gradient(90deg, ${clear}, ${colors.bg} 55%)` } as object) : { backgroundColor: colors.bg }]}
+        >
+          <Ionicons name="chevron-forward" size={17} color={colors.ink} />
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -325,8 +396,9 @@ const styles = StyleSheet.create({
   pill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, paddingHorizontal: 10, height: 27 },
   pillText: { fontFamily: FONT.sansBold, fontSize: 10.5, letterSpacing: 0.7, textTransform: "uppercase" },
   sectionsBar: { borderBottomWidth: StyleSheet.hairlineWidth, flexGrow: 0 },
-  sections: { flexDirection: "row", gap: 30, paddingHorizontal: 2, flexGrow: 1, justifyContent: "center" },
+  sections: { flexDirection: "row", gap: 30, paddingHorizontal: 2 },
   section: { paddingTop: 8 },
   sectionInner: { minHeight: 0 },
+  more: { position: "absolute", right: 0, top: 0, bottom: 1, width: 52, alignItems: "flex-end", justifyContent: "center" },
   footer: { marginTop: SPACE.xxl },
 });

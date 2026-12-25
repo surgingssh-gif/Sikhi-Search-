@@ -6,7 +6,6 @@ import { Linking, Platform, Pressable, StyleSheet, TextInput, useWindowDimension
 import { articleHref } from "@/components/Magazine";
 import { Text } from "@/components/Text";
 import { TextAction } from "@/components/Discussions";
-import { ChoiceRow, usePhone } from "./Phone";
 import type { CalendarEvent } from "@/lib/api";
 import { calendarArt, calendarArtPosition } from "@/lib/calendar-art";
 import { calendarNote, shortName } from "@/lib/calendar-notes";
@@ -591,7 +590,6 @@ export function SavedDates({ today }: { today: string }) {
 
 export function Eras() {
   const { colors } = useTheme();
-  const phone = usePhone();
   const [era, setEra] = useState<string>(ERAS[0].id);
   const [person, setPerson] = useState<string | null>(null);
   const groups = figureGroups();
@@ -601,19 +599,19 @@ export function Eras() {
   return (
     <View style={{ gap: SPACE.md }}>
       <Head title="Explore Sikh history" note={`${HISTORY_EVENTS.length} dated events, by era or by person`} />
-      <ChoiceRow tabs>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.lg }} accessibilityRole="tablist">
         {ERAS.map((e) => (
           <TextAction key={e.id} label={e.name} active={!person && era === e.id} onPress={() => { setEra(e.id); setPerson(null); }} />
         ))}
-      </ChoiceRow>
+      </View>
       {groups.map((g) => (
         <View key={g.id} style={{ gap: SPACE.xs }}>
           <Text variant="meta" color="inkFaint">{g.label}</Text>
-          <ChoiceRow gap={phone ? SPACE.xl : SPACE.md} rowGap={SPACE.sm}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: SPACE.md, rowGap: SPACE.sm }}>
             {g.figures.map((f) => (
               <TextAction key={f.name} label={f.name} active={person === f.name} onPress={() => setPerson(person === f.name ? null : f.name)} />
             ))}
-          </ChoiceRow>
+          </View>
         </View>
       ))}
       <Text variant="small" color="inkSoft" style={{ fontStyle: "italic" }}>{person ? `Events involving ${person}` : current.note}</Text>

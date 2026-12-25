@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Link, router, usePathname, type Href } from "expo-router";
-import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { localDate, useCalendar, useHukamnama } from "@/lib/api";
 import { englishOf, openingLines } from "@/lib/shabad";
 import { useMyProfile, useSession } from "@/lib/discussions";
@@ -309,31 +309,61 @@ function PhoneAccount() {
   );
 }
 
-/** How many sections a phone lists before More. */
-const UP_FRONT = 4;
+/**
+ * Every section in one row that slides sideways. The row opens with the
+ * current section in view, and fades out on whichever side has more.
+ */
+function PhoneSections({ path }: { path: string }) {
+  const { colors } = useTheme();
+  const row = useRef<ScrollViewInstance>(null);
+  const [box, setBox] = useState({ width: 0, content: 0, x: 0 });
+  const [places, setPlaces] = useState<Record<string, number>>({});
+  const at = places[SECTIONS.find((s) => s.match(path))?.label ?? ""];
+  useEffect(() => {
+    if (at !== undefined && box.width) row.current?.scrollTo({ x: Math.max(0, at - box.width / 3), animated: false });
+  }, [at, box.width]);
+  const before = box.x > 8;
+  const after = box.content > 0 && box.x + box.width < box.content - 8;
+  const mask = `linear-gradient(90deg, ${before ? "transparent, #000 34px" : "#000, #000 34px"}, ${after ? "#000 calc(100% - 44px), transparent" : "#000"})`;
+  return (
+    <View role="navigation" accessibilityLabel="Main menu" style={{ marginTop: SPACE.lg, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line }}>
+      <ScrollView
+        ref={row}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => { const x = e.nativeEvent.contentOffset.x; setBox((b) => ({ ...b, x })); }}
+        onLayout={(e) => { const w = e.nativeEvent.layout.width; setBox((b) => ({ ...b, width: w })); }}
+        onContentSizeChange={(w) => setBox((b) => ({ ...b, content: w }))}
+        style={Platform.OS === "web" ? ({ maskImage: mask, WebkitMaskImage: mask } as object) : undefined}
+        contentContainerStyle={{ gap: 24 }}
+      >
+        {SECTIONS.map((s) => {
+          const active = s.match(path);
+          return (
+            <Link key={s.label} href={s.href} asChild>
+              <Pressable accessibilityRole="link" aria-current={active ? "page" : undefined} onLayout={(e) => { const x = e.nativeEvent.layout.x; setPlaces((p) => (p[s.label] === x ? p : { ...p, [s.label]: x })); }}>
+                <View style={{ height: 43, justifyContent: "center", borderBottomWidth: 2, borderBottomColor: active ? colors.ink : "transparent" }}>
+                  <Text style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 15, lineHeight: 20, color: active ? colors.ink : colors.inkSoft }}>{s.label}</Text>
+                </View>
+              </Pressable>
+            </Link>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
 
 /**
  * The top of every page on a phone: the date, the name in the middle and the
- * account on one line, then five tabs that always fit between two thin rules.
- * More opens the other pages under the tabs.
+ * account on one line, then every section in a row that slides sideways
+ * between two thin rules.
  */
 function PhoneTop({ path, paper, sikhDate }: { path: string; paper: boolean; sikhDate?: string }) {
-  const { colors, dark, setAppearance } = useTheme();
+  const { colors } = useTheme();
   const small = useWindowDimensions().width < 350;
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [path]);
-  const rest = [...SECTIONS.slice(UP_FRONT), ...MORE.map((m) => ({ ...m, match: (p: string) => p.startsWith(String(m.href)) }))];
   const date = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-  const tab = (label: string, active: boolean) => (
-    <View style={{ height: 43, justifyContent: "center", borderBottomWidth: 2, borderBottomColor: active ? colors.ink : "transparent" }}>
-      <Text style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: small ? 13.5 : 14.5, lineHeight: 20, color: active ? colors.ink : colors.inkSoft }}>{label}</Text>
-    </View>
-  );
-  const row = (label: string, active = false) => (
-    <View style={{ height: 46, justifyContent: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }}>
-      <Text style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: 15, lineHeight: 21, color: active ? colors.accentInk : colors.ink }}>{label}</Text>
-    </View>
-  );
   return (
     <View style={{ paddingTop: SPACE.xs }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -350,31 +380,7 @@ function PhoneTop({ path, paper, sikhDate }: { path: string; paper: boolean; sik
         </View>
         <View style={[styles.phoneSide, { alignItems: "flex-end" }]}>{discussionsEnabled ? <PhoneAccount /> : null}</View>
       </View>
-      <View role="navigation" accessibilityLabel="Main menu" style={{ marginTop: SPACE.lg, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          {SECTIONS.slice(0, UP_FRONT).map((s) => {
-            const active = !open && s.match(path);
-            return (
-              <Link key={s.label} href={s.href} asChild>
-                <Pressable accessibilityRole="link" aria-current={active ? "page" : undefined} hitSlop={6}>{tab(s.label, active)}</Pressable>
-              </Link>
-            );
-          })}
-          <Pressable accessibilityRole="button" accessibilityLabel="More pages" aria-expanded={open} hitSlop={6} onPress={() => setOpen(!open)}>
-            {tab(open ? "Close" : "More", open || rest.some((s) => s.match(path)))}
-          </Pressable>
-        </View>
-        {open ? (
-          <View style={{ paddingBottom: SPACE.xs }}>
-            {rest.map((s) => (
-              <Link key={s.label} href={s.href} asChild>
-                <Pressable accessibilityRole="link" onPress={() => setOpen(false)}>{row(s.label, s.match(path))}</Pressable>
-              </Link>
-            ))}
-            <Pressable accessibilityRole="button" onPress={() => setAppearance(dark ? "light" : "dark")}>{row(dark ? "Light mode" : "Dark mode")}</Pressable>
-          </View>
-        ) : null}
-      </View>
+      <PhoneSections path={path} />
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FRAMING, sikhWording, STYLE_GUIDE, styleProblems, WORDING } from "../src";
+import { balanced, FRAMING, sikhWording, STYLE_GUIDE, styleProblems, WORDING } from "../src";
 
 describe("the style guide", () => {
   it("is part of what every writing step reads", () => expect(FRAMING).toContain(STYLE_GUIDE));
@@ -22,5 +22,11 @@ describe("the style guide", () => {
     expect(sikhWording("Victims of the 1984 anti-Sikh riots")).toBe(`Victims of ${WORDING.nov1984}`);
     expect(sikhWording("He was baptised in 1699, among baptized Sikhs.")).toBe("He took Amrit in 1699, among Amritdhari Sikhs.");
     expect(sikhWording(`He said "I was baptised".`)).toBe(`He said "I was baptised".`);
+  });
+
+  it("drops a bracket with no partner", () => {
+    expect(balanced("Sikh takht in Patna, Bihar, India)")).toBe("Sikh takht in Patna, Bihar, India");
+    expect(balanced("Sikh Guru (1469–1539)")).toBe("Sikh Guru (1469–1539)");
+    expect(balanced("Battle (1704")).toBe("Battle 1704");
   });
 });

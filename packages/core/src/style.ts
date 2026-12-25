@@ -62,3 +62,15 @@ const REPLACEMENTS: [RegExp, string][] = [
 
 /** Wikipedia's words in Sikhe's wording, for labels, descriptions and article text. Quotations are left alone. */
 export const sikhWording = (text: string): string => outsideQuotes(text, (s) => REPLACEMENTS.reduce((t, [re, to]) => t.replace(re, (m, ...rest) => (/^[A-Z]/.test(m) && rest.at(-2) === 0 ? capital(to) : to)), s));
+
+/** A description with a bracket whose partner is missing, as Wikipedia's sometimes are: "Sikh takht in Patna, Bihar, India)". */
+export function balanced(text: string): string {
+  const drop = new Set<number>();
+  const open: number[] = [];
+  [...text].forEach((c, n) => {
+    if (c === "(") open.push(n);
+    else if (c === ")" && open.pop() === undefined) drop.add(n);
+  });
+  for (const n of open) drop.add(n);
+  return drop.size ? [...text].filter((_, n) => !drop.has(n)).join("").replace(/\s{2,}/g, " ").trim() : text;
+}

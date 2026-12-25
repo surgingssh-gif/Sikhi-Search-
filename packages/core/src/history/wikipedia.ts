@@ -1,4 +1,4 @@
-import { sikhWording } from "../style";
+import { balanced, sikhWording } from "../style";
 export { sikhWording } from "../style";
 
 /**
@@ -331,7 +331,7 @@ interface RawQuery {
 function toSummary(p: RawPage): WikiSummary {
   return {
     title: p.title,
-    description: honourNames(sikhWording(p.description ?? "")),
+    description: honourNames(sikhWording(balanced(p.description ?? ""))),
     extract: honourNames(sikhWording(sentences(p.extract ?? "", 2))),
     thumbnail: p.thumbnail?.source ?? null,
     url: articleUrl(p.title),
@@ -427,7 +427,7 @@ export class WikipediaClient {
     if (!page || page.missing) return null;
     return {
       title: page.title,
-      description: honourNames(sikhWording(page.description ?? "")),
+      description: honourNames(sikhWording(balanced(page.description ?? ""))),
       image: page.thumbnail?.source ?? page.original?.source ?? null,
       sections: parseSections(honourNames(sikhWording(page.extract ?? ""))),
       url: articleUrl(page.title),

@@ -18,7 +18,7 @@ import {
   ERAS,
   eraOf,
   feedUrl,
-  historicalFigures,
+  figureGroups,
   historyIcs,
   historyOnDay,
   jantriIcs,
@@ -592,7 +592,8 @@ export function Eras() {
   const { colors } = useTheme();
   const [era, setEra] = useState<string>(ERAS[0].id);
   const [person, setPerson] = useState<string | null>(null);
-  const figures = historicalFigures();
+  const groups = figureGroups();
+  const figures = groups.flatMap((g) => g.figures);
   const current = ERAS.find((e) => e.id === era)!;
   const events = person ? figures.find((f) => f.name === person)?.events ?? [] : HISTORY_EVENTS.filter((e) => eraOf(e.date) === era).sort((a, b) => a.date.localeCompare(b.date));
   return (
@@ -603,12 +604,16 @@ export function Eras() {
           <TextAction key={e.id} label={e.name} active={!person && era === e.id} onPress={() => { setEra(e.id); setPerson(null); }} />
         ))}
       </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.md, alignItems: "center" }}>
-        <Text variant="meta" color="inkFaint">People</Text>
-        {figures.map((f) => (
-          <TextAction key={f.name} label={f.name} active={person === f.name} onPress={() => setPerson(person === f.name ? null : f.name)} />
-        ))}
-      </View>
+      {groups.map((g) => (
+        <View key={g.id} style={{ gap: SPACE.xs }}>
+          <Text variant="meta" color="inkFaint">{g.label}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: SPACE.md, rowGap: SPACE.sm }}>
+            {g.figures.map((f) => (
+              <TextAction key={f.name} label={f.name} active={person === f.name} onPress={() => setPerson(person === f.name ? null : f.name)} />
+            ))}
+          </View>
+        </View>
+      ))}
       <Text variant="small" color="inkSoft" style={{ fontStyle: "italic" }}>{person ? `Events involving ${person}` : current.note}</Text>
       <View style={{ borderLeftWidth: 1, borderLeftColor: colors.line, marginLeft: 6 }}>
         {events.map((e) => (

@@ -65,6 +65,38 @@ export function historicalFigures(events: HistoryEvent[] = HISTORY_EVENTS): { na
   return [...by].map(([name, evs]) => ({ name, events: evs.sort((a, b) => a.date.localeCompare(b.date)) })).sort((a, b) => a.events[0]!.date.localeCompare(b.events[0]!.date));
 }
 
+const GURUS = ["Guru Nanak Dev Ji", "Guru Angad Dev Ji", "Guru Amar Das Ji", "Guru Ram Das Ji", "Guru Arjan Dev Ji", "Guru Hargobind Sahib Ji", "Guru Har Rai Ji", "Guru Har Krishan Ji", "Guru Tegh Bahadur Ji", "Guru Gobind Singh Ji"];
+
+/** Sikhs the events are about. Anyone not named here or above is listed as connected to an event, not as a figure of Sikh history. */
+const SIKH_FIGURES = new Set([
+  "Baba Buddha Ji",
+  "Sahibzada Baba Ajit Singh Ji",
+  "Sahibzada Baba Jujhar Singh Ji",
+  "Maharaja Duleep Singh",
+  "Bhagat Singh Thind",
+  "Harchand Singh Longowal",
+  "Piara Khabra",
+  "Balbir Singh Sodhi",
+  "Gurbaj Singh Multani",
+  "Harjit Sajjan",
+  "Jagmeet Singh",
+]);
+
+export type FigureGroup = { id: "gurus" | "sikhs" | "others"; label: string; figures: ReturnType<typeof historicalFigures> };
+
+/** The same people in three groups: the Gurus in the order of Gurgaddi, Sikh figures, and others connected to events. */
+export function figureGroups(events: HistoryEvent[] = HISTORY_EVENTS): FigureGroup[] {
+  const all = historicalFigures(events);
+  const gurus = GURUS.flatMap((g) => all.filter((f) => f.name === g));
+  const sikhs = all.filter((f) => SIKH_FIGURES.has(f.name));
+  const groups: FigureGroup[] = [
+    { id: "gurus", label: "The Gurus", figures: gurus },
+    { id: "sikhs", label: "Sikh figures", figures: sikhs },
+    { id: "others", label: "Others connected to events", figures: all.filter((f) => !gurus.includes(f) && !sikhs.includes(f)) },
+  ];
+  return groups.filter((g) => g.figures.length);
+}
+
 /** The next observances from a date, for "coming up". */
 export function upcoming(from: string, count = 8, majorOnly = true): CalendarEvent[] {
   return calendarEvents(from, addDays(from, 400)).filter((e) => !majorOnly || e.major).slice(0, count);

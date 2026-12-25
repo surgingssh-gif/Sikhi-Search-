@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ERAS, eraOf, googleCalendarUrl, historicalFigures, historyInMonth, historyOnDay, jantriIcs, jantriRange, monthGrid, nanakshahiDate, observancesBetween, toIcs, upcoming } from "../src/calendar/explorer";
+import { ERAS, eraOf, googleCalendarUrl, figureGroups, historicalFigures, historyInMonth, historyOnDay, jantriIcs, jantriRange, monthGrid, nanakshahiDate, observancesBetween, toIcs, upcoming } from "../src/calendar/explorer";
 import { HISTORY_EVENTS } from "../src/history/events";
 
 describe("monthGrid", () => {
@@ -65,6 +65,15 @@ describe("the history database", () => {
   it("gathers the people named across events", () => {
     const ggs = historicalFigures().find((f) => f.name === "Guru Gobind Singh Ji");
     expect(ggs?.events.map((e) => e.id)).toContain("battle-of-chamkaur");
+  });
+
+  it("lists the Gurus apart from everyone else", () => {
+    const [gurus, sikhs, others] = figureGroups();
+    expect(gurus!.figures.map((f) => f.name)).toHaveLength(10);
+    expect(gurus!.figures.slice(0, 3).map((f) => f.name)).toEqual(["Guru Nanak Dev Ji", "Guru Angad Dev Ji", "Guru Amar Das Ji"]);
+    expect(sikhs!.figures.some((f) => f.name.startsWith("Guru "))).toBe(false);
+    expect(others!.figures.map((f) => f.name)).toEqual(["Rajiv Gandhi", "Beant Singh"]);
+    expect([gurus, sikhs, others].flatMap((g) => g!.figures)).toHaveLength(historicalFigures().length);
   });
 });
 

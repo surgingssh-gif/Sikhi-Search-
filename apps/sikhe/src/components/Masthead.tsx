@@ -207,7 +207,7 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
   // Phones: the name sits between the buttons on one line, so the news starts sooner.
   if (narrow)
     return (
-      <View>
+      <View style={{ paddingTop: SPACE.sm, paddingBottom: SPACE.xs }}>
         {/* Both sides take the same room, so the name is always in the middle. */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.sm }}>
           <View style={[styles.topbarRight, { flex: 1 }]}>
@@ -216,19 +216,19 @@ export function Masthead({ paper = false }: { paper?: boolean }) {
           </View>
           <Link href="/" asChild>
             <Pressable accessibilityRole="link" accessibilityLabel="Sikhe, today">
-              <Wordmark size={33} tagline={false} heading={path === "/" || paper} />
+              <Wordmark size={36} tagline={false} heading={path === "/" || paper} />
             </Pressable>
           </Link>
           <View style={[styles.topbarRight, { flex: 1, justifyContent: "flex-end" }]}>{discussionsEnabled && <AccountButtons narrow />}</View>
         </View>
-        <Text variant="meta" color="inkSoft" numberOfLines={1} style={{ textAlign: "center", marginTop: 1, marginBottom: SPACE.sm + 2 }}>
+        <Text variant="meta" color="inkSoft" numberOfLines={1} style={{ textAlign: "center", marginTop: SPACE.xs + 1, marginBottom: SPACE.lg + 2 }}>
           {date}
           {ns ? <Text variant="meta" color="inkFaint">{`  ·  ${ns.label}`}</Text> : null}
         </Text>
         <View style={{ borderTopWidth: 2, borderColor: colors.rule }} />
         <Sections path={path} narrow />
         {path === "/" ? (
-          <View style={[styles.earBox, { borderColor: colors.line, backgroundColor: colors.surface, marginTop: SPACE.md }]}>
+          <View style={[styles.earBox, { borderColor: colors.line, backgroundColor: colors.surface, marginTop: SPACE.lg + 4, paddingVertical: SPACE.md + 3, paddingHorizontal: SPACE.lg }]}>
             <HukamnamaEar />
           </View>
         ) : null}
@@ -319,18 +319,18 @@ function Sections({ path, narrow }: { path: string; narrow: boolean }) {
         onContentSizeChange={(w) => setBox((b) => ({ ...b, content: w }))}
         showsHorizontalScrollIndicator={false}
         style={[styles.sectionsBar, { borderBottomColor: colors.line }]}
-        contentContainerStyle={[styles.sections, narrow && { gap: 22 }, !narrow && { flexGrow: 1, justifyContent: "center" }]}
+        contentContainerStyle={[styles.sections, narrow && { gap: 27 }, !narrow && { flexGrow: 1, justifyContent: "center" }]}
       >
         {SECTIONS.map((s) => {
           const active = s.match(path);
           return (
             <Link key={s.label} href={s.href} asChild>
-              <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} onLayout={(e) => { const x = e.nativeEvent.layout.x; setPlaces((p) => (p[s.label] === x ? p : { ...p, [s.label]: x })); }} style={styles.section}>
+              <Pressable accessibilityRole="link" accessibilityState={{ selected: active }} onLayout={(e) => { const x = e.nativeEvent.layout.x; setPlaces((p) => (p[s.label] === x ? p : { ...p, [s.label]: x })); }} style={narrow ? styles.sectionRoomy : styles.section}>
                 {(state) => {
                   // Active: ink and a 2-point rule under it. Hover: ink, and a hairline that hints at the rule.
                   const hovered = !active && !!(state as { hovered?: boolean }).hovered;
                   return (
-                    <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: active ? 6 : 7 }]}>
+                    <View style={[styles.sectionInner, { borderBottomColor: active ? colors.ink : hovered ? colors.inkFaint : "transparent", borderBottomWidth: active ? 2 : 1, paddingBottom: (narrow ? 5 : 0) + (active ? 6 : 7) }]}>
                       <Text variant="meta" color={active || hovered ? "ink" : "inkSoft"} style={{ fontFamily: active ? FONT.sansBold : FONT.sansMedium, fontSize: narrow ? 14 : 13.5, letterSpacing: 0.2 }}>
                         {s.label}
                       </Text>
@@ -399,6 +399,7 @@ const styles = StyleSheet.create({
   sectionsBar: { borderBottomWidth: StyleSheet.hairlineWidth, flexGrow: 0 },
   sections: { flexDirection: "row", gap: 30, paddingHorizontal: 2 },
   section: { paddingTop: 8 },
+  sectionRoomy: { paddingTop: 13 },
   sectionInner: { minHeight: 0 },
   more: { position: "absolute", right: 0, top: 0, bottom: 1, width: 52, alignItems: "flex-end", justifyContent: "center" },
   footer: { marginTop: SPACE.xxl },
